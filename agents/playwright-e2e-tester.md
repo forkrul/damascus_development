@@ -74,5 +74,4 @@ def test_fr_005_apply_valid_coupon(page: Page, live_server_url: str) -> None:
 
 - **Prefer user-facing locators:** Use `getByRole`, `getByLabel`, `getByText`, or `getByTestId` — never brittle CSS class chains (`.div > .btn-primary:nth-child(2)`).
 - **Never use fixed sleeps (`waitForTimeout` / `time.sleep`):** Always use web-first auto-retrying assertions (`await expect(locator).toBeVisible()`).
-- **Metric (SI) units only:** Use `px`, `mm`, `ms`, `s` — never imperial units in viewport or physical sizing assertions.
 - **Cross-Browser & Repeat Gate:** Verify green on both Chromium and Firefox across 3 repeat runs before marking the `[UX]` task complete in `quench-log.md`.

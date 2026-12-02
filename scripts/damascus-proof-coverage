@@ -40,8 +40,22 @@ def is_exempt_path(path: str, extra_globs: list[str]) -> bool:
 
 
 def get_changed_files(repo_root: Path, base_ref: str, fix_ref: str) -> list[str]:
+    for label, ref in (("base-ref", base_ref), ("fix-ref", fix_ref)):
+        if not ref or ref.startswith("-") or "\x00" in ref:
+            raise ValueError(f"Unsafe --{label} '{ref}': git refs must not start with '-'.")
     proc = subprocess.run(
-        ["git", "diff", "--name-only", base_ref, fix_ref],
+        [
+            "git",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "core.fsmonitor=false",
+            "diff",
+            "--name-only",
+            base_ref,
+            fix_ref,
+            "--",
+        ],
         cwd=str(repo_root),
         text=True,
         capture_output=True,

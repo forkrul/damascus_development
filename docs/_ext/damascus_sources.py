@@ -1,7 +1,7 @@
 """Publish the repo's own Markdown into the Sphinx build, unchanged in substance.
 
 The skills, agents, README, example trail and changelog stay the single source of
-truth (CLAUDE.md: every contract lives in its SKILL.md body). At ``config-inited``
+truth (AGENTS.md: every contract lives in its SKILL.md body). At ``config-inited``
 this extension copies each of them into ``docs/_generated/`` and makes three
 mechanical edits so the copy builds cleanly:
 
@@ -27,7 +27,8 @@ BRANCH = "master"
 # repo path -> generated docname (relative to docs/, without .md)
 SOURCES = {
     "README.md": "_generated/overview",
-    "CLAUDE.md": "_generated/contributing",
+    "AGENTS.md": "_generated/contributing",
+    "SECURITY.md": "_generated/security",
     "CHANGELOG.md": "_generated/changelog",
     **{f"skills/{s}/SKILL.md": f"_generated/skills/{s}"
        for s in ("smithy", "forge", "anvil", "temper", "quench", "hone")},

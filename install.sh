@@ -110,7 +110,7 @@ owned_by_damascus() { # true if existing path is a symlink resolving into damasc
 # not. Only a match that is not the last line emitted can trigger it, and only
 # when the producer is slower than grep — which is why it surfaced as an
 # intermittent macOS-only "stale damascus-owned link" against a healthy install.
-is_expected_skill() { # true if $1 is a name damascus ships into .claude/skills/
+is_expected_skill() { # true if $1 is a name damascus ships into .claude/skills/ (includes aliases)
   local name=$1 s pair
   for s in "${STAGE_SKILLS[@]}" "${SUPERPOWERS_KEEP[@]}"; do
     if [ "$s" = "$name" ]; then return 0; fi
@@ -121,7 +121,15 @@ is_expected_skill() { # true if $1 is a name damascus ships into .claude/skills/
   return 1
 }
 
-is_expected_agent() { # true if $1 is a name damascus ships into .claude/agents/
+is_expected_canonical_skill() { # true if $1 is shipped into .agents/skills/ or .gemini/skills/ (no duplicate aliases)
+  local name=$1 s
+  for s in "${STAGE_SKILLS[@]}" "${SUPERPOWERS_KEEP[@]}"; do
+    if [ "$s" = "$name" ]; then return 0; fi
+  done
+  return 1
+}
+
+is_expected_agent() { # true if $1 is a name damascus ships into <harness>/agents/
   local name=$1 a
   for a in "${AGENTS[@]}"; do
     if [ "$a" = "$name" ]; then return 0; fi
@@ -154,24 +162,43 @@ link() { # link <target> <linkpath>
   say_done "linked $(basename "$linkpath")"
 }
 
-prune() { # remove damascus-owned links whose names are no longer shipped
-  local p name
-  for p in "$SKILLS_DIR"/*; do
-    [ -L "$p" ] || continue
-    name="$(basename "$p")"
-    if owned_by_damascus "$p" && ! is_expected_skill "$name"; then
-      run rm "$p"
-      say_done "pruned stale link $name"
-    fi
-  done
-  for p in "$AGENTS_DIR"/*.md; do
-    [ -L "$p" ] || continue
-    name="$(basename "$p" .md)"
-    if owned_by_damascus "$p" && ! is_expected_agent "$name"; then
-      run rm "$p"
-      say_done "pruned stale link $(basename "$p")"
-    fi
-  done
+prune_harness_dir() { # prune_harness_dir <skills_dir> <agents_dir> <allow_aliases: 1|0>
+  local s_dir=$1 a_dir=$2 allow_aliases=$3 p name
+  if [ -d "$s_dir" ]; then
+    for p in "$s_dir"/*; do
+      [ -L "$p" ] || continue
+      name="$(basename "$p")"
+      if owned_by_damascus "$p"; then
+        if [ "$allow_aliases" -eq 1 ]; then
+          is_expected_skill "$name" && continue
+        else
+          is_expected_canonical_skill "$name" && continue
+        fi
+        run rm "$p"
+        say_done "pruned stale link $name"
+      fi
+    done
+  fi
+  if [ -d "$a_dir" ]; then
+    for p in "$a_dir"/*.md; do
+      [ -L "$p" ] || continue
+      name="$(basename "$p" .md)"
+      if owned_by_damascus "$p" && ! is_expected_agent "$name"; then
+        run rm "$p"
+        say_done "pruned stale link $(basename "$p")"
+      fi
+    done
+  fi
+}
+
+prune() { # remove damascus-owned links whose names are no longer shipped across all active harnesses
+  prune_harness_dir "$SKILLS_DIR" "$AGENTS_DIR" 1
+  if [ -d "$CONSUMER_ROOT/.agents" ]; then
+    prune_harness_dir "$CONSUMER_ROOT/.agents/skills" "$CONSUMER_ROOT/.agents/agents" 0
+  fi
+  if [ -d "$CONSUMER_ROOT/.gemini" ]; then
+    prune_harness_dir "$CONSUMER_ROOT/.gemini/skills" "$CONSUMER_ROOT/.gemini/agents" 0
+  fi
 }
 
 preflight() {
@@ -195,14 +222,11 @@ preflight() {
   fi
 }
 
-install_harness_dir() { # install_harness_dir <skills_dir> <agents_dir>
-  local s_dir=$1 a_dir=$2 s pair a
+install_harness_dir() { # install_harness_dir <skills_dir> <agents_dir> (canonical skills only — avoids duplicate alias descriptions)
+  local s_dir=$1 a_dir=$2 s a
   run mkdir -p "$s_dir" "$a_dir"
   for s in "${STAGE_SKILLS[@]}"; do
     link "$DAMASCUS_ROOT/skills/$s" "$s_dir/$s"
-  done
-  for pair in "${ALIASES[@]}"; do
-    link "$DAMASCUS_ROOT/skills/${pair#*:}" "$s_dir/${pair%%:*}"
   done
   for a in "${AGENTS[@]}"; do
     link "$DAMASCUS_ROOT/agents/$a.md" "$a_dir/$a.md"
@@ -299,33 +323,63 @@ check_link() { # check_link <linkpath> <expected-target>
   ok "$(basename "$linkpath")"
 }
 
-verify() { # report link health; include the env facts a bug report needs
+verify_harness_dir() { # verify_harness_dir <skills_dir> <agents_dir> <allow_aliases: 1|0>
+  local s_dir=$1 a_dir=$2 allow_aliases=$3 s pair a p name
+  for s in "${STAGE_SKILLS[@]}"; do
+    check_link "$s_dir/$s" "$DAMASCUS_ROOT/skills/$s"
+  done
+  if [ "$allow_aliases" -eq 1 ]; then
+    for pair in "${ALIASES[@]}"; do
+      check_link "$s_dir/${pair%%:*}" "$DAMASCUS_ROOT/skills/${pair#*:}"
+    done
+  fi
+  for a in "${AGENTS[@]}"; do
+    check_link "$a_dir/$a.md" "$DAMASCUS_ROOT/agents/$a.md"
+  done
+  for s in "${SUPERPOWERS_KEEP[@]}"; do
+    check_link "$s_dir/$s" "$DAMASCUS_ROOT/vendor/superpowers/skills/$s"
+  done
+
+  if [ -d "$s_dir" ]; then
+    for p in "$s_dir"/*; do
+      [ -L "$p" ] || continue
+      name="$(basename "$p")"
+      if owned_by_damascus "$p"; then
+        if [ "$allow_aliases" -eq 1 ]; then
+          is_expected_skill "$name" && continue
+        else
+          is_expected_canonical_skill "$name" && continue
+        fi
+        err "stale damascus-owned link: $p"
+        PROBLEMS=$((PROBLEMS + 1))
+      fi
+    done
+  fi
+  if [ -d "$a_dir" ]; then
+    for p in "$a_dir"/*.md; do
+      [ -L "$p" ] || continue
+      name="$(basename "$p" .md)"
+      if owned_by_damascus "$p" && ! is_expected_agent "$name"; then
+        err "stale damascus-owned link: $p"
+        PROBLEMS=$((PROBLEMS + 1))
+      fi
+    done
+  fi
+}
+
+verify() { # report link health across all active harnesses; include the env facts a bug report needs
   info "damascus: $DAMASCUS_ROOT"
   info "bash $BASH_VERSION on $(uname -s)"
 
-  local s pair a p name
-  for s in "${STAGE_SKILLS[@]}"; do
-    check_link "$SKILLS_DIR/$s" "$DAMASCUS_ROOT/skills/$s"
-  done
-  for pair in "${ALIASES[@]}"; do
-    check_link "$SKILLS_DIR/${pair%%:*}" "$DAMASCUS_ROOT/skills/${pair#*:}"
-  done
-  for a in "${AGENTS[@]}"; do
-    check_link "$AGENTS_DIR/$a.md" "$DAMASCUS_ROOT/agents/$a.md"
-  done
-  for s in "${SUPERPOWERS_KEEP[@]}"; do
-    check_link "$SKILLS_DIR/$s" "$DAMASCUS_ROOT/vendor/superpowers/skills/$s"
-  done
-
-  for p in "$SKILLS_DIR"/* "$AGENTS_DIR"/*.md; do
-    name="$(basename "$p" .md)"
-    if owned_by_damascus "$p" \
-      && ! is_expected_skill "$name" \
-      && ! is_expected_agent "$name"; then
-      err "stale damascus-owned link: $p"
-      PROBLEMS=$((PROBLEMS + 1))
-    fi
-  done
+  verify_harness_dir "$SKILLS_DIR" "$AGENTS_DIR" 1
+  if [ "${ALL_HARNESSES:-0}" -eq 1 ] || [ -d "$CONSUMER_ROOT/.agents/skills" ] || [ -d "$CONSUMER_ROOT/.agents/agents" ]; then
+    info "verifying .agents harness"
+    verify_harness_dir "$CONSUMER_ROOT/.agents/skills" "$CONSUMER_ROOT/.agents/agents" 0
+  fi
+  if [ "${ALL_HARNESSES:-0}" -eq 1 ] || [ -d "$CONSUMER_ROOT/.gemini/skills" ] || [ -d "$CONSUMER_ROOT/.gemini/agents" ]; then
+    info "verifying .gemini harness"
+    verify_harness_dir "$CONSUMER_ROOT/.gemini/skills" "$CONSUMER_ROOT/.gemini/agents" 0
+  fi
 
   if [ "$PROBLEMS" -eq 0 ]; then
     ok "all links healthy"
@@ -343,7 +397,7 @@ usage() {
   cat <<'EOF'
 usage:
   install.sh [--install | --uninstall | --verify | --print-root] [--all-harnesses] [--dry-run]
-  install.sh <agent-run | revert-proof | proof-coverage | test-lock | bdd-check | upgrade-consumers | eval> [args...]
+  install.sh <agent-run | revert-proof | proof-coverage | test-lock | bdd-check | hook-guard | upgrade-consumers | eval> [args...]
 
 Run from the CONSUMER repo root (not from inside damascus).
 
@@ -360,6 +414,7 @@ Subcommands (model-agnostic CLI harnesses):
   proof-coverage     verify 100% of changed production files have a RED revert-proof
   test-lock          lock/verify SHA-256 Amber test freeze manifest (.damascus/locks/)
   bdd-check          verify .feature files are bound to executable step definitions
+  hook-guard         opt-in PreToolUse hook blocking edits to vendor/damascus/ and locked tests
   upgrade-consumers  inspect or upgrade downstream Damascus consumer repositories
   eval               run Damascus meta-autoresearch benchmark harness
 EOF
@@ -368,7 +423,7 @@ EOF
 main() {
   local mode=install arg sub
   case "${1:-}" in
-    agent-run|revert-proof|proof-coverage|test-lock|bdd-check|upgrade-consumers)
+    agent-run|revert-proof|proof-coverage|test-lock|bdd-check|hook-guard|upgrade-consumers)
       sub=$1; shift
       exec python3 "$DAMASCUS_ROOT/scripts/damascus-$sub" "$@" ;;
     eval)

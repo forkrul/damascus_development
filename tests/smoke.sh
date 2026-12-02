@@ -113,6 +113,15 @@ damascus --all-harnesses
 [ -L ".agents/skills/smithy" ] || fail "--all-harnesses did not link .agents/skills/smithy"
 [ -L ".agents/agents/labcoat.md" ] || fail "--all-harnesses did not link .agents/agents/labcoat.md"
 [ -L ".gemini/skills/smithy" ] || fail "--all-harnesses did not link .gemini/skills/smithy"
+[ ! -L ".agents/skills/spdd-pipeline" ] || fail ".agents/skills should not link duplicate aliases"
+[ ! -L ".gemini/skills/spdd-pipeline" ] || fail ".gemini/skills should not link duplicate aliases"
+damascus --verify || fail "--verify failed after --all-harnesses"
+# stale link inside .agents/skills is caught by --verify and swept by install
+ln -s "$DAMASCUS/skills/forge" .agents/skills/retired-agent-skill
+damascus --verify >/dev/null 2>&1 && fail "--verify missed stale link in .agents/skills"
+damascus --all-harnesses
+[ ! -L ".agents/skills/retired-agent-skill" ] || fail "stale link in .agents/skills not pruned"
+damascus --verify || fail "--verify failed after pruning .agents/skills"
 
 # --- uninstall removes everything owned, nothing else ---
 damascus --uninstall

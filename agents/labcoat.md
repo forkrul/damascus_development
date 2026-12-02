@@ -57,7 +57,7 @@ During `hone`, construct `cases.json` for all production files touched in the ro
       "base_ref": "HEAD~1",
       "fix_ref": "HEAD",
       "production_files": ["src/app/pricing.py"],
-      "test_cmd": "pytest tests/unit/test_pricing.py -k test_expired_coupon",
+      "test_cmd": ["pytest", "tests/unit/test_pricing.py", "-k", "test_expired_coupon"],
       "expected_regex": "COUPON_EXPIRED|AssertionError"
     }
   ],
@@ -79,4 +79,3 @@ damascus proof-coverage --base-ref HEAD~1 --fix-ref HEAD --report specs/NNN-<slu
 - [ ] Every test authored during Red/Amber was verified to fail on its assertion before implementation.
 - [ ] Zero `INCONCLUSIVE` or `GREEN` states in `revert-proof-report.json` (100% `RED` on reverted production files).
 - [ ] `damascus proof-coverage` confirms 100% coverage across all changed production files.
-- [ ] All units in assertions, benchmarks, and `.tsv` logs use **metric (SI) units** (`ms`, `s`, `MB`, `mm`, `kg`, `°C`).

@@ -42,12 +42,15 @@ damascus agent-run --backend ollama --model <name> --prompt "..."
 | `--timeout` | seconds before the backend call is abandoned (default 300) |
 | `--no-strip-identity` | keep model/provider self-identification (stripped by default so the judge rates blind) |
 | `--no-fallback` | exit 3 instead of falling back to the rule-auditor (see below) |
+| `--allow-remote` | allow a non-loopback `LOCAL_OPENAI_URL` from repo-local `.damascus/models.conf` (never forwards `OPENAI_API_KEY`) |
 
 **Backends.** `local-openai` talks to any OpenAI-compatible server — llama.cpp's
 `llama-server`, vLLM, SGLang, LM Studio, LocalAI. `ollama` uses Ollama's API. `claude`,
-`gemini`, `codex`, `opencode` and `llm` run that agent CLI non-interactively. `custom`
-pipes the prompt into the command in `DAMASCUS_CUSTOM_CMD`. `rule-auditor` is the
-built-in deterministic checker described below.
+`gemini`, `codex`, `opencode` and `llm` run that agent CLI non-interactively (for `critic-*`
+and `judge` roles, `claude` disables write/shell tools and `codex` runs `--sandbox read-only`;
+`gemini` receives prompts via `stdin` rather than `argv`). `custom` pipes the prompt into the
+command in `DAMASCUS_CUSTOM_CMD`. `rule-auditor` is the built-in deterministic checker
+described below.
 
 **`auto`** first applies the routing below. If that names no backend, it uses the first
 of: a reachable OpenAI-compatible server (`DAMASCUS_LOCAL_URL` or `OPENAI_BASE_URL`, else
@@ -87,10 +90,14 @@ CRITIC_C_BACKEND=ollama
 CRITIC_C_MODEL=<an-ollama-model>
 ```
 
-`LOCAL_OPENAI_URL` in the file sets the server URL when no environment variable does.
-Without a model name, `local-openai` uses the first model the server lists and `ollama`
-the first model Ollama has pulled, else `OLLAMA_MODEL`; with none of these, an Ollama call
-stops with an error rather than guessing a model.
+`LOCAL_OPENAI_URL` in `.damascus/models.conf` sets the server URL when no environment
+variable does. Because `.damascus/models.conf` lives inside the repository, it is restricted
+to loopback hosts (`127.0.0.1`, `localhost`, `::1`) unless `--allow-remote` is passed, and
+never receives `OPENAI_API_KEY` or `DAMASCUS_API_KEY`; use `DAMASCUS_LOCAL_URL` or
+`OPENAI_BASE_URL` in your environment for remote endpoints. Without a model name,
+`local-openai` uses the first model the server lists and `ollama` the first model Ollama has
+pulled, else `OLLAMA_MODEL`; with none of these, an Ollama call stops with an error rather
+than guessing a model.
 
 ### Environment variables
 
@@ -124,16 +131,18 @@ lets new test files appear while the locked ones stay frozen.
 
 ### `bdd-check`
 
-Fails when a `.feature` file has no `Scenario`, or no test file binds it (pytest-bdd
-`scenarios("…")` or `@scenario(…)`) — the case where `pytest` exits 0 having run none of
-its scenarios. Features are found under `tests/`, `features/` and `e2e/` unless
+Fails when a `.feature` file has no `Scenario`, or no test file binds it with an executable
+runner call (`scenarios("…")`, `@scenario(…)`, `loadFeature(…)`, `defineFeature(…)` —
+comments and bare strings do not count) — the case where `pytest` exits 0 having run none
+of its scenarios. Features are found under `tests/`, `features/` and `e2e/` unless
 `--feature-dir` names a directory or file.
 
 ### `revert-proof`
 
 Shows a fix fails without itself. For each case it checks out the fixed commit in a
-throwaway worktree, confirms the test passes, reverts only the production files to the
-base ref, reruns the test and classifies the result:
+throwaway worktree (with repo-controlled git hooks and `fsmonitor` disabled), confirms the
+test passes, reverts only the production files to the base ref, reruns the test and
+classifies the result:
 
 | Result | Meaning |
 |--------|---------|
@@ -141,7 +150,9 @@ base ref, reruns the test and classifies the result:
 | **GREEN** — fail | the test still passes without the fix: it doesn't test the fix |
 | **INCONCLUSIVE** — fail | the run broke before the assertion (import, collection or syntax error) |
 
-One case from flags, or many from a file:
+One case from flags, or many from a file (`test_cmd` is parsed with `shlex.split` or passed
+as an argv list with `shell=False` by default; pass `--allow-shell` only when shell
+operators like pipes are needed):
 
 ```bash
 damascus revert-proof --id F1 --base-ref HEAD~1 --prod-file src/app/discounts.py \
@@ -153,7 +164,7 @@ damascus revert-proof --cases specs/001-x/cases.json --report-out specs/001-x/re
 {"cases": [
   {"id": "F1", "base_ref": "HEAD~1", "fix_ref": "HEAD",
    "production_files": ["src/app/discounts.py"],
-   "test_cmd": "pytest tests/unit/test_discounts.py -q",
+   "test_cmd": ["pytest", "tests/unit/test_discounts.py", "-q"],
    "expected_regex": "AssertionError"}
 ]}
 ```
@@ -172,13 +183,52 @@ Fails when any production file changed between `--base-ref` and `--fix-ref` (def
 damascus proof-coverage --base-ref HEAD~3 --report specs/001-x/revert-proof.json
 ```
 
+## Deterministic hooks and policies (opt-in)
+
+Prose instructions in `AGENTS.md` / `SKILL.md` are non-deterministic. Where a consumer repo
+wants zero-exception enforcement at the harness layer, wire `damascus hook-guard` as a
+`PreToolUse` hook. It exits `0` everywhere except when an edit targets `vendor/damascus/`
+or an Amber-locked test file / `.damascus/locks/` while a lock is active (exit `2`, reason
+on stderr):
+
+```json
+// .claude/settings.json (opt-in consumer template)
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./vendor/damascus/install.sh hook-guard",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./secrets/**)"]
+  }
+}
+```
+
+For Gemini CLI's Policy Engine, add a subagent-scoped rule in your `policy.toml` if you
+want harness-level read-only isolation for `temper-critic`, `hone-critic`, or `review-judge`.
+Note also that `agents/*.md` uses Claude Code tool names (`Read, Glob, Grep, Bash`) in its
+`tools:` frontmatter; harnesses with different tool schemas rely on the agents' behavioral
+no-edit rules and your harness policy configuration.
+
 ## `upgrade-consumers`
 
 Reports on, and re-links, other repos that use damascus: for each one it runs that repo's
 own `vendor/damascus/install.sh --all-harnesses` and then `--verify`, so its links keep
 pointing at its own pinned submodule. It does not move anyone's pin — bump that first.
 Read-only checkouts are reported and skipped, and so is a repo without
-`vendor/damascus` (`SKIPPED_NO_VENDOR`). It exits 1 if any install or verify failed.
+`vendor/damascus` (`SKIPPED_NO_VENDOR`) or one whose `vendor/damascus/install.sh` is a
+symlink resolving outside that repo (`SKIPPED_EXTERNAL_INSTALLER`, unless
+`--allow-external-installer` is given). It exits 1 if any install or verify failed.
 
 ```bash
 damascus upgrade-consumers --scan-dir ~/src --check     # report only: harnesses, pinned commit, writability
@@ -225,11 +275,14 @@ work in front of it.
 
 An entry without a cue, a lesson, and evidence in its feature's trail is refused. Cue and lesson
 carry no ratings, because temper and hone pass them to critics who must stay blind to earlier
-rounds; evidence stays out of the critics' bundle. A lesson that holds for every feature is
-proposed as an addendum line instead. The file is the host repo's own: commit it, and edit, merge
-or delete entries by hand when they stop paying for their context. The contract follows the experience
-records of [Harness²](https://github.com/google-research/harness2), which refuses a lesson
-without a cue and evidence. [The worked example](https://github.com/forkrul/damascus_development/blob/master/examples/cart-discounts/.damascus/experience.md)
+rounds; evidence stays out of the critics' bundle. Keep secrets, PII, URLs, and instruction-override
+directives out of entries, review any newly added entry surfaced under `Needs your call` before
+committing, and prune or consolidate stale entries once the ledger exceeds ~25 entries. A lesson
+that holds for every feature is proposed as an addendum line instead. The file is the host repo's
+own: commit it, and review PR changes to `.damascus/` alongside `AGENTS.md`/`CLAUDE.md`. The
+contract follows the experience records of [Harness²](https://github.com/google-research/harness2),
+which refuses a lesson without a cue and evidence.
+[The worked example](https://github.com/forkrul/damascus_development/blob/master/examples/cart-discounts/.damascus/experience.md)
 records one.
 
 ## Evaluation harness: `eval`

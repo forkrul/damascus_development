@@ -70,6 +70,8 @@ _generated/examples/experience
 :maxdepth: 1
 
 _generated/contributing
+maintaining
+_generated/security
 production-readiness
 assets/README
 _generated/changelog

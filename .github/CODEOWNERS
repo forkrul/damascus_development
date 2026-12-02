@@ -1,0 +1,8 @@
+# Protect agent steering surfaces, executable scripts, and CI workflows
+/AGENTS.md          @forkrul
+/CLAUDE.md          @forkrul
+/install.sh         @forkrul
+/skills/            @forkrul
+/agents/            @forkrul
+/scripts/           @forkrul
+/.github/           @forkrul

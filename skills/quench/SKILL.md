@@ -56,11 +56,11 @@ Standard TDD says **red → green → refactor**. Quench inserts **amber** betwe
 | **Red** | Fails | Test fails, possibly for the wrong reason (syntax error, import missing, NameError) | Make the test *exist* and run; don't write impl yet |
 | **Amber** | Fails for the right reason | Test fails with the **assertion you actually care about** (e.g. `AssertionError: expected 42, got None`), not because of plumbing | This is the proof that the test is real. Check the failure message yourself, log it, and freeze the tests with `damascus test-lock lock --task <ID>` before any implementation exists |
 | **Green** | Passes | Test passes via minimal implementation, and `damascus test-lock verify` confirms the frozen tests were not altered | Write only enough code to flip amber → green |
-| **Refactor** | Passes | Code cleaned up, tests still pass | Optional but encouraged |
+| **Refactor** | Passes | Code cleaned up, tests still pass | Optional but encouraged; if internal structure or operations change, sync `plan.md` (`Structure`/`Operations`) to match |
 
 **Why amber matters**: Most "TDD" sessions skip from red to green and never confirm the test would actually fail if the impl were wrong. Amber is the moment you trust the test.
 
-**Amber mechanically freezes the test (`damascus test-lock`).** At the end of Amber, lock all test files via `damascus test-lock lock --task <ID>` (which records SHA-256 digests in `.damascus/locks/amber-tests.sha256.json`). At Green, run `damascus test-lock verify` to guarantee zero silent test edits occurred during implementation. A test changes only after `spec.md`/`tasks.md` change first (Golden Rule / 1-round M0 Micro-Temper), unlocked via `damascus test-lock unlock --reason "<SCR-NNN>"` and logged in `quench-log.md`. Authorship stays separated: test agents (`tdd-test-generator`, `labcoat`) never write implementation; implementers never edit tests.
+**Amber mechanically freezes the test (`damascus test-lock`).** At the end of Amber, lock all test files via `damascus test-lock lock --task <ID>` (which records SHA-256 digests in `.damascus/locks/amber-tests.sha256.json`). At Green, run `damascus test-lock verify` to guarantee zero silent test edits occurred during implementation (for deterministic harness-level enforcement, see `damascus hook-guard` in `docs/reference.md`). A test changes only after `spec.md`/`tasks.md` change first (Golden Rule / 1-round M0 Micro-Temper), unlocked via `damascus test-lock unlock --reason "<SCR-NNN>"` and logged in `quench-log.md`. Authorship stays separated: test agents (`tdd-test-generator`, `labcoat`) never write implementation; implementers never edit tests.
 
 Amber is a checkpoint you verify, not a pause for the user. Run task after task without stopping to report: put each transition's status note in the same message as your next action, and halt only at quench's gate, a refusal, a Golden Rule spec edit, or before anything destructive (deleting data, force-pushing, rewriting history).
 
@@ -112,13 +112,13 @@ A test that passed once has not passed. At green, run `damascus test-lock verify
 ## Hardening Gates (at green, before a task is checked off)
 
 1. **Test-freeze & BDD binding gates** — `damascus test-lock verify` (confirming Amber-frozen tests were not edited during Green) and `damascus bdd-check` (when `.feature` files exist).
-2. **Static gates** — run what the host repo configures: type checker (strict), linter, security scanner (e.g. bandit/semgrep), dependency audit. Any finding on lines this feature changed = red. If the host repo configures none, record the gap in the quench log — and note that PRD Norms naming tool config get installed here.
+2. **Static gates** — run what the host repo configures (its local checks or configured CI pipeline — never assume or introduce a specific CI provider like GitHub Actions unless the user specifies one): type checker (strict), linter, security scanner (e.g. bandit/semgrep), dependency audit. Any finding on lines this feature changed = red. If the host repo configures none, record the gap in the quench log — and note that PRD Norms naming tool config get installed here.
 3. **Mutation gate** — if a mutation tool is available (`mutmut` / `cosmic-ray` for Python, `Stryker` for JS/TS, `cargo-mutants` for Rust), run it **scoped to the files this feature changed**. A surviving mutant on a changed line = a weak or missing test: strengthen it via the Golden Rule path (spec → tasks → test) or waive it explicitly in the quench log with reasoning. No tool available → record `mutation: not run`. Line coverage is *reported* in the log, never gated — a % gate invites assertion-free tests.
 4. **FR & INV ↔ test traceability** — every test names its FR or INV (`@pytest.mark.fr("FR-NNN")`, `@FR-NNN` Gherkin tags, or the FR/INV id in the test name/docstring). At completion, check every FR and `INV-NNN` is verified:
 
    ```bash
    for id in $(grep -oE '(FR|INV)-[0-9]+[a-z]*' specs/NNN-<slug>/spec.md | sort -u); do
-     grep -rqE "$id" tests/ || echo "UNTESTED: $id"
+     grep -rqFw "$id" tests/ || echo "UNTESTED: $id"
    done
    ```
 
@@ -178,7 +178,7 @@ Quench is **complete** when:
 - [ ] Playwright tests pass (if any UX tasks existed)
 - [ ] Hardening gates passed per task (static, mutation-or-waiver, stable-green 3/3)
 - [ ] `quench-log.md` has a red/amber/green entry for every task
-- [ ] CI is green
+- [ ] Host repo checks / configured CI are green (if present)
 - [ ] All code + tests are committed
 - [ ] If the host repo ships a board/state projection (e.g. a kanban sync script), run its sync once here. Skip silently if absent. (Any post-merge sync belongs to the host repo's merge tooling, not to quench.)
 
@@ -186,7 +186,7 @@ When complete, lead with **Needs your call** — mutation waivers, freeze except
 
 > "Quench complete: N tasks executed, M tests passing, all FRs verified, CI green. Next stage: **hone** (adversarial diff review to A++). Run it now? (y/N)"
 
-## Golden Rule (Fowler)
+## Golden Rule (SPDD)
 
 > When reality diverges from the prompt, fix the prompt before the code.
 
@@ -201,4 +201,4 @@ Inside quench, the Golden Rule has a specific form: **when a failing test reveal
 
 ## References
 
-- Fowler, M. *Structured Prompt-Driven Development* — Golden Rule
+- Zhang, W. & Xia, J. J. (2026). *Structured-Prompt-Driven Development (SPDD)*, https://martinfowler.com/articles/structured-prompt-driven/ — Golden Rule

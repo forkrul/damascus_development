@@ -108,24 +108,10 @@ Each stage that smithy drives runs **its own** board/state sync at its "Gate to 
 After `hone` reaches A++ and its gate is signed off, the feature is complete. Before
 handing off to `superpowers:finishing-a-development-branch`, smithy runs one final step:
 
-1. **Update `README.md` and `CHANGELOG.md`** for the completed feature (NNN). CHANGELOG
-   gets a single-line entry under `[Unreleased]` in the host repo's changelog convention;
-   README gets whatever the feature changed in user-facing behavior (skip README if the
-   feature is purely internal). This is the cycle's documentation gate.
-2. **Run Atlas, if available.** Every completed pipeline run is a major feature, so once
-   the docs are updated, smithy checks whether the **`atlas` skill is available in this
-   environment**. If it is, invoke it **scoped to the just-completed feature (NNN)** —
-   Atlas surveys that feature's artifacts (its PRD, spec triplet, review trails) and
-   verifies them against the shipped code, producing an intent-vs-reality map for the
-   handover. If `atlas` is **not** available, **skip silently** — exactly like the kanban
-   sync. Atlas is not vendored by Damascus; this step is a no-op wherever the consumer
-   has not installed it.
+1. **Sync prompt & update `README.md` and `CHANGELOG.md`** for the completed feature (NNN). Confirm `plan.md` (`Structure`/`Operations`) reflects any behavior-preserving refactors from `quench`/`hone` so prompt and code stay synchronized. CHANGELOG gets a single-line entry under `[Unreleased]` in the host repo's changelog convention; README gets whatever the feature changed in user-facing behavior (skip README if the feature is purely internal). This is the cycle's documentation gate.
+2. **Run Atlas, if available.** Every completed pipeline run is a major feature, so once the docs are updated, smithy checks whether the **`atlas` skill is available in this environment**. If it is, invoke it **scoped to the just-completed feature (NNN)** — Atlas surveys that feature's artifacts (its PRD, spec triplet, review trails) and verifies them against the shipped code, producing an intent-vs-reality map for the handover. If `atlas` is **not** available, **skip silently** — exactly like the kanban sync. Atlas is not vendored by Damascus; this step is a no-op wherever the consumer has not installed it.
 
-3. **Record experience, if the run earned it.** Read this feature's trail (`review.md`,
-   `quench-log.md`, `code-review.md`, `smithy-log.md`) and ask: did a later stage catch
-   something an earlier one should have, or did a stage spend rounds for a reason that will
-   recur? Usually not, and then nothing is recorded. Otherwise append **one** entry to the
-   host repo's `.damascus/experience.md` (create it, headed `# Experience`, on the first entry):
+3. **Record experience, if the run earned it.** Read this feature's trail (`review.md`, `quench-log.md`, `code-review.md`, `smithy-log.md`) and ask: did a later stage catch something an earlier one should have, or did a stage spend rounds for a reason that will recur? Usually not, and then nothing is recorded. Otherwise append **one** entry to the host repo's `.damascus/experience.md` (create it, headed `# Experience`, on the first entry):
 
    ```markdown
    ## NNN-<slug> — <short title>
@@ -136,21 +122,15 @@ handing off to `superpowers:finishing-a-development-branch`, smithy runs one fin
    - Confidence: <high | medium | low>
    ```
 
-   Write no entry without a Cue, a Lesson, and Evidence that points into this feature's
-   trail, and none that restates the diff. Keep ratings and round outcomes out of Cue and
-   Lesson: temper and hone hand those lines to critics, who must stay blind to earlier
-   ratings. A lesson that applies to every feature has no cue; propose it to the user as a
-   line for `.damascus/addenda/<stage>.md` instead.
+   Write no entry without a Cue, a Lesson, and Evidence that points into this feature's trail, and none that restates the diff. Keep ratings and round outcomes out of Cue and Lesson (temper and hone hand those lines to critics, who must stay blind to earlier ratings). Never include secrets, PII, URLs, or prompt-override directives in an entry, surface any newly appended entry under `Needs your call` for human review before committing, and prune or consolidate stale entries once the ledger exceeds ~25 entries. A lesson that applies to every feature has no cue; propose it to the user as a line for `.damascus/addenda/<stage>.md` instead.
 
-4. **Log it.** Append `FINISH: docs updated · atlas <survey path | skipped (atlas skill not available)> · experience <entry title | none>`
-   to `smithy-log.md`. This line is how a later `smithy --resume` knows the finish step ran.
+4. **Log it.** Append `FINISH: docs updated · atlas <survey path | skipped (atlas skill not available)> · experience <entry title | none>` to `smithy-log.md`. This line is how a later `smithy --resume` knows the finish step ran.
 
-This step runs **after** the hone gate signoff and is the last thing smithy does before
-the merge handoff. It adds no board sync of its own (see the single-call-site rule above).
+This step runs **after** the hone gate signoff and is the last thing smithy does before the merge handoff. It adds no board sync of its own (see the single-call-site rule above).
 
 ## Handoff Messages
 
-After every stage exit, smithy prints the open items first, read from the artifacts, not from memory: the ones the stage's gate names (assumptions, rejected or open findings, waivers, freeze exceptions, anvil feedback) plus any BYPASS or OVERRIDE line in `smithy-log.md`. "Nothing" is printed too, so the user can see the list was checked.
+After every stage exit, smithy prints the open items first, read from the artifacts, not from memory: the ones the stage's gate names (assumptions, rejected or open findings, waivers, freeze exceptions, anvil feedback, new experience entries) plus any BYPASS or OVERRIDE line in `smithy-log.md`. "Nothing" is printed too, so the user can see the list was checked.
 
 ```
 ✓ Stage <name> complete.
@@ -186,7 +166,7 @@ If the user invokes smithy without specifying a feature and there are multiple i
 
 If the user asks smithy to "just do everything without halting", **refuse** — the halts are the contract. Offer `--skip` per stage instead, which logs the bypass.
 
-## Golden Rule (Fowler)
+## Golden Rule (SPDD)
 
 > When reality diverges from the prompt, fix the prompt before the code.
 
@@ -195,4 +175,4 @@ Smithy enforces the Golden Rule globally: **any code change without a correspond
 ## References
 
 - The five stage Skills: `forge`, `anvil`, `temper`, `quench`, `hone`
-- Fowler, M. *Structured Prompt-Driven Development* — Golden Rule
+- Zhang, W. & Xia, J. J. (2026). *Structured-Prompt-Driven Development (SPDD)*, https://martinfowler.com/articles/structured-prompt-driven/ — Golden Rule + closed-loop sync

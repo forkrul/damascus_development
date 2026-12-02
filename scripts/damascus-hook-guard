@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""damascus-hook-guard — Opt-in PreToolUse hook enforcing zero-exception Damascus invariants.
+
+Reads a Claude Code / Gemini CLI PreToolUse JSON payload on stdin (or `--path <file>`)
+and blocks (exit 2, reason on stderr) only when applicable:
+1. Target path is inside `vendor/damascus/` (vendored submodule must never be edited).
+2. An active Amber test lock exists at `.damascus/locks/amber-tests.sha256.json` AND
+   the target path is either a locked test file or inside `.damascus/locks/`.
+
+Otherwise exits 0 (allow) with zero interference.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+DEFAULT_LOCK_FILE = Path(".damascus/locks/amber-tests.sha256.json")
+
+
+def _extract_target_path(payload: dict) -> str | None:
+    tool_input = payload.get("tool_input")
+    if isinstance(tool_input, dict):
+        for key in ("file_path", "path", "target_file", "TargetFile"):
+            val = tool_input.get(key)
+            if isinstance(val, str) and val.strip():
+                return val
+    return None
+
+
+def check_edit_allowed(repo_root: Path, raw_target: str, lock_file: Path | None = None) -> tuple[bool, str]:
+    root = repo_root.resolve()
+    target = Path(raw_target)
+    if not target.is_absolute():
+        target = root / target
+    resolved = target.resolve(strict=False)
+
+    try:
+        rel = resolved.relative_to(root)
+    except ValueError:
+        return True, ""
+
+    rel_posix = rel.as_posix()
+
+    # Invariant 1: never edit vendored Damascus checkout directly
+    if rel_posix == "vendor/damascus" or rel_posix.startswith("vendor/damascus/"):
+        return (
+            False,
+            f"Blocked edit to vendored checkout '{rel_posix}'. Pin or upgrade vendor/damascus instead of editing it.",
+        )
+
+    # Invariant 2: when an Amber test lock is active, block edits to locked test files and lock manifests
+    lf = (lock_file or (root / DEFAULT_LOCK_FILE)).resolve(strict=False)
+    if lf.is_file():
+        if resolved == lf or rel_posix == ".damascus/locks" or rel_posix.startswith(".damascus/locks/"):
+            return (
+                False,
+                (
+                    f"Blocked edit to active test-lock manifest '{rel_posix}'. "
+                    "Update the spec first (Golden Rule) and run `damascus test-lock unlock --reason ...`."
+                ),
+            )
+        try:
+            data = json.loads(lf.read_text(encoding="utf-8"))
+            locked = data.get("digests", {})
+        except (OSError, json.JSONDecodeError):
+            return False, f"Blocked edit: active test lock '{lf}' is unreadable or corrupt (fail-closed)."
+
+        if rel_posix in locked:
+            return (
+                False,
+                (
+                    f"Blocked edit to Amber-frozen test file '{rel_posix}'. "
+                    "Tests are frozen during Green; amend spec.md/tasks.md first (Golden Rule) and run `damascus test-lock unlock --reason ...`."
+                ),
+            )
+
+    return True, ""
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="damascus-hook-guard",
+        description="Opt-in PreToolUse hook blocking edits to vendor/damascus/ and Amber-locked tests.",
+    )
+    parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Repository root (default: cwd).")
+    parser.add_argument("--path", default=None, help="File path to check directly (otherwise reads hook JSON from stdin).")
+    parser.add_argument("--lock-file", type=Path, default=None, help="Custom Amber lock file path.")
+    args = parser.parse_args(argv)
+
+    target_path = args.path
+    if target_path is None:
+        raw = sys.stdin.read()
+        if not raw.strip():
+            return 0
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            sys.stderr.write(f"[damascus-hook-guard] Invalid hook JSON payload: {exc}\n")
+            return 2
+        if not isinstance(payload, dict):
+            return 0
+        target_path = _extract_target_path(payload)
+        if not target_path:
+            return 0
+
+    allowed, reason = check_edit_allowed(args.repo, target_path, lock_file=args.lock_file)
+    if not allowed:
+        sys.stderr.write(f"[damascus-hook-guard] {reason}\n")
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

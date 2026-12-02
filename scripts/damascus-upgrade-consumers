@@ -39,7 +39,18 @@ def inspect_consumer(repo: Path) -> dict[str, Any]:
     submodule_sha = None
     if (vendor_damascus / ".git").exists():
         proc = subprocess.run(
-            ["git", "-C", str(vendor_damascus), "rev-parse", "--short", "HEAD"],
+            [
+                "git",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "core.fsmonitor=false",
+                "-C",
+                str(vendor_damascus),
+                "rev-parse",
+                "--short",
+                "HEAD",
+            ],
             text=True,
             capture_output=True,
         )
@@ -61,17 +72,28 @@ def inspect_consumer(repo: Path) -> dict[str, Any]:
     }
 
 
-def consumer_installer(repo: Path, link_to_this_checkout: bool) -> Path | None:
-    """The install.sh to run for a consumer: its own pinned vendor/damascus, else (only when
-    asked) this checkout's. install.sh links into the checkout it lives in."""
+def consumer_installer(
+    repo: Path, link_to_this_checkout: bool, allow_external_installer: bool = False
+) -> tuple[Path | None, str | None]:
+    """The install.sh to run for a consumer: its own pinned vendor/damascus (must resolve inside
+    repo unless --allow-external-installer), else (only when asked) this checkout's."""
     own = repo / "vendor" / "damascus" / "install.sh"
     if own.is_file():
-        return own
-    return INSTALL_SH if link_to_this_checkout else None
+        if not allow_external_installer:
+            try:
+                own.resolve().relative_to(repo.resolve())
+            except ValueError:
+                return None, "SKIPPED_EXTERNAL_INSTALLER"
+        return own, None
+    return (INSTALL_SH, None) if link_to_this_checkout else (None, "SKIPPED_NO_VENDOR")
 
 
 def upgrade_consumer(
-    repo: Path, all_harnesses: bool = True, dry_run: bool = False, link_to_this_checkout: bool = False
+    repo: Path,
+    all_harnesses: bool = True,
+    dry_run: bool = False,
+    link_to_this_checkout: bool = False,
+    allow_external_installer: bool = False,
 ) -> dict[str, Any]:
     info = inspect_consumer(repo)
     if not info["exists"]:
@@ -80,9 +102,11 @@ def upgrade_consumer(
     if not info["writable"] and not dry_run:
         info["status"] = "SKIPPED_READONLY_MOUNT"
         return info
-    installer = consumer_installer(repo, link_to_this_checkout)
+    installer, skip_status = consumer_installer(
+        repo, link_to_this_checkout, allow_external_installer=allow_external_installer
+    )
     if installer is None:
-        info["status"] = "SKIPPED_NO_VENDOR"
+        info["status"] = skip_status or "SKIPPED_NO_VENDOR"
         return info
     info["installer"] = str(installer)
 
@@ -150,6 +174,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="For a repo without vendor/damascus, link it to this checkout instead of skipping it.",
     )
+    parser.add_argument(
+        "--allow-external-installer",
+        action="store_true",
+        help="Allow running vendor/damascus/install.sh even when it is a symlink resolving outside the consumer repo.",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON output.")
     args = parser.parse_args(argv)
 
@@ -178,6 +207,7 @@ def main(argv: list[str] | None = None) -> int:
                     all_harnesses=not args.claude_only,
                     dry_run=args.dry_run,
                     link_to_this_checkout=args.link_to_this_checkout,
+                    allow_external_installer=args.allow_external_installer,
                 )
             )
 
@@ -191,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  [{r['status']:22s}] {r['name']:24s} harnesses={harnesses:22s} {hone_str}")
         if any(r["status"] == "SKIPPED_NO_VENDOR" for r in results):
             print("  SKIPPED_NO_VENDOR: no vendor/damascus/install.sh; pass --link-to-this-checkout to link to this checkout")
+        if any(r["status"] == "SKIPPED_EXTERNAL_INSTALLER" for r in results):
+            print("  SKIPPED_EXTERNAL_INSTALLER: vendor/damascus/install.sh resolves outside the repo; pass --allow-external-installer to override")
 
     return 1 if any(r["status"] in ("FAILED", "VERIFY_FAILED") for r in results) else 0
 

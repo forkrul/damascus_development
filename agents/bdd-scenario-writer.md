@@ -95,6 +95,5 @@ def then_total_matches(context: dict, expected: float) -> None:
 
 - [ ] Every User Story and `FR-NNN` in `spec.md` has at least one happy-path and one negative/edge-case `Scenario`.
 - [ ] Scenarios describe **observable behavior** (no SQL queries, CSS selectors, or internal class names in `.feature` files).
-- [ ] All measurements in scenario text use **metric (SI) units** (`mm`, `m`, `kg`, `s`, `ms`, `°C`, `L`).
 - [ ] `damascus bdd-check` exits `0` (zero empty or unbound `.feature` files).
 - [ ] All scenarios reach **Amber** (collected by test runner and failing on the expected assertion).

@@ -132,7 +132,7 @@ When complete, lead with **Needs your call** — PRD edits made while decomposin
 
 > "Spec/plan/tasks complete under `specs/NNN-<slug>/`. Next stage: **temper** (adversarial review until A++ rating). Run it now? (y/N)"
 
-## Golden Rule (Fowler)
+## Golden Rule (SPDD)
 
 > When reality diverges from the prompt, fix the prompt before the code.
 

@@ -1,6 +1,6 @@
 ---
 name: forge
-description: Use when starting any non-trivial feature, before any code or spec. Forges a raw idea into a structured PRD using Fowler's REASONS Canvas. Stage 1 of the SPDD pipeline (forge → anvil → temper → quench → hone, orchestrated by smithy).
+description: Use when starting any non-trivial feature, before any code or spec. Forges a raw idea into a structured PRD using the SPDD REASONS Canvas. Stage 1 of the SPDD pipeline (forge → anvil → temper → quench → hone, orchestrated by smithy).
 effort: high
 ---
 
@@ -8,7 +8,7 @@ effort: high
 
 ## Overview
 
-Forges a raw user idea into a structured Product Requirements Document (PRD) populated against Fowler's REASONS Canvas. This is the **entry stage** of the SPDD pipeline. Nothing downstream (spec, plan, tasks, code) starts until a complete PRD exists.
+Forges a raw user idea into a structured Product Requirements Document (PRD) populated against the SPDD REASONS Canvas. This is the **entry stage** of the SPDD pipeline. Nothing downstream (spec, plan, tasks, code) starts until a complete PRD exists.
 
 **Announce at start:** "I'm using the forge skill to author the PRD."
 
@@ -25,6 +25,7 @@ Forges a raw user idea into a structured Product Requirements Document (PRD) pop
 - Bug fixes with clear repro and a single-file change → just fix it
 - Hotfixes during incidents → ship first, write the postmortem after
 - Trivial refactors (renames, moves, formatting) → just do it
+- Exploratory spikes, disposable scripts, or pure visual/aesthetic UI exploration → SPDD's upfront structure won't pay back
 - The user already has a PRD or spec in hand → skip to `anvil`
 
 ## Upstream Superpowers Policy (DENY redirect)
@@ -42,12 +43,12 @@ If the host repository defines `.damascus/addenda/forge.md`, read it before star
 
 A markdown file at `.prd/NNN_<feature-slug>.md` containing **all 7 REASONS sections populated**:
 
-1. **R**equirements — what the user needs (functional + non-functional)
+1. **R**equirements — what the user needs (functional + non-functional + explicit non-goals / scope out)
 2. **E**ntities — the data shapes/objects involved
 3. **A**pproach — the high-level solution direction
 4. **S**tructure — how the solution decomposes (modules, layers, services)
-5. **O**perations — what actions/methods/endpoints exist
-6. **N**orms — quality bars, conventions, principles to follow
+5. **O**perations — concrete, testable actions/methods/endpoints and their inputs/outputs
+6. **N**orms — quality bars, conventions, machine-checked rules to follow
 7. **S**afeguards — what must NOT happen; failure modes; security/privacy guards
 
 Empty section = forge has not exited. The next stage (`anvil`) refuses to start on an incomplete PRD.
@@ -66,9 +67,12 @@ Copy this into the new PRD file and elicit answers from the user section by sect
 
 ## Requirements
 
-### Functional
-- FR-1:
-- FR-2:
+### Scope In (User Outcomes & Concrete Examples)
+- Outcome 1 (e.g. Given …, When …, Then …):
+- Outcome 2:
+
+### Non-Goals (Scope Out)
+- Explicitly excluded:
 
 ### Non-Functional
 - NFR-1 (performance):
@@ -125,10 +129,11 @@ Copy this into the new PRD file and elicit answers from the user section by sect
 ## Elicitation Strategy
 
 1. Read the user's raw idea once. Do not paraphrase yet.
-2. Create the PRD file with the template above + the user's idea quoted at the top.
-3. Walk the 7 sections **in order**. For each section, ask 1–3 targeted questions in menu format (a/b/c/other).
-4. Capture answers directly into the file as you go. Re-read after each section to confirm.
-5. End with a recap: "Here are 3 assumptions I made — please confirm or correct."
+2. **Brownfield scan (when enhancing an existing repo):** extract domain keywords from the idea, scan only the relevant existing codebase modules plus any prior `.prd/` and `specs/` artifacts to identify existing entities, norms, safeguards, and technical risks so each feature compounds prior prompt assets instead of starting cold.
+3. Create the PRD file with the template above + the user's idea quoted verbatim at the top.
+4. Walk the 7 sections **in order**. For each section, ask 1–3 targeted questions in menu format (a/b/c/other). Lock **Scope In / Scope Out** and concrete numeric acceptance examples under Requirements before moving on.
+5. Capture answers directly into the file as you go. Re-read after each section to confirm.
+6. End with a recap: "Here are 3 assumptions I made — please confirm or correct."
 
 ## Don't do this
 
@@ -137,7 +142,7 @@ Copy this into the new PRD file and elicit answers from the user section by sect
 - **Don't leave Norms as prose adjectives.** Any norm a tool can check — formatting, typing strictness, complexity limits, security rules — is written as the tool + config that enforces it; quench installs these as gates. Prose norms don't survive contact with an implementing agent; config does.
 - **Don't write Safeguards that can't become checks.** Each Must-not turns into a property test or runtime assertion during quench — "the system must never lose data" is a wish; "a discount must never increase the price" is a property.
 - **Don't fill in `[ASSUMED]` markers and then forget about them.** Every assumption must be confirmed before the next stage. Track them in the "Assumptions" block.
-- **Don't write FRs, SCs, or tasks here.** Those belong to `anvil`. Forge produces a PRD, full stop. If you find yourself writing FR-001, you have crossed a stage boundary.
+- **Don't write formal `FR-NNN` specs, `SC-NNN` criteria, or `T001` tasks here.** Those belong to `anvil`. Forge captures user-level outcomes, scope boundaries, and concrete examples in the PRD, full stop.
 - **Don't merge multiple ideas into one PRD.** One feature = one PRD. If the user mixes "and also we should…", create a second PRD.
 - **Don't proceed to anvil without explicit user confirmation.** Forge halts; the user starts anvil.
 
@@ -145,7 +150,7 @@ Copy this into the new PRD file and elicit answers from the user section by sect
 
 Forge is **complete** when ALL of the following hold:
 
-- [ ] All 7 REASONS sections have non-empty content
+- [ ] All 7 REASONS sections have non-empty content (including explicit Non-Goals / Scope Out)
 - [ ] No `[ASSUMED]` markers remain (or the user has explicitly green-lit each)
 - [ ] PRD file is committed (or at least staged) — you are not editing in a void
 - [ ] If the host repo ships a board/state projection (e.g. a kanban sync script), run its sync once here. Skip silently if absent.
@@ -154,7 +159,7 @@ When complete, lead with **Needs your call** — Open Questions still unticked, 
 
 > "PRD complete and saved to `.prd/NNN_<feature-slug>.md`. Next stage: **anvil** (decompose this PRD into spec/plan/tasks). Run it now? (y/N)"
 
-## Golden Rule (Fowler)
+## Golden Rule (SPDD)
 
 > When reality diverges from the prompt, fix the prompt before the code.
 
@@ -162,4 +167,4 @@ If the user mid-forge says "actually let's also do X", update the PRD — do not
 
 ## References
 
-- Fowler, M. *Structured Prompt-Driven Development*, https://martinfowler.com/articles/structured-prompt-driven/ — REASONS Canvas + Golden Rule
+- Zhang, W. & Xia, J. J. (2026). *Structured-Prompt-Driven Development (SPDD)*, https://martinfowler.com/articles/structured-prompt-driven/ — REASONS Canvas + Golden Rule

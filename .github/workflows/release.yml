@@ -1,7 +1,7 @@
 name: Release
 
 # Pushing a vX.Y.Z tag publishes a GitHub Release whose body is that version's
-# CHANGELOG.md section, verbatim (the ritual in CLAUDE.md). The tag must match a
+# CHANGELOG.md section, verbatim (the ritual in docs/maintaining.md). The tag must match a
 # `## [X.Y.Z] - YYYY-MM-DD` heading; a tag with no changelog section fails here
 # instead of shipping empty notes.
 on:
@@ -15,7 +15,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: extract this version's changelog section
         run: |
@@ -25,7 +25,7 @@ jobs:
             found { print }
           ' CHANGELOG.md > release-notes.md
           if ! grep -q '[^[:space:]]' release-notes.md; then
-            echo "::error::CHANGELOG.md has no '## [$version]' section — move [Unreleased] under it first (see CLAUDE.md)"
+            echo "::error::CHANGELOG.md has no '## [$version]' section — move [Unreleased] under it first (see docs/maintaining.md)"
             exit 1
           fi
           cat release-notes.md

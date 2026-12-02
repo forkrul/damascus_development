@@ -46,7 +46,7 @@ flowchart LR
     smithy -.orchestrates, halts at gates.-> forge & anvil & temper & quench & hone
 ```
 
-**Golden Rule (Fowler):** when reality diverges from the prompt, fix the prompt before the code.
+**Golden Rule (SPDD):** when reality diverges from the prompt, fix the prompt before the code; when behavior-preserving refactors clean up code, sync them back into `plan.md`.
 
 Every gate message leads with what needs your decision (waivers, rejected or open findings, unconfirmed assumptions); between gates a stage keeps working instead of stopping to report. State lives in the disk artifacts, so smithy is stateless and can resume any feature from any point.
 
@@ -72,23 +72,32 @@ Smithy decides from what is on disk, and you can too:
 
 **Red-amber-green (quench).** Standard TDD goes red → green. Quench inserts **amber**: the test must fail *for the right reason* (the assertion you care about, not an import error) before any implementation is written. Amber is when the test is trusted, and when it is **frozen** (`damascus test-lock lock`): from then on a test changes only after the spec does, and the implementing agent never edits tests (`damascus test-lock verify`). At green, quench runs hardening gates — `damascus bdd-check` (every `.feature` scenario is bound), mutation testing scoped to the diff, the host repo's static, type and security checks, an FR/INV ↔ test traceability sweep, and stable-green (new tests pass 3× in random order). Every transition, gate result and waiver lands in `specs/NNN-<slug>/quench-log.md`.
 
-**Finish step.** Once hone reaches A++, smithy updates `README.md` and `CHANGELOG.md` for the feature and, if an `atlas` skill is installed, runs it for an intent-vs-reality survey. Atlas is not vendored; where it is missing the step is skipped silently.
+**Finish step.** Once hone reaches A++, smithy confirms `plan.md` matches the final code, updates `README.md` and `CHANGELOG.md` for the feature, and if an `atlas` skill is installed, runs it for an intent-vs-reality survey. Atlas is not vendored; where it is missing the step is skipped silently.
 
 ## Install, verify, upgrade
 
 `install.sh` links, relative and idempotent:
 
-- the 6 stage skills and 6 aliases → `.claude/skills/` (and `.agents/skills/`)
-- 8 agents → `.claude/agents/` (and `.agents/agents/`): quench's `bdd-scenario-writer`, `tdd-test-generator`, `playwright-e2e-tester`, `fastapi-implementer` and `labcoat`, and the read-only reviewers `temper-critic`, `hone-critic` and `review-judge`
-- the KEEP-class [obra/superpowers](https://github.com/obra/superpowers) skills (see the policy below) → `.claude/skills/`
+- the 6 stage skills → `.claude/skills/`, `.agents/skills/`, and `.gemini/skills/` (plus the 6 legacy aliases in `.claude/skills/`, where Claude Code deduplicates symlink targets)
+- 8 agents → `.claude/agents/` (and `.agents/agents/`, `.gemini/agents/`) — quench's `bdd-scenario-writer`, `tdd-test-generator`, `playwright-e2e-tester`, `fastapi-implementer` and `labcoat`, and the read-only reviewers `temper-critic`, `hone-critic` and `review-judge`
+- the KEEP-class [obra/superpowers](https://github.com/obra/superpowers) skills (see the policy below) → `.claude/skills/` (and `.agents/skills/`, `.gemini/skills/`)
 
-`.agents/` and `.gemini/` are populated when they already exist, or always with `--all-harnesses`. Every link is relative, so a committed `.claude/` works on every clone. Re-running refreshes links and prunes damascus-owned links that are no longer shipped; the script never touches a file it doesn't own, and exits non-zero if a link can't be placed.
+`.agents/` and `.gemini/` are populated when they already exist, or always with `--all-harnesses`. Every link is relative, so a committed harness directory works on every clone. Re-running refreshes links and prunes damascus-owned links that are no longer shipped across all active harnesses; `--verify` checks all active harnesses; the script never touches a file it doesn't own, and exits non-zero if a link can't be placed.
 
 ```bash
 ./vendor/damascus/install.sh --verify         # link health report; exit 1 if repair is needed
 ./vendor/damascus/install.sh --dry-run        # print planned actions, touch nothing
 ./vendor/damascus/install.sh --uninstall      # remove everything it owns and nothing else
 ./vendor/damascus/install.sh --all-harnesses  # also create and link .agents/ and .gemini/
+```
+
+To help coding agents in your consumer repo route work into Damascus automatically, add a short pointer to your repo's `AGENTS.md` (and `@AGENTS.md` in `CLAUDE.md` if you use Claude Code):
+
+```markdown
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
 ```
 
 To upgrade, check out the new tag and re-run the installer. Run the submodule update *inside* `vendor/damascus` as shown: a plain `git submodule update` from your repo root would reset `vendor/damascus` to the commit your repo last recorded, undoing the checkout.
@@ -114,10 +123,11 @@ The skills call the mechanized gates as `damascus <cmd>`, which means this check
 | `bdd-check` | fail when a `.feature` file has no scenario or no step runner bound to it |
 | `revert-proof` | revert a fix in an isolated worktree and classify its test RED / GREEN / INCONCLUSIVE |
 | `proof-coverage` | fail when a changed production file has no RED revert-proof |
+| `hook-guard` | opt-in `PreToolUse` hook blocking edits to `vendor/damascus/` and Amber-locked tests |
 | `upgrade-consumers` | inspect or upgrade other repos' damascus installs |
 | `eval` | score this repo's skills and gates; `--live-llm` benchmarks a real critic model |
 
-Each takes `--help`. Flags, model routing (`.damascus/models.conf` and `DAMASCUS_*` variables), stage addenda and the evaluation harness are covered in the [configuration and CLI reference](docs/reference.md).
+Each takes `--help`. Flags, model routing (`.damascus/models.conf` and `DAMASCUS_*` variables), stage addenda, opt-in deterministic hooks, and the evaluation harness are covered in the [configuration and CLI reference](docs/reference.md).
 
 ## Requirements
 
@@ -134,6 +144,7 @@ Each is used when present and skipped silently when not:
 - **Stage addenda** (`.damascus/addenda/<stage>.md`) — add domain norms, gates or a fourth critic lens (`critic-d`) to a stage without forking it
 - **Experience** (`.damascus/experience.md`) — smithy's finish step records at most one evidence-backed lesson per feature, and each stage applies the entries tagged for it whose cue matches the next feature
 - **Model routing** (`.damascus/models.conf`) — send critics, judge or implementer to particular local models or agent CLIs via `damascus agent-run`
+- **Deterministic hook guard** (`damascus hook-guard`) — optional `PreToolUse` hook blocking edits to `vendor/damascus/` and Amber-locked tests (see [reference](docs/reference.md#deterministic-hooks-and-policies-opt-in))
 - **Board projection** — if your repo has a kanban/state sync script, each stage gate runs it once
 - **Phase signalling** — if your repo has a status-bar helper (e.g. tmux), quench calls it at red/amber/green transitions
 - **Drift detection** — if a pre-commit hook flags code changes without spec changes, smithy halts on it
@@ -173,27 +184,28 @@ sphinx-build -W --keep-going -n -b html docs docs/_build/html
 ```
 
 ```
+AGENTS.md / CLAUDE.md                                     contributor & agent guidance (CLAUDE.md imports @AGENTS.md)
 skills/{forge,anvil,temper,quench,hone,smithy}/SKILL.md   the six skills (5 stages + orchestrator)
-skills/<alias> -> <stage>                                 invocation aliases
+skills/<alias> -> <stage>                                 invocation aliases (.claude/skills/)
 agents/*.md                                               dispatch agents: quench's five + temper/hone's read-only reviewers
-scripts/damascus-*                                        the damascus commands: model runner + mechanized gates
+scripts/damascus-*                                        the damascus commands: model runner + mechanized gates + hook-guard
 evals/                                                    evaluation harness (./install.sh eval) + seeded-defect corpus
 examples/cart-discounts/                                  one feature's full artifact trail, gate by gate
 references/                                               research notes behind the design
-docs/                                                     Sphinx site: architecture, reference, generated pages
+docs/                                                     Sphinx site: architecture, reference, maintaining, generated pages
 vendor/superpowers, vendor/spec-kit                       pinned submodules
 install.sh                                                installer and command dispatcher
 ```
 
 ## Support and license
 
-Maintained by one person; issues are welcome and responses are best-effort. When reporting an installer problem, include your OS, `bash --version` and the output of `install.sh --verify`.
+Maintained by one person; issues are welcome and responses are best-effort. When reporting an installer problem, include your OS, `bash --version` and the output of `install.sh --verify`. For security issues, see [SECURITY.md](SECURITY.md).
 
 MIT licensed (see [LICENSE](LICENSE)). The vendored submodules `vendor/superpowers` and `vendor/spec-kit` keep their own upstream licenses.
 
 ## Credits and research
 
-- Martin Fowler & Thoughtworks — [*Structured Prompt-Driven Development*](https://martinfowler.com/articles/structured-prompt-driven/) (REASONS Canvas, Golden Rule)
+- Wei Zhang, Jessie Jie Xia, Thoughtworks & Martin Fowler — [*Structured-Prompt-Driven Development (SPDD)*](https://martinfowler.com/articles/structured-prompt-driven/) (REASONS Canvas, Golden Rule, bidirectional sync)
 - Andrej Karpathy — [*autoresearch*](https://github.com/karpathy/autoresearch) (`program.md`, immutable evaluation harnesses, keep/revert ratcheting)
 - [obra/superpowers](https://github.com/obra/superpowers) — process-discipline skills
 - [github/spec-kit](https://github.com/github/spec-kit) — spec-driven development toolkit

@@ -9,12 +9,16 @@
 
 ## Requirements
 
-### Functional
-- FR-1: A shopper can apply one discount code to their cart and see the discounted total.
-- FR-2: Two code kinds: percentage (1–100 % of the cart subtotal) and fixed amount (integer minor units, e.g. 500 = £5.00).
-- FR-3: A code carries an optional expiry instant; applying it at or after that instant is refused with a reason the storefront can show.
-- FR-4: A code is single-use per customer: once a checkout completes with it, the same customer cannot apply it again. Other customers are unaffected.
-- FR-5: A cart holds at most one code; applying a second replaces the first. Codes do not stack with each other, but they do apply on top of existing line-level sale prices.
+### Scope In (User Outcomes & Concrete Examples)
+- A shopper can apply one discount code to their cart and see the discounted total (e.g. £50.00 subtotal + `SPRING20` → £10.00 discount, £40.00 total).
+- Two code kinds: percentage (1–100 % of the cart subtotal) and fixed amount (integer minor units, e.g. 500 = £5.00).
+- A code carries an optional expiry instant; applying it at or after that instant is refused with a reason the storefront can show.
+- A code is single-use per customer: once a checkout completes with it, the same customer cannot apply it again. Other customers are unaffected.
+- A cart holds at most one code; applying a second replaces the first. Codes do not stack with each other, but they do apply on top of existing line-level sale prices.
+
+### Non-Goals (Scope Out)
+- Admin CRUD UI or API for creating/editing discount codes (staff use the existing admin CLI).
+- Stacking multiple discount codes on one cart or tiered volume discounts.
 
 ### Non-Functional
 - NFR-1 (performance): applying a code adds no more than 100 ms p95 to the cart endpoint on a 50-line cart.
@@ -51,7 +55,7 @@ tests/unit/  tests/api/  tests/perf/
 
 | Operation | Input | Output | Notes |
 |-----------|-------|--------|-------|
-| Apply code | `POST /cart/{cart_id}/discount` `{code}` | `200 {subtotal_minor, discount_minor, total_minor, code}` | replaces any prior code (FR-5) |
+| Apply code | `POST /cart/{cart_id}/discount` `{code}` | `200 {subtotal_minor, discount_minor, total_minor, code}` | replaces any prior code |
 | Remove code | `DELETE /cart/{cart_id}/discount` | `204` | idempotent |
 | Refuse | as Apply | `404 code_not_found` · `422 code_expired` · `409 code_already_redeemed` | reason string in `detail` |
 | Checkout hook | internal, from existing checkout | Redemption row written | inside the checkout transaction; re-checks expiry |

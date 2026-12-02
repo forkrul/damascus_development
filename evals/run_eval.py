@@ -144,9 +144,10 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
         run_cmd(["git", "add", "."], cwd=tmp)
         run_cmd(["git", "commit", "-q", "-m", "base buggy state"], cwd=tmp)
 
-        # Commit 2 (fix_ref): fixed add(a, b) returning a + b, modified src/extra.py, plus a real test and a vacuous test
+        # Commit 2 (fix_ref): fixed add(a, b) returning a + b, modified src/extra.py, plus a new helper src/new_helper.py
         (tmp / "src" / "calc.py").write_text("def add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
         (tmp / "src" / "extra.py").write_text("X = 2\n", encoding="utf-8")
+        (tmp / "src" / "new_helper.py").write_text("def ok() -> bool:\n    return True\n", encoding="utf-8")
         (tmp / "tests" / "test_vacuous.py").write_text("def test_vacuous():\n    assert 1 == 1\n", encoding="utf-8")
         run_cmd(["git", "add", "."], cwd=tmp)
         run_cmd(["git", "commit", "-q", "-m", "fix state"], cwd=tmp)
@@ -192,7 +193,7 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
                 f"{sys.executable} -c 'assert True'",
             ]
         )
-        # Inconclusive (ImportError) revert-proof case -> should fail with INCONCLUSIVE (exit 1)
+        # Inconclusive (reverted-state ModuleNotFoundError) -> forward passes, revert breaks import -> [FAIL:INCONCLUSIVE]
         rp_inc = run_cmd(
             [
                 sys.executable,
@@ -206,16 +207,25 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
                 "--fix-ref",
                 "HEAD",
                 "--prod-file",
-                "src/calc.py",
+                "src/new_helper.py",
                 "--test-cmd",
-                f"{sys.executable} -c 'from src.calc import add; assert add(2, 3) == 5; import nonexistent_xyz'",
+                f"{sys.executable} -c 'from src.new_helper import ok; assert ok()'",
             ]
         )
-        if rp_red.returncode == 0 and rp_green.returncode != 0 and "[FAIL:GREEN]" in rp_green.stdout:
+        if (
+            rp_red.returncode == 0
+            and rp_green.returncode != 0
+            and "[FAIL:GREEN]" in rp_green.stdout
+            and rp_inc.returncode != 0
+            and "[FAIL:INCONCLUSIVE]" in rp_inc.stdout
+        ):
             score += 7.0
             notes.append("[PASS] damascus-revert-proof distinguishes RED from vacuous GREEN and INCONCLUSIVE (7.0 pts)")
         else:
-            notes.append(f"[FAIL] damascus-revert-proof tri-state check failed: red={rp_red.returncode}, green={rp_green.stdout}")
+            notes.append(
+                f"[FAIL] damascus-revert-proof tri-state check failed: red={rp_red.returncode}, "
+                f"green={rp_green.stdout.strip()}, inc={rp_inc.stdout.strip()}"
+            )
 
         # 2.5 Test damascus-proof-coverage (detects uncovered src/extra.py -> passes when covered/exempt) [7 pts]
         cov_uncovered = run_cmd(
@@ -246,6 +256,8 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
                 str(report_path),
                 "--exempt-glob",
                 "src/extra.py",
+                "--exempt-glob",
+                "src/new_helper.py",
             ]
         )
         if cov_uncovered.returncode != 0 and "[UNCOVERED]   src/extra.py" in cov_uncovered.stdout and cov_exempt.returncode == 0:
