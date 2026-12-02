@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -39,6 +40,9 @@ COLLECTION_ERROR_MARKERS = (
     "collected 0 items",
 )
 
+SHELL_OPERATORS = frozenset(("|", "||", "&", "&&", ";", ">", ">>", "<", "<<", "(", ")", "`"))
+SAFE_GIT_PREFIX = ("git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
+
 
 def run_cmd(cmd: list[str] | str, cwd: Path, shell: bool = False, timeout_s: float = 180.0) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
@@ -52,6 +56,83 @@ def run_cmd(cmd: list[str] | str, cwd: Path, shell: bool = False, timeout_s: flo
         timeout=timeout_s,
         env=env,
     )
+
+
+def git_cmd(*args: str) -> list[str]:
+    return [*SAFE_GIT_PREFIX, *args]
+
+
+def validate_git_ref(ref: str, label: str) -> str | None:
+    if not isinstance(ref, str) or not ref.strip():
+        return f"{label} must be a non-empty git ref."
+    if ref.startswith("-") or "\x00" in ref:
+        return f"Unsafe {label} '{ref}': git refs must not start with '-'."
+    return None
+
+
+def validate_rel_path(worktree_root: Path, rel_path: str) -> tuple[Path | None, str | None]:
+    """Ensure rel_path stays strictly inside worktree_root (no absolute paths, '..', or escaping symlinks)."""
+    if not isinstance(rel_path, str) or not rel_path.strip() or "\x00" in rel_path:
+        return None, f"Invalid production file path: {rel_path!r}"
+    p = Path(rel_path)
+    if p.is_absolute() or ".." in p.parts:
+        return None, f"Unsafe production file path (must be repo-relative without '..'): {rel_path!r}"
+    root_resolved = worktree_root.resolve()
+    candidate = worktree_root / p
+    # Reject any symlink component that resolves outside the worktree
+    try:
+        resolved = candidate.resolve(strict=False)
+        resolved.relative_to(root_resolved)
+    except ValueError:
+        return None, f"Unsafe production file path escapes worktree: {rel_path!r}"
+    return candidate, None
+
+
+def parse_test_cmd(test_cmd: str | list[str], allow_shell: bool) -> tuple[list[str] | str | None, bool, str | None]:
+    """Parse test_cmd into argv (shell=False) unless allow_shell is explicitly enabled."""
+    if isinstance(test_cmd, list):
+        if not test_cmd or not all(isinstance(part, str) and part for part in test_cmd):
+            return None, False, "test_cmd list must contain non-empty strings."
+        return test_cmd, False, None
+    if not isinstance(test_cmd, str) or not test_cmd.strip():
+        return None, False, "test_cmd must be a non-empty string or argv list."
+    if allow_shell:
+        return test_cmd, True, None
+    # Detect unquoted shell metacharacters while allowing quoted snippets like `python3 -c 'a; b'`
+    try:
+        lexer = shlex.shlex(test_cmd, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError as exc:
+        return None, False, f"Invalid test_cmd quoting: {exc}"
+    for tok in tokens:
+        if tok in SHELL_OPERATORS:
+            return (
+                None,
+                False,
+                f"test_cmd uses shell operator '{tok}' without --allow-shell; pass an argv list in cases.json or rerun with --allow-shell.",
+            )
+    # Also check unquoted $(...) or backtick command substitution outside single quotes
+    in_single = False
+    i = 0
+    while i < len(test_cmd):
+        ch = test_cmd[i]
+        if ch == "'" and (i == 0 or test_cmd[i - 1] != "\\"):
+            in_single = not in_single
+        elif not in_single and (ch == "`" or test_cmd[i : i + 2] == "$("):
+            return (
+                None,
+                False,
+                "test_cmd uses shell command substitution without --allow-shell; pass an argv list or rerun with --allow-shell.",
+            )
+        i += 1
+    try:
+        argv = shlex.split(test_cmd)
+    except ValueError as exc:
+        return None, False, f"Invalid test_cmd syntax: {exc}"
+    if not argv:
+        return None, False, "test_cmd parsed to an empty command."
+    return argv, False, None
 
 
 def classify_reverted_run(
@@ -90,12 +171,13 @@ def verify_case_in_worktree(
     repo_root: Path,
     case: dict[str, Any],
     timeout_s: float = 180.0,
+    allow_shell: bool = False,
 ) -> dict[str, Any]:
-    case_id = case.get("id", "case")
+    case_id = str(case.get("id", "case"))
     base_ref = case["base_ref"]
     fix_ref = case.get("fix_ref", "HEAD")
     prod_files: list[str] = case.get("production_files") or case.get("prod_files") or []
-    test_cmd: str = case["test_cmd"]
+    test_cmd: str | list[str] = case["test_cmd"]
     expected_regex: str | None = case.get("expected_regex") or case.get("expect_regex")
 
     if not prod_files:
@@ -106,10 +188,28 @@ def verify_case_in_worktree(
             "reason": "No production_files specified for revert-proof.",
         }
 
-    tmp_dir = Path(tempfile.mkdtemp(prefix=f"damascus-rp-{case_id}-"))
+    for ref_val, ref_name in ((base_ref, "base_ref"), (fix_ref, "fix_ref")):
+        ref_err = validate_git_ref(ref_val, ref_name)
+        if ref_err:
+            return {"id": case_id, "state": "INCONCLUSIVE", "passed": False, "reason": ref_err}
+
+    parsed_cmd, use_shell, cmd_err = parse_test_cmd(test_cmd, allow_shell=allow_shell)
+    if cmd_err or parsed_cmd is None:
+        return {"id": case_id, "state": "INCONCLUSIVE", "passed": False, "reason": cmd_err or "Invalid test_cmd."}
+
+    safe_prefix = re.sub(r"[^A-Za-z0-9_.-]+", "_", case_id)[:48] or "case"
+    tmp_dir = Path(tempfile.mkdtemp(prefix=f"damascus-rp-{safe_prefix}-"))
     try:
-        # Create detached git worktree at fix_ref
-        wt_add = run_cmd(["git", "worktree", "add", "--detach", str(tmp_dir), fix_ref], cwd=repo_root)
+        # Validate every production file path before mutating anything
+        validated_paths: list[tuple[str, Path]] = []
+        for rel_path in prod_files:
+            target, path_err = validate_rel_path(tmp_dir, rel_path)
+            if path_err or target is None:
+                return {"id": case_id, "state": "INCONCLUSIVE", "passed": False, "reason": path_err or "Unsafe path."}
+            validated_paths.append((rel_path, target))
+
+        # Create detached git worktree at fix_ref (hooks/fsmonitor disabled)
+        wt_add = run_cmd(git_cmd("worktree", "add", "--detach", str(tmp_dir), fix_ref), cwd=repo_root)
         if wt_add.returncode != 0:
             return {
                 "id": case_id,
@@ -119,7 +219,7 @@ def verify_case_in_worktree(
             }
 
         # Step 1: Verify forward state (fix_ref) is GREEN
-        forward_proc = run_cmd(test_cmd, cwd=tmp_dir, shell=True, timeout_s=timeout_s)
+        forward_proc = run_cmd(parsed_cmd, cwd=tmp_dir, shell=use_shell, timeout_s=timeout_s)
         if forward_proc.returncode != 0:
             return {
                 "id": case_id,
@@ -130,11 +230,14 @@ def verify_case_in_worktree(
             }
 
         # Step 2: Revert ONLY the specified production_files to base_ref (keeping tests at fix_ref)
-        for rel_path in prod_files:
-            # Check if file existed in base_ref
-            cat_check = run_cmd(["git", "cat-file", "-e", f"{base_ref}:{rel_path}"], cwd=tmp_dir)
+        for rel_path, target in validated_paths:
+            # Re-verify after worktree checkout in case fix_ref introduced a symlink along rel_path
+            _, post_err = validate_rel_path(tmp_dir, rel_path)
+            if post_err:
+                return {"id": case_id, "state": "INCONCLUSIVE", "passed": False, "reason": post_err}
+            cat_check = run_cmd(git_cmd("cat-file", "-e", f"{base_ref}:{rel_path}"), cwd=tmp_dir)
             if cat_check.returncode == 0:
-                co = run_cmd(["git", "checkout", base_ref, "--", rel_path], cwd=tmp_dir)
+                co = run_cmd(git_cmd("checkout", base_ref, "--", rel_path), cwd=tmp_dir)
                 if co.returncode != 0:
                     return {
                         "id": case_id,
@@ -143,13 +246,12 @@ def verify_case_in_worktree(
                         "reason": f"Failed to revert {rel_path} to {base_ref}: {co.stderr.strip()}",
                     }
             else:
-                # File was newly created in fix_ref; remove it to restore base_ref state
-                target = tmp_dir / rel_path
-                if target.exists():
+                # File was newly created in fix_ref; remove only if strictly inside worktree
+                if target.is_symlink() or target.is_file():
                     target.unlink()
 
         # Step 3: Run test_cmd on reverted production code + new test
-        reverted_proc = run_cmd(test_cmd, cwd=tmp_dir, shell=True, timeout_s=timeout_s)
+        reverted_proc = run_cmd(parsed_cmd, cwd=tmp_dir, shell=use_shell, timeout_s=timeout_s)
         state, reason = classify_reverted_run(reverted_proc, expected_regex=expected_regex)
         return {
             "id": case_id,
@@ -160,7 +262,7 @@ def verify_case_in_worktree(
             "test_cmd": test_cmd,
         }
     finally:
-        run_cmd(["git", "worktree", "remove", "--force", str(tmp_dir)], cwd=repo_root)
+        run_cmd(git_cmd("worktree", "remove", "--force", str(tmp_dir)), cwd=repo_root)
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
@@ -180,11 +282,16 @@ def main(argv: list[str] | None = None) -> int:
         default=[],
         help="Production file path to revert (may be specified multiple times).",
     )
-    parser.add_argument("--test-cmd", help="Test command to run.")
+    parser.add_argument("--test-cmd", help="Test command to run (executed without a shell unless --allow-shell is given).")
     parser.add_argument("--expect-regex", default=None, help="Optional regex the failure output must match.")
     parser.add_argument("--report-out", type=Path, default=None, help="Write JSON verification report to this file.")
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Target git repository root.")
     parser.add_argument("--timeout", type=float, default=180.0, help="Per-test timeout in seconds (default: 180 s).")
+    parser.add_argument(
+        "--allow-shell",
+        action="store_true",
+        help="Run string test_cmd through the system shell (opt-in; default parses with shlex and shell=False).",
+    )
     args = parser.parse_args(argv)
 
     cases: list[dict[str, Any]] = []
@@ -205,7 +312,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         parser.error("Provide either --cases <cases.json> or (--base-ref, --prod-file, --test-cmd).")
 
-    results = [verify_case_in_worktree(args.repo.resolve(), c, timeout_s=args.timeout) for c in cases]
+    results = [
+        verify_case_in_worktree(args.repo.resolve(), c, timeout_s=args.timeout, allow_shell=args.allow_shell)
+        for c in cases
+    ]
     all_passed = all(r["passed"] for r in results)
     summary = {
         "all_passed": all_passed,

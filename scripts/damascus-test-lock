@@ -20,15 +20,39 @@ DEFAULT_TEST_DIRS = ("tests", "test", "e2e")
 DEFAULT_LOCK_FILE = Path(".damascus/locks/amber-tests.sha256.json")
 
 
+def resolve_inside_root(root: Path, rel_path: str) -> Path | None:
+    """Return resolved path strictly inside root, or None if path escapes root."""
+    p = Path(rel_path)
+    if p.is_absolute() or ".." in p.parts or "\x00" in rel_path:
+        return None
+    candidate = root / p
+    try:
+        resolved = candidate.resolve(strict=False)
+        resolved.relative_to(root)
+    except ValueError:
+        return None
+    return resolved
+
+
 def collect_test_files(root: Path, paths: list[str]) -> list[Path]:
     targets = [root / p for p in paths] if paths else [root / d for d in DEFAULT_TEST_DIRS if (root / d).exists()]
     files: list[Path] = []
     for t in targets:
-        if t.is_file():
+        try:
+            t.resolve(strict=False).relative_to(root)
+        except ValueError:
+            continue
+        if t.is_file() and not t.is_symlink():
             files.append(t)
         elif t.is_dir():
             for p in sorted(t.rglob("*")):
-                if p.is_file() and "__pycache__" not in p.parts and not p.name.endswith(".pyc"):
+                if p.is_symlink() or not p.is_file():
+                    continue
+                try:
+                    p.resolve(strict=False).relative_to(root)
+                except ValueError:
+                    continue
+                if "__pycache__" not in p.parts and not p.name.endswith(".pyc"):
                     files.append(p)
     return sorted(set(files))
 
@@ -40,6 +64,10 @@ def sha256_file(path: Path) -> str:
 
 
 def cmd_lock(root: Path, lock_file: Path, paths: list[str], task_id: str) -> int:
+    for p in paths:
+        if resolve_inside_root(root, p) is None:
+            print(f"FAIL: Refusing test path outside repository root: {p}", file=sys.stderr)
+            return 1
     files = collect_test_files(root, paths)
     if not files:
         print("FAIL: No test files found to lock at Amber.", file=sys.stderr)
@@ -48,7 +76,7 @@ def cmd_lock(root: Path, lock_file: Path, paths: list[str], task_id: str) -> int
     lock_file.parent.mkdir(parents=True, exist_ok=True)
     payload = {"task_id": task_id, "file_count": len(digests), "digests": digests}
     lock_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"[LOCKED] {len(digests)} test file(s) frozen at Amber in {lock_file.relative_to(root)}")
+    print(f"[LOCKED] {len(digests)} test file(s) frozen at Amber in {lock_file.relative_to(root) if lock_file.is_relative_to(root) else lock_file}")
     return 0
 
 
@@ -61,7 +89,14 @@ def cmd_verify(root: Path, lock_file: Path, allow_new: bool) -> int:
     violations: list[str] = []
 
     for rel_path, expected_sha in locked_digests.items():
+        resolved = resolve_inside_root(root, rel_path)
+        if resolved is None:
+            violations.append(f"UNSAFE locked path outside repository root: {rel_path}")
+            continue
         fp = root / rel_path
+        if fp.is_symlink():
+            violations.append(f"SYMLINK replaced locked test file during Green: {rel_path}")
+            continue
         if not fp.is_file():
             violations.append(f"DELETED locked test file: {rel_path}")
             continue

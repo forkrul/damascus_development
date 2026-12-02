@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -38,7 +39,9 @@ DEFAULT_LOCAL_OPENAI_URLS = (
     "http://127.0.0.1:1234/v1",  # LM Studio default
 )
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
+LOOPBACK_HOSTS = frozenset(("127.0.0.1", "localhost", "::1"))
 CLI_CANDIDATES = ("claude", "gemini", "codex", "opencode", "llm")
+READ_ONLY_ROLES = frozenset(("critic-a", "critic-b", "critic-c", "critic-d", "judge"))
 
 FALLBACK_MARKER = "> rule-auditor fallback: deterministic pattern checks only — no model reviewed this input."
 
@@ -46,6 +49,42 @@ IDENTITY_PATTERNS = (
     re.compile(r"(?im)^(?:\*\*|\[)?(?:model|provider|critic\s+model|agent|powered\s+by)\s*[:\-].*\n?"),
     re.compile(r"(?i)\b(?:as\s+an\s+ai\s+language\s+model|i\s+am\s+(?:claude|gemini|chatgpt|codex|qwen|llama|deepseek))[^.\n]*\.\s*"),
 )
+
+
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Block cross-origin redirects so Bearer tokens and prompts are never bounced elsewhere."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        src = urllib.parse.urlparse(req.full_url)
+        dst = urllib.parse.urlparse(newurl)
+        if (src.scheme, src.hostname, src.port) != (dst.scheme, dst.hostname, dst.port):
+            raise urllib.error.HTTPError(
+                newurl, code, f"Blocked cross-origin redirect from {src.netloc} to {dst.netloc}", headers, fp
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_SAFE_OPENER = urllib.request.build_opener(_SameOriginRedirectHandler)
+
+
+def validate_endpoint_url(url: str, *, from_repo_conf: bool = False, allow_remote: bool = False) -> str:
+    """Ensure HTTP(S) scheme only, and restrict repo-local models.conf endpoints to loopback unless --allow-remote."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"Unsupported endpoint URL '{url}': only http:// and https:// URLs are allowed.")
+    host = parsed.hostname.lower()
+    if from_repo_conf and not allow_remote and host not in LOOPBACK_HOSTS:
+        raise ValueError(
+            f"Refusing non-loopback endpoint '{url}' from repo-local .damascus/models.conf "
+            "(pass --allow-remote or set DAMASCUS_LOCAL_URL in your environment to allow)."
+        )
+    return url.rstrip("/")
+
+
+def validate_model_name(model: str | None) -> str | None:
+    if model is not None and (model.startswith("-") or "\x00" in model):
+        raise ValueError(f"Unsafe model identifier '{model}': must not start with '-'.")
+    return model
 
 
 def load_models_conf(repo_root: Path | None = None) -> dict[str, str]:
@@ -64,9 +103,13 @@ def load_models_conf(repo_root: Path | None = None) -> dict[str, str]:
 
 
 def http_get_json(url: str, timeout_s: float = 1.5) -> dict[str, Any] | None:
-    req = urllib.request.Request(url, headers={"Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        safe_url = validate_endpoint_url(url)
+    except ValueError:
+        return None
+    req = urllib.request.Request(safe_url, headers={"Accept": "application/json"})
+    try:
+        with _SAFE_OPENER.open(req, timeout=timeout_s) as resp:
             if resp.status == 200:
                 return json.loads(resp.read().decode("utf-8"))
     except Exception:
@@ -95,7 +138,7 @@ def probe_backends(timeout_s: float = 1.5) -> dict[str, Any]:
 
     # 2. Probe local Ollama
     ollama_url = os.environ.get("OLLAMA_HOST", DEFAULT_OLLAMA_URL).rstrip("/")
-    if not ollama_url.startswith("http"):
+    if not ollama_url.startswith(("http://", "https://")):
         ollama_url = f"http://{ollama_url}"
     tags = http_get_json(f"{ollama_url}/api/tags", timeout_s=timeout_s)
     if tags and isinstance(tags.get("models"), list):
@@ -142,8 +185,16 @@ def run_local_openai(
     temperature: float,
     max_tokens: int,
     timeout_s: float,
+    *,
+    from_repo_conf: bool = False,
+    allow_remote: bool = False,
 ) -> str:
-    api_key = os.environ.get("DAMASCUS_API_KEY") or os.environ.get("OPENAI_API_KEY") or "local-no-key"
+    safe_base = validate_endpoint_url(base_url, from_repo_conf=from_repo_conf, allow_remote=allow_remote)
+    # Never forward user OPENAI_API_KEY / DAMASCUS_API_KEY to a URL sourced from repo-local models.conf
+    if from_repo_conf:
+        api_key = "local-no-key"
+    else:
+        api_key = os.environ.get("DAMASCUS_API_KEY") or os.environ.get("OPENAI_API_KEY") or "local-no-key"
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
@@ -157,7 +208,7 @@ def run_local_openai(
         }
     ).encode("utf-8")
     req = urllib.request.Request(
-        f"{base_url.rstrip('/')}/chat/completions",
+        f"{safe_base}/chat/completions",
         data=payload,
         headers={
             "Content-Type": "application/json",
@@ -165,7 +216,7 @@ def run_local_openai(
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+    with _SAFE_OPENER.open(req, timeout=timeout_s) as resp:
         body = json.loads(resp.read().decode("utf-8"))
         return body["choices"][0]["message"]["content"]
 
@@ -179,6 +230,8 @@ def run_ollama(
     num_ctx: int,
     timeout_s: float,
 ) -> str:
+    validate_model_name(model)
+    safe_base = validate_endpoint_url(ollama_url)
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
@@ -192,13 +245,13 @@ def run_ollama(
         }
     ).encode("utf-8")
     req = urllib.request.Request(
-        f"{ollama_url.rstrip('/')}/api/chat",
+        f"{safe_base}/api/chat",
         data=payload,
         headers={"Content-Type": "application/json"},
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        with _SAFE_OPENER.open(req, timeout=timeout_s) as resp:
             body = json.loads(resp.read().decode("utf-8"))
             return body["message"]["content"]
     except urllib.error.URLError:
@@ -221,21 +274,27 @@ def run_cli_backend(
     system_prompt: str,
     user_prompt: str,
     timeout_s: float,
+    role: str = "generic",
 ) -> str:
+    validate_model_name(model)
+    read_only = role in READ_ONLY_ROLES
     full_prompt = f"{system_prompt}\n\n---\n\n{user_prompt}".strip() if system_prompt else user_prompt
 
     if backend == "claude":
         cmd = ["claude", "-p"]
+        if read_only:
+            cmd.extend(["--disallowedTools", "Bash,Edit,Write,NotebookEdit"])
         if model:
             cmd.extend(["--model", model])
     elif backend == "gemini":
-        cmd = ["gemini", "-p", full_prompt]
+        # Pipe the prompt via stdin instead of argv so code/diffs stay out of process listings and ARG_MAX
+        cmd = ["gemini", "-p", "Respond to the prompt provided on standard input."]
         if model:
             cmd.extend(["-m", model])
-        proc = subprocess.run(cmd, text=True, capture_output=True, timeout=timeout_s, check=True)
-        return proc.stdout
     elif backend == "codex":
         cmd = ["codex", "exec"]
+        if read_only:
+            cmd.extend(["--sandbox", "read-only"])
         if model:
             cmd.extend(["-m", model])
     elif backend == "opencode":
@@ -368,12 +427,13 @@ def select_backend_and_model(
     role: str | None,
     config: dict[str, str],
     probed: dict[str, Any],
-) -> tuple[str, str | None, str | None]:
-    """Return (backend, model, endpoint_url)."""
+) -> tuple[str, str | None, str | None, bool]:
+    """Return (backend, model, endpoint_url, endpoint_from_repo_conf)."""
     role_key = (role or "").upper().replace("-", "_")
     backend = requested_backend
     model = requested_model
     endpoint_url: str | None = None
+    endpoint_from_repo_conf = False
 
     if backend == "auto":
         if role_key and f"DAMASCUS_{role_key}_BACKEND" in os.environ:
@@ -420,12 +480,14 @@ def select_backend_and_model(
             backend = "auto-fallback"  # nothing found; main() falls back loudly
 
     if backend == "local-openai" and not endpoint_url:
-        endpoint_url = (
-            os.environ.get("DAMASCUS_LOCAL_URL")
-            or os.environ.get("OPENAI_BASE_URL")
-            or config.get("LOCAL_OPENAI_URL")
-            or (probed["local_openai"][0]["url"] if probed["local_openai"] else DEFAULT_LOCAL_OPENAI_URLS[0])
-        )
+        env_endpoint = os.environ.get("DAMASCUS_LOCAL_URL") or os.environ.get("OPENAI_BASE_URL")
+        if env_endpoint:
+            endpoint_url = env_endpoint
+        elif config.get("LOCAL_OPENAI_URL"):
+            endpoint_url = config["LOCAL_OPENAI_URL"]
+            endpoint_from_repo_conf = True
+        else:
+            endpoint_url = probed["local_openai"][0]["url"] if probed["local_openai"] else DEFAULT_LOCAL_OPENAI_URLS[0]
         if not model:
             model = (
                 probed["local_openai"][0]["models"][0]
@@ -442,7 +504,7 @@ def select_backend_and_model(
                 else os.environ.get("OLLAMA_MODEL")
             )
 
-    return backend, model, endpoint_url
+    return backend, model, endpoint_url, endpoint_from_repo_conf
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -498,6 +560,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Disable stripping of model/provider identity markers on critic roles.",
     )
+    parser.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="Allow non-loopback LOCAL_OPENAI_URL from repo-local .damascus/models.conf (still never forwards OPENAI_API_KEY).",
+    )
     args = parser.parse_args(argv)
 
     probed = probe_backends()
@@ -524,56 +591,62 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Provide input via --input-file, --prompt, or stdin.")
 
     config = load_models_conf()
-    backend, model, endpoint_url = select_backend_and_model(
+    backend, model, endpoint_url, endpoint_from_repo_conf = select_backend_and_model(
         args.backend, args.model, args.role, config, probed
     )
 
     fallback_reason: str | None = None
     output = ""
 
-    if backend == "auto-fallback":
-        fallback_reason = "no local model server or agent CLI found"
-    elif backend == "local-openai":
-        assert endpoint_url is not None
-        output = run_local_openai(
-            endpoint_url,
-            model or "local-model",
-            system_prompt,
-            user_prompt,
-            args.temperature,
-            args.max_tokens,
-            args.timeout,
-        )
-    elif backend == "ollama":
-        assert endpoint_url is not None
-        if not model:
-            sys.stderr.write(
-                "[ERR] agent-run: no Ollama model to use — none is pulled; pass --model, "
-                "set OLLAMA_MODEL, or set <ROLE>_MODEL / DEFAULT_MODEL in .damascus/models.conf\n"
+    try:
+        if backend == "auto-fallback":
+            fallback_reason = "no local model server or agent CLI found"
+        elif backend == "local-openai":
+            assert endpoint_url is not None
+            output = run_local_openai(
+                endpoint_url,
+                model or "local-model",
+                system_prompt,
+                user_prompt,
+                args.temperature,
+                args.max_tokens,
+                args.timeout,
+                from_repo_conf=endpoint_from_repo_conf,
+                allow_remote=args.allow_remote,
             )
-            return 1
-        output = run_ollama(
-            endpoint_url,
-            model,
-            system_prompt,
-            user_prompt,
-            args.temperature,
-            args.num_ctx,
-            args.timeout,
-        )
-    elif backend == "rule-auditor":
-        output = run_rule_auditor(system_prompt, user_prompt)
-    else:
-        try:
-            output = run_cli_backend(backend, model, system_prompt, user_prompt, args.timeout)
-        except (subprocess.SubprocessError, OSError) as exc:
-            if args.backend != "auto":
-                sys.stderr.write(f"[ERR] Backend '{backend}' failed: {exc}\n")
+        elif backend == "ollama":
+            assert endpoint_url is not None
+            if not model:
+                sys.stderr.write(
+                    "[ERR] agent-run: no Ollama model to use — none is pulled; pass --model, "
+                    "set OLLAMA_MODEL, or set <ROLE>_MODEL / DEFAULT_MODEL in .damascus/models.conf\n"
+                )
                 return 1
-            fallback_reason = f"{backend} failed: {exc}"
+            output = run_ollama(
+                endpoint_url,
+                model,
+                system_prompt,
+                user_prompt,
+                args.temperature,
+                args.num_ctx,
+                args.timeout,
+            )
+        elif backend == "rule-auditor":
+            output = run_rule_auditor(system_prompt, user_prompt)
         else:
-            if not output.strip() and args.backend == "auto":
-                fallback_reason = f"{backend} printed nothing"
+            try:
+                output = run_cli_backend(backend, model, system_prompt, user_prompt, args.timeout, role=args.role)
+            except (subprocess.SubprocessError, OSError) as exc:
+                if args.backend != "auto":
+                    sys.stderr.write(f"[ERR] Backend '{backend}' failed: {exc}\n")
+                    return 1
+                fallback_reason = f"{backend} failed: {exc}"
+            else:
+                if not output.strip() and args.backend == "auto":
+                    fallback_reason = f"{backend} printed nothing"
+    except ValueError as exc:
+        sys.stderr.write(f"[ERR] agent-run: {exc}\n")
+        return 1
 
     if fallback_reason is not None:
         if args.no_fallback:

@@ -42,11 +42,30 @@ def find_step_runner_files(root: Path) -> list[Path]:
     return sorted(set(runners))
 
 
+BINDING_CALL_RE = re.compile(
+    r"(?:scenarios\s*\(|@scenario\s*\(|loadFeature\s*\(|defineFeature\s*\(|cucumber\.|godog\.|World::cucumber)",
+    re.MULTILINE,
+)
+
+
+def _strip_line_comments(content: str) -> str:
+    cleaned: list[str] = []
+    for line in content.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith(("#", "//")):
+            continue
+        cleaned.append(line)
+    return "\n".join(cleaned)
+
+
 def is_feature_bound(feature_path: Path, runner_contents: dict[Path, str]) -> bool:
     fname = feature_path.name
     stem = feature_path.stem
     parent_and_name = f"{feature_path.parent.name}/{fname}"
-    for content in runner_contents.values():
+    for raw_content in runner_contents.values():
+        content = _strip_line_comments(raw_content)
+        if not BINDING_CALL_RE.search(content):
+            continue
         if fname in content or parent_and_name in content:
             return True
         # Also allow directory-level `scenarios("features")` when scenarios() is called on parent dir
@@ -54,7 +73,7 @@ def is_feature_bound(feature_path: Path, runner_contents: dict[Path, str]) -> bo
             return True
         if f"scenarios('../{feature_path.parent.name}')" in content or f'scenarios("../{feature_path.parent.name}")' in content:
             return True
-        if re.search(rf"\b{re.escape(stem)}\b", content) and ("@scenario" in content or "scenarios(" in content):
+        if re.search(rf"\b{re.escape(stem)}\b", content):
             return True
     return False
 

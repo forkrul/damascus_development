@@ -5,12 +5,15 @@ on:
     branches: [master]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: shellcheck + repo integrity
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
@@ -19,6 +22,11 @@ jobs:
 
       - name: shellcheck
         run: shellcheck install.sh tests/smoke.sh tests/dogfood_e2e.sh
+
+      - name: python syntax check and script security unit tests
+        run: |
+          python3 -m py_compile scripts/damascus-* evals/run_eval.py docs/_ext/damascus_sources.py tests/test_scripts_security.py
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
 
       - name: alias symlinks are relative and resolve to stage skills
         run: |
@@ -78,8 +86,8 @@ jobs:
       - name: live-eval scorer and seeded corpus self-check (echo scores 0)
         run: python3 evals/run_eval.py --check-corpus
 
-      # Policy (CLAUDE.md): vendor pointers sit on upstream tags, and the README names
-      # the tag. Dependabot bumps to head commits fail here by design — re-pin to a tag.
+      # Policy (AGENTS.md / docs/maintaining.md): vendor pointers sit on upstream tags, and
+      # the README names the tag. Dependabot bumps to head commits fail here by design — re-pin to a tag.
       - name: vendor submodules are pinned to upstream tags named in the README
         run: |
           for sub in vendor/superpowers vendor/spec-kit; do
@@ -112,7 +120,7 @@ jobs:
     name: sphinx docs (zero warnings)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # -W turns every warning into an error, --keep-going reports them all at once,
       # -n also flags unresolved references. The runner's python3 is enough; the
@@ -131,7 +139,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
@@ -153,16 +161,18 @@ jobs:
     if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: PR touches CHANGELOG.md
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch origin "${{ github.base_ref }}" --depth=1
-          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qx 'CHANGELOG.md'; then
+          git fetch origin "$BASE_REF" --depth=1
+          if git diff --name-only "origin/$BASE_REF...HEAD" | grep -qx 'CHANGELOG.md'; then
             echo "CHANGELOG.md updated"
           else
-            echo "::error::every PR must update CHANGELOG.md under [Unreleased] (see CLAUDE.md)"
+            echo "::error::every PR must update CHANGELOG.md under [Unreleased] (see AGENTS.md)"
             exit 1
           fi
