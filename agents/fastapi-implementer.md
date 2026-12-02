@@ -53,7 +53,7 @@ class CouponModel(Base):
     __tablename__ = "coupons"
 
     code: Mapped[str] = mapped_column(String(32), primary_key=True)
-    percent: Mapped[int] = mapped_column( nullable=False)
+    percent: Mapped[int] = mapped_column(nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
@@ -82,7 +82,7 @@ def apply_coupon(session: Session, req: DiscountRequest) -> DiscountResponse:
     if coupon is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="COUPON_NOT_FOUND")
     if coupon.expires_at <= datetime.now(timezone.utc):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="COUPON_EXPIRED")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="COUPON_EXPIRED")
 
     factor = Decimal(100 - coupon.percent) / Decimal(100)
     total = max(Decimal("0.00"), (req.subtotal_eur * factor).quantize(Decimal("0.01")))
@@ -96,5 +96,4 @@ def apply_coupon(session: Session, req: DiscountRequest) -> DiscountResponse:
 - [ ] `damascus test-lock verify` exits `0` (zero locked test files modified during Green).
 - [ ] All unit, property-based (`INV-NNN`), and BDD tests pass 3 consecutive times (`stable-green 3/3`).
 - [ ] Static gates (`mypy --strict`, `ruff check`, `bandit` or host repo equivalents) pass with 0 findings on changed lines.
-- [ ] All physical quantities and units use **metric (SI) units** (`mm`, `m`, `kg`, `s`, `ms`, `°C`, `L`).
 - [ ] Diff stats (`+A/-D` across $F$ files) recorded in `specs/NNN-<slug>/quench-log.md`.

@@ -99,6 +99,6 @@ def test_fr_004_characterization_existing_validation(client, payload: dict, expe
 
 - [ ] **No tautological assertions:** Never write `assert result is not None` when the spec requires `assert result.total == 85.0`.
 - [ ] **No mocking the unit under test:** Mock external I/O boundaries only; never mock the function or service method being tested.
-- [ ] **Timezone-aware timestamps & SI units only:** Use `datetime.now(timezone.utc)` (never naive `datetime.utcnow()`) and metric (SI) units (`mm`, `m`, `kg`, `s`, `ms`, `°C`, `L`).
+- [ ] **Timezone-aware timestamps only:** Use `datetime.now(timezone.utc)` (never naive `datetime.utcnow()`).
 - [ ] **Verified Amber Failure:** Every `[DELTA]` test was executed and failed on the expected assertion (`AssertionError` / `pytest.raises`), not on an import or fixture error.
 - [ ] **Mechanized Freeze Executed:** Ran `damascus test-lock lock --task <ID>` and recorded the Amber failure line in `specs/NNN-<slug>/quench-log.md`.

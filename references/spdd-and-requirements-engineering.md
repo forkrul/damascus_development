@@ -1,8 +1,8 @@
-# Specification-Driven Development (SPDD), REASONS Canvas, and Formal Requirements Engineering
+# Structured-Prompt-Driven Development (SPDD), REASONS Canvas, and Formal Requirements Engineering
 
 ## 1. Primary References
 
-1. **Zhang, W., & Xia, J. J. (2025).** *"Specification-Driven Development (SPDD) and the REASONS Canvas: Structuring Requirements for AI-Native Software Delivery."* Thoughtworks / MartinFowler.com.
+1. **Zhang, W., & Xia, J. J. (2026).** *"Structured-Prompt-Driven Development (SPDD): How to make LLM-assisted changes governable, reviewable, and reusable."* Thoughtworks / MartinFowler.com (28 April 2026).
 2. **GitHub Next / Spec-Kit Contributors (2025).** *`spec-kit`: Specification-Driven Development Templates and Slash Commands (`/speckit.specify`, `/speckit.plan`, `/speckit.tasks`, `/speckit.analyze`).* Vendored in Damascus at `vendor/spec-kit`.
 3. **Kupferman, O., & Vardi, M. Y. (2003).** *"Vacuity Detection in Temporal Model Checking."* *International Journal on Software Tools for Technology Transfer (STTT)*, 4(2), 224–233.
 4. **Empirical Field Studies in Sibling Repositories:**
@@ -13,15 +13,15 @@
 
 ## 2. The REASONS Canvas & Closing the Prose-to-Gate Gap
 
-In Thoughtworks' SPDD methodology (Zhang & Xia, 2025), the **REASONS Canvas** structures every product specification across seven interdependent dimensions:
+In Thoughtworks' SPDD methodology (Zhang & Xia, 2026), the **REASONS Canvas** structures every product specification across seven interdependent dimensions:
 
 | Letter | Dimension | Stage 1 ([`forge`](../skills/forge/SKILL.md)) Output | Stage 2 ([`anvil`](../skills/anvil/SKILL.md)) / Stage 4 ([`quench`](../skills/quench/SKILL.md)) Gate |
 | :--- | :--- | :--- | :--- |
-| **R** | **Requirements** | User goals, explicit non-goals, acceptance stories | `spec.md` `FR-NNN` & `SC-NNN` $\to$ BDD `.feature` scenarios |
+| **R** | **Requirements** | User outcomes, explicit non-goals (Scope Out), concrete examples | `spec.md` `FR-NNN` & `SC-NNN` $\to$ BDD `.feature` scenarios |
 | **E** | **Entities** | Domain concepts, relationships, lifecycle states | Data models, state-transition unit & property tests |
 | **A** | **Approach** | Chosen technical design + rejected alternatives | `plan.md` architecture & `[HARD]` sample-and-select / autoresearch |
 | **S** | **Structure** | Modules/files touched, API/CLI contracts | `tasks.md` explicit file paths + $\le 400$-line task sizing |
-| **O** | **Operations** | Deployment, config, observability, rollback | Health check / metrics / migration verification gates |
+| **O** | **Operations** | Concrete, testable operations/methods/endpoints (inputs $\to$ outputs) | Method-level task execution steps, contract & API/unit verification gates |
 | **N** | **Norms** | Coding standards, typing, complexity limits | **Machine-checked linter/type-checker/scanner commands** |
 | **S** | **Safeguards** | Must-nots, failure modes, security boundaries | **Property-based tests (`INV-NNN`) & negative security tests** |
 

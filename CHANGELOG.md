@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add `AGENTS.md` as the canonical vendor-neutral project guide (with `CLAUDE.md` importing `@AGENTS.md`), and move release and vendor-submodule maintenance rituals to `docs/maintaining.md`
+- Add `damascus hook-guard` (`scripts/damascus-hook-guard`), an opt-in `PreToolUse` hook blocking edits to `vendor/damascus/` and Amber-locked test files, plus consumer hook/policy templates in `docs/reference.md` and a consumer `AGENTS.md` snippet in `README.md`
+- Add `SECURITY.md`, `.github/CODEOWNERS`, and stdlib-only script security unit tests (`tests/test_scripts_security.py`) run in CI
+
+### Changed
+
+- Close the SPDD bidirectional loop: add a brownfield codebase/prior-spec scan, explicit `Non-Goals (Scope Out)`, and exploratory/visual exclusions to `forge`, and sync behavior-preserving refactors back into `plan.md` in `quench`, `hone`, and `smithy`'s finish step
+- Scope `install.sh` alias symlinks to `.claude/skills/` only (omitting duplicate aliases in `.agents/skills/` and `.gemini/skills/`), and extend `prune` and `--verify` across all active harnesses
+- Tighten `damascus revert-proof` to execute `test_cmd` with `shell=False` by default (opt-in `--allow-shell`), validate production paths stay inside the worktree, and disable repo-controlled git hooks and `fsmonitor`
+- Harden `damascus agent-run`: enforce `http`/`https` schemes, restrict repo-local `.damascus/models.conf` `LOCAL_OPENAI_URL` to loopback unless `--allow-remote` is passed, never forward `OPENAI_API_KEY` to repo-configured URLs, block cross-origin redirects, pipe `gemini` prompts over `stdin`, and run `claude`/`codex` critic and judge roles read-only
+- Scope multi-agent security hygiene to where it applies: untrusted-data boundaries in `temper-critic`, `hone-critic`, `review-judge`, `temper`, and `hone`; local-only/no-network/no-secrets Bash repro rules in `hone-critic`; diff-triggered AI-coding checks in `hone`'s security lens; secret/PII/size hygiene + `Needs your call` review for `.damascus/experience.md`; and CI-provider-agnostic checks in `quench`/`hone` (never assuming GitHub Actions)
+- Harden `damascus upgrade-consumers` to skip symlinked `vendor/damascus/install.sh` targets resolving outside the consumer repo unless `--allow-external-installer` is passed
+- Harden this repo's existing `.github/workflows/` files (SHA-pinned checkout, `permissions: contents: read`, `BASE_REF` via `env`) and credit Wei Zhang & Jessie Jie Xia alongside Martin Fowler for SPDD
+
+### Fixed
+
+- Fix `forge`'s internal contradiction on `FR-` numbering in PRDs, `quench`'s traceability grep matching prefix IDs (`-Fw`), `review-judge`'s hardcoded `.claude/skills/` path, `evals/run_eval.py` not asserting the reverted-state `INCONCLUSIVE` revert-proof case, and `damascus bdd-check` accepting comment/string-only references as bindings
+- Remove leaked hardware-domain SI-unit checklist lines from generic quench agents, fix `mapped_column(nullable=False)` and deprecated `HTTP_422_UNPROCESSABLE_ENTITY` in `fastapi-implementer.md`, and fix `references/spdd-and-requirements-engineering.md`'s SPDD citation and `O = Operations` definition
+
 ## [0.1.3] - 2026-10-23
 
 ### Added
