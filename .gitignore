@@ -9,6 +9,7 @@ docs/_generated/
 .damascus/
 !examples/cart-discounts/.damascus/
 .mcp.json
+CLAUDE.local.md
 
 # Python bytecode & caches
 __pycache__/
