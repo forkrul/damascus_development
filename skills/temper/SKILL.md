@@ -194,7 +194,10 @@ Temper is **complete** when:
 
 - [ ] `review.md` exists in the spec directory
 - [ ] Latest round's rating is **A++** (two consecutive zero-blocking rounds)
-- [ ] All applied edits are committed (or at least staged)
+- [ ] **Optional (`assay`):** If configured per user (`~/.config/damascus/pricing.json` or `~/.cache/damascus/costing.db` exists), run the offline estimator hook (`--if-configured` exits `0` silently with no files written when unconfigured; prefers installed `.claude/skills/assay/scripts/assay_cli.py`, `.agents/skills/assay/scripts/assay_cli.py`, or `.gemini/skills/assay/scripts/assay_cli.py`, else `skills/assay/scripts/assay_cli.py` inside Damascus):
+  - `python3 <assay_cli.py> estimate specs/NNN-<slug>/ --if-configured --write-report --append-review`
+  - Writes `specs/NNN-<slug>/cost-estimate.md` and marker-idempotently updates `review.md` only when configured (degrading to `timeline-only` when `< 3` token-verified PRs or `uncalibrated` if empty); skip completely and silently if unconfigured.
+- [ ] All applied edits (including `cost-estimate.md` when generated) are committed (or at least staged)
 - [ ] If the host repo ships a board/state projection (e.g. a kanban sync script), run its sync once here. Skip silently if absent.
 
 When complete, lead with **Needs your call** — findings rejected in the log, UNCONFIRMED findings logged as open — or "nothing", then say:

@@ -144,6 +144,8 @@ After every stage exit, smithy prints the open items first, read from the artifa
   To skip the next stage: smithy --skip <name>
 ```
 
+When exiting `temper` (`temper → quench` gate), if optional per-user `assay` is configured and `specs/NNN-<slug>/cost-estimate.md` exists, smithy also surfaces its P50 timeline and 3-lens API / Subscription / Local Hardware summary alongside the gate prompt; otherwise skip silently.
+
 After full pipeline completion:
 
 ```

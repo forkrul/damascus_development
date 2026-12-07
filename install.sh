@@ -20,7 +20,7 @@ CONSUMER_ROOT="$(pwd -P)"
 DRY_RUN=0
 ALL_HARNESSES=0
 
-STAGE_SKILLS=(forge anvil temper quench hone smithy)
+STAGE_SKILLS=(forge anvil temper quench hone smithy assay)
 # alias:stage pairs (plain array, not `declare -A` — bash 3.2 compatible)
 ALIASES=(
   prd-authoring:forge
@@ -29,6 +29,7 @@ ALIASES=(
   bdd-tdd-execution:quench
   code-review-loop:hone
   spdd-pipeline:smithy
+  prd-cost-estimate:assay
 )
 AGENTS=(bdd-scenario-writer tdd-test-generator playwright-e2e-tester fastapi-implementer labcoat
         temper-critic hone-critic review-judge)

@@ -22,7 +22,7 @@ sphinx-build -W --keep-going -n -b html docs docs/_build/html   # after pip inst
 
 ## Product & Layout
 
-- `skills/<stage>/SKILL.md` — the 6 canonical skills (5 stages + `smithy`); `skills/<alias>` entries are relative symlinks to stage dirs — preserve them.
+- `skills/<stage>/SKILL.md` — the 6 canonical pipeline skills (5 stages + `smithy`) and `assay` (`prd-cost-estimate` estimator); `skills/<alias>` entries are relative symlinks to stage dirs — preserve them.
 - `agents/*.md` — 8 dispatch agents (quench's 5 + read-only `temper-critic`, `hone-critic`, `review-judge`).
 - `scripts/damascus-*` — stdlib-only Python 3.9+ CLI tools invoked via `install.sh <cmd>`.
 - `examples/cart-discounts/` — worked artifact trail through all five gates; keep in sync when any artifact format changes (CI checks completeness).
@@ -36,7 +36,7 @@ sphinx-build -W --keep-going -n -b html docs docs/_build/html   # after pip inst
 - **Installer (`install.sh`):** Must stay idempotent, **bash 3.2 compatible** (stock macOS: no `declare -A`, no `readlink -f`, no `realpath --relative-to`, no GNU-only flags without fallback), touch only damascus-owned symlinks, create only relative links, exit non-zero when a link cannot be placed, and keep the bottom `source` guard (CI sources `install.sh` to read its name arrays).
 - **Docs:** Build with zero Sphinx warnings (`-W --keep-going -n`). Never copy a skill/agent contract into `docs/`; add any new shipped file to `SOURCES` in `docs/_ext/damascus_sources.py`. Hand-written `docs/` pages must read cleanly on GitHub (use ` ```mermaid ` fences and absolute GitHub URLs for links outside `docs/`).
 - **Vendored submodules:** Never edit files inside `vendor/`. Both submodules must sit on an upstream tag listed in `README.md`, and every upstream superpowers skill must be classified as `KEEP` in `install.sh` or `DENY` in `README.md`.
-- **Git & PR hygiene:** Branch → PR → squash merge. Never push directly to `master`. Every PR updates `CHANGELOG.md` under `## [Unreleased]` (Common Changelog categories; CI enforces this).
+- **Git & PR hygiene:** Branch → PR → rebase merge (`gh pr merge --rebase`). Never push directly to `master`. Every PR updates `CHANGELOG.md` under `## [Unreleased]` (Common Changelog categories; CI enforces this).
 
 ## Boundaries & Security
 

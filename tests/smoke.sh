@@ -44,8 +44,8 @@ ln -s /nonexistent-foreign-target .claude/skills/foreign-link
 # --- install ---
 damascus
 
-for name in forge anvil temper quench hone smithy prd-authoring speckit-decomposition \
-            adversarial-review-loop bdd-tdd-execution code-review-loop spdd-pipeline; do
+for name in forge anvil temper quench hone smithy assay prd-authoring speckit-decomposition \
+            adversarial-review-loop bdd-tdd-execution code-review-loop spdd-pipeline prd-cost-estimate; do
   [ -L ".claude/skills/$name" ] || fail "skills/$name not linked"
   [ -e ".claude/skills/$name" ] || fail "skills/$name is a broken link"
   [ -f ".claude/skills/$name/SKILL.md" ] || fail "skills/$name has no SKILL.md"
