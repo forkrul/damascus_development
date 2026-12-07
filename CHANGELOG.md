@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add the 5-stage Damascus SPDD pipeline blueprint diagram (`docs/assets/pipeline-map.png`) to `README.md`
 - Add `AGENTS.md` as the canonical vendor-neutral project guide (with `CLAUDE.md` importing `@AGENTS.md`), and move release and vendor-submodule maintenance rituals to `docs/maintaining.md`
 - Add `damascus hook-guard` (`scripts/damascus-hook-guard`), an opt-in `PreToolUse` hook blocking edits to `vendor/damascus/` and Amber-locked test files, plus consumer hook/policy templates in `docs/reference.md` and a consumer `AGENTS.md` snippet in `README.md`
 - Add `SECURITY.md`, `.github/CODEOWNERS`, and stdlib-only script security unit tests (`tests/test_scripts_security.py`) run in CI
