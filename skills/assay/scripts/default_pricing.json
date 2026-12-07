@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "default_org": null,
+  "display_currency": "USD",
+  "fx_rate_from_usd": 1.0,
+  "stale_cache_days": 7,
+  "stage_split": {
+    "planning_temper_share": 0.25,
+    "quench_share": 0.75
+  },
+  "default_models": {
+    "google": "gemini-2.5-pro",
+    "anthropic": "claude-sonnet-4-5",
+    "local_dgx": "local-hardware"
+  },
+  "models": [
+    {
+      "provider": "google",
+      "model_id": "gemini-2.5-pro",
+      "input_per_1m": 1.25,
+      "cached_input_per_1m": 0.31,
+      "output_per_1m": 10.0,
+      "reasoning_per_1m": 10.0,
+      "thinking_multiplier": 1.0
+    },
+    {
+      "provider": "anthropic",
+      "model_id": "claude-sonnet-4-5",
+      "input_per_1m": 3.0,
+      "cached_input_per_1m": 0.3,
+      "output_per_1m": 15.0,
+      "reasoning_per_1m": 15.0,
+      "thinking_multiplier": 1.0
+    },
+    {
+      "provider": "anthropic",
+      "model_id": "claude-opus-4-5",
+      "input_per_1m": 15.0,
+      "cached_input_per_1m": 1.5,
+      "output_per_1m": 75.0,
+      "reasoning_per_1m": 75.0,
+      "thinking_multiplier": 1.0
+    }
+  ],
+  "subscription_windows": [],
+  "hardware_profiles": [
+    {
+      "profile_name": "local-hardware",
+      "model_id": "local-model",
+      "prefill_tok_s": 1000.0,
+      "decode_tok_s": 40.0,
+      "concurrent_tok_s": 80.0,
+      "thinking_token_multiplier": 1.0,
+      "power_w": 0.0,
+      "electricity_per_kwh": 0.0,
+      "amortization_per_h": 0.0
+    }
+  ],
+  "log_sources": {
+    "claude": [
+      "~/.claude/projects/*/*.jsonl"
+    ],
+    "agy": [
+      "~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl"
+    ],
+    "opencode": [
+      "~/.opencode/share-opencode/opencode.db",
+      "~/.local/share/opencode/opencode.db"
+    ],
+    "dgx": [
+      "$ASSAY_LOCAL_LOG_PATH",
+      "$ASSAY_DGX_LOG_PATH",
+      "~/.cache/local-llm/usage.jsonl"
+    ]
+  }
+}
