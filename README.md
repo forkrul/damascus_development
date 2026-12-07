@@ -2,6 +2,8 @@
 
 **Structured Prompt-Driven Development, or BDD/TDD carnival, or Spec-it-to-death.** A raw idea enters; folded, hardened, tested steel leaves.
 
+![The Damascus 5-stage SPDD pipeline blueprint: forge, anvil, temper, quench, and hone orchestrated by smithy](docs/assets/pipeline-map.png)
+
 Damascus is a set of agent skills that take a feature from idea to merge-ready code through five gated stages: a PRD, a spec, an adversarially reviewed plan, test-first implementation, and an adversarially reviewed diff. You vendor it into your repo as a submodule, `install.sh` links the skills into your agent harness (Claude Code's `.claude/`, plus `.agents/` and `.gemini/`), and every stage writes its state to plain files you can read, review and resume from.
 
 ![The Damascus pipeline: a coke forge, an anvil, a tempered blade, a quenching tub and a whetstone](docs/assets/hero.png)
