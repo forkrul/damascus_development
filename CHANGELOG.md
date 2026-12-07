@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add verified Feature & Reality Audit Atlas under `atlas-damascus/` (`4` domain clusters, `20` items, `atlas.md`, self-contained `atlas.html`, and `live-api-surface.md`)
 - Add `smithy --auto-after-temper` (hands-free `quench → hone` execution after `temper` A++ signoff, still halting on Golden Rule ambiguity, drift, stall, or `hone` lap-3 escalation), a 3-strike stall circuit-breaker in `smithy`, and a pre-drafting `Recon & Baseline` step in `anvil`
 - Add local Woodpecker CI pipelines (`.woodpecker/ci.yml`, `.woodpecker/security.yml`, `.woodpecker/run-ci.sh`) and `.gitleaks.toml` for containerized `wp-local` verification
 - Add the 5-stage Damascus SPDD pipeline blueprint diagram (`docs/assets/pipeline-map.png`) to `README.md`
@@ -13,6 +14,7 @@
 
 ### Changed
 
+- Sync Sphinx `docs/` (`index.md`, `architecture.md`, `reference.md`, `maintaining.md`, `assets/README.md`) and `README.md` with `pipeline-map.png`, local Woodpecker CI, `--auto-after-temper`, stall guard, `anvil` Recon & Baseline, `[P]` pre-flight disjointness checks, and `atlas-damascus/`
 - Bump vendored submodules to `obra/superpowers` `v7.0.2` and `github/spec-kit` `v1.4.8`
 - Tighten `[P]` shared-file disjointness rules across `anvil` (explicit full file lists, forbidding `[P]` on shared hubs) and `quench` (pre-flight disjointness check and sequential fallback on undeclared overlap)
 - Close the SPDD bidirectional loop: add a brownfield codebase/prior-spec scan, explicit `Non-Goals (Scope Out)`, and exploratory/visual exclusions to `forge`, and sync behavior-preserving refactors back into `plan.md` in `quench`, `hone`, and `smithy`'s finish step

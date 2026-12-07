@@ -69,8 +69,9 @@ Smithy decides from what is on disk, and you can too:
 
 **Adversarial review (temper and hone).** Each round, three critic subagents with distinct lenses try to *refute* the artifact, and a judge dedupes their findings and rates the round. Blocking findings are applied, the round is logged, and the loop repeats. **A++ requires two consecutive rounds with zero blocking findings.** If at least four distinct blocking findings were raised and under 25 % of them by two or more critics, more defects probably remain, so the round is capped at B+; nits never cap a round. A suspicion a critic can't demonstrate is logged UNCONFIRMED and checked next round. The critics and judge are the session's own subagents — no API key or network access is needed — and `damascus agent-run` can optionally route them to other models, stripping model and provider names so the judge rates findings blind.
 
-- **Temper** reviews the spec triplet (completeness, feasibility, testability & non-vacuity; at most 5 rounds). Critics attach evidence — re-derived sections, traced data flows, per-FR test skeletons, per-SC vacuity falsifiers; opinions without evidence are discarded. Trail: `specs/NNN-<slug>/review.md`.
+- **Temper** reviews the spec triplet (completeness, feasibility, testability & non-vacuity; at most 5 rounds). Critics attach evidence — re-derived sections, traced data flows, per-FR test skeletons, per-SC vacuity falsifiers; opinions without evidence are discarded. Trail: `specs/NNN-<slug>/review.md`. Before drafting, **anvil** runs a `Recon & Baseline` check against `HEAD` and excludes shared hubs from parallel `[P]` tasks.
 - **Hone** reviews the implementation diff (spec conformance, security, simplicity; at most 3 rounds) in units of at most 400 changed lines. Every blocking finding comes with a repro, fixes never touch tests, and each fix is shown to fail without itself: `damascus revert-proof` reverts it in an isolated worktree and must see the guarding test go RED (not GREEN, and not an INCONCLUSIVE import error), and `damascus proof-coverage` checks that every changed production file has such a proof. Trail: `specs/NNN-<slug>/code-review.md`.
+- **Quench** enforces a pre-flight `[P]` disjointness check before spawning per-task worktrees, and **smithy** enforces a 3-strike stall circuit-breaker (`STALL:`) across all modes including `--auto-after-temper`.
 
 **Red-amber-green (quench).** Standard TDD goes red → green. Quench inserts **amber**: the test must fail *for the right reason* (the assertion you care about, not an import error) before any implementation is written. Amber is when the test is trusted, and when it is **frozen** (`damascus test-lock lock`): from then on a test changes only after the spec does, and the implementing agent never edits tests (`damascus test-lock verify`). At green, quench runs hardening gates — `damascus bdd-check` (every `.feature` scenario is bound), mutation testing scoped to the diff, the host repo's static, type and security checks, an FR/INV ↔ test traceability sweep, and stable-green (new tests pass 3× in random order). Every transition, gate result and waiver lands in `specs/NNN-<slug>/quench-log.md`.
 
@@ -179,7 +180,7 @@ The pipeline stages are the canonical entrypoints. Seven upstream skills are **D
 
 ## Documentation and layout
 
-[`docs/`](docs/) is a Sphinx site that also reads on GitHub. [Architecture](docs/architecture.md) draws the contracts as diagrams — smithy's state machine, the review round, red-amber-green, parallel `[P]` tasks, how `install.sh` places a link — and the [reference](docs/reference.md) covers configuration and the command line. The stage, agent, example and changelog pages are generated at build time from the files that ship, so the docs can't drift from the contracts your agents load. To build it (CI runs the same command and fails on any warning):
+[`docs/`](docs/) is a Sphinx site that also reads on GitHub. [Architecture](docs/architecture.md) draws the contracts as diagrams — smithy's state machine, the review round, red-amber-green, parallel `[P]` tasks, how `install.sh` places a link — and the [reference](docs/reference.md) covers configuration, local Woodpecker CI (`wp-local`), and the command line. The stage, agent, example and changelog pages are generated at build time from the files that ship, so the docs can't drift from the contracts your agents load, and [`atlas-damascus/`](atlas-damascus/README.md) provides a verified Feature & Reality Audit Atlas (`origin/master @ 53708da`). To build the Sphinx site (CI runs the same command and fails on any warning):
 
 ```bash
 pip install -r docs/requirements.txt
@@ -188,15 +189,17 @@ sphinx-build -W --keep-going -n -b html docs docs/_build/html
 
 ```
 AGENTS.md / CLAUDE.md                                     contributor & agent guidance (CLAUDE.md imports @AGENTS.md)
+.woodpecker/ & .gitleaks.toml                             local Woodpecker CI lanes (wp-local run --sync .)
 skills/{forge,anvil,temper,quench,hone,smithy}/SKILL.md   the six skills (5 stages + orchestrator)
 skills/<alias> -> <stage>                                 invocation aliases (.claude/skills/)
 agents/*.md                                               dispatch agents: quench's five + temper/hone's read-only reviewers
 scripts/damascus-*                                        the damascus commands: model runner + mechanized gates + hook-guard
 evals/                                                    evaluation harness (./install.sh eval) + seeded-defect corpus
 examples/cart-discounts/                                  one feature's full artifact trail, gate by gate
+atlas-damascus/                                           verified Feature & Reality Audit Atlas (clusters, atlas.md, atlas.html)
 references/                                               research notes behind the design
-docs/                                                     Sphinx site: architecture, reference, maintaining, generated pages
-vendor/superpowers, vendor/spec-kit                       pinned submodules
+docs/                                                     Sphinx site: architecture, reference, maintaining, assets, generated pages
+vendor/superpowers, vendor/spec-kit                       pinned submodules (v7.0.2, v1.4.8)
 install.sh                                                installer and command dispatcher
 ```
 

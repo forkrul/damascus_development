@@ -14,13 +14,13 @@ session's memory.
 ```mermaid
 flowchart TD
     idea([raw idea]) --> forge["<b>forge</b><br/>.prd/NNN_slug.md · REASONS Canvas PRD"]
-    forge -- gate --> anvil["<b>anvil</b><br/>spec.md · plan.md · tasks.md"]
+    forge -- gate --> anvil["<b>anvil</b><br/>Recon & Baseline · spec.md · plan.md · tasks.md"]
     anvil -- gate --> temper["<b>temper</b><br/>review.md, rated A++"]
     temper -- gate --> quench["<b>quench</b><br/>tests + code · quench-log.md"]
-    quench -- gate --> hone["<b>hone</b><br/>code-review.md, rated A++"]
+    quench -- "gate (or --auto-after-temper)" --> hone["<b>hone</b><br/>code-review.md, rated A++"]
     hone -- gate --> finish["<b>finish step</b><br/>README · CHANGELOG · Atlas if installed · experience"]
     finish --> merge([merge handoff])
-    smithy{{"<b>smithy</b><br/>reads disk, runs the next stage,<br/>halts at every gate"}} -.- forge & anvil & temper & quench & hone
+    smithy{{"<b>smithy</b><br/>reads disk, runs the next stage,<br/>6 gates incl. 3-strike stall guard"}} -.- forge & anvil & temper & quench & hone
 ```
 
 Source: [`skills/smithy/SKILL.md`](https://github.com/forkrul/damascus_development/blob/master/skills/smithy/SKILL.md)
@@ -46,10 +46,7 @@ stateDiagram-v2
     Finish --> [*]: FINISH line in smithy-log.md
 ```
 
-Between two states smithy always halts, and the handoff leads with **Needs your call** —
-waivers, freeze exceptions, rejected or open findings, unconfirmed assumptions, bypasses —
-before **Changed** and **Found**. Inside a stage it does not stop: a finished quench task
-or review round is not a gate.
+Between two states smithy always halts (except when opt-in `--auto-after-temper` advances past a clean `quench` exit into `hone` after `temper` locks A++), and enforces a 6th gate: halting and logging `STALL:` after 3 consecutive identical failing attempts. The handoff leads with **Needs your call** — waivers, freeze exceptions, rejected or open findings, unconfirmed assumptions, bypasses — before **Changed** and **Found**. Inside a stage it does not stop: a finished quench task or review round is not a gate.
 
 Source: [`skills/smithy/SKILL.md`](https://github.com/forkrul/damascus_development/blob/master/skills/smithy/SKILL.md)
 
@@ -124,13 +121,14 @@ Source: [`skills/quench/SKILL.md`](https://github.com/forkrul/damascus_developme
 
 ## Parallel `[P]` tasks
 
-Inside a task the cycle is sequential. Across tasks, the `[P]` tasks of one phase may
-run side by side — and still land one at a time.
+Inside a task the cycle is sequential. Across tasks, the `[P]` tasks of one phase undergo a pre-flight disjointness check (verifying declared file lists do not overlap and touch no shared hub such as barrels, router registries, shared schemas, migrations, lockfiles, `conftest.py`, `install.sh`, or `CHANGELOG.md`) before running side by side — and still land one at a time.
 
 ```mermaid
 flowchart TD
-    phase["phase with [P] tasks,<br/>prerequisites green"] --> wt1["worktree: T002<br/>red → amber → green → gates"]
-    phase --> wt2["worktree: T003<br/>red → amber → green → gates"]
+    phase["phase with [P] tasks,<br/>prerequisites green"] --> check{"step 0: pre-flight<br/>disjoint & no shared hubs?"}
+    check -- "overlap / hub" --> strip["strip [P], log anvil feedback,<br/>run sequentially"]
+    check -- disjoint --> wt1["worktree: T002<br/>red → amber → green → gates"]
+    check -- disjoint --> wt2["worktree: T003<br/>red → amber → green → gates"]
     wt1 --> verify["quench re-runs amber and<br/>stable-green in each worktree"]
     wt2 --> verify
     verify --> merge["merge ONE task onto the feature branch"]
@@ -139,7 +137,7 @@ flowchart TD
     log --> more{more finished tasks?}
     more -- yes --> merge
     more -- no --> next([next phase])
-    suite -- "red, or merge conflict" --> wrong["the [P] tag was wrong:<br/>log anvil feedback,<br/>redo the task sequentially"]
+    suite -- "red, conflict, or<br/>undeclared overlap" --> wrong["abort lane merge:<br/>log anvil feedback,<br/>redo task sequentially"]
 ```
 
 Source: [`skills/quench/SKILL.md`](https://github.com/forkrul/damascus_development/blob/master/skills/quench/SKILL.md)

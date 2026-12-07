@@ -49,3 +49,12 @@ Five generations, four rejected. Each failure is a property of the *subject*, no
 | 4 | Clean at 5 regions / 2.33%, but an 18px magenta sliver under the honing guide's clamp | A **narrow enclosed** gap is mostly antialiased fringe, so it fails the keyer's hole test (a hole needs half its pixels above the clear threshold) and survives as opaque key colour | Remove the bridge rather than loosen the keyer: *"the guide lies flat against the stone … with no arch, no bridge, no clamp jaw, no leg and no gap"* |
 
 Findings 1, 2 and 4 are recorded upstream as `L15`–`L17` in the skill's running log.
+
+## The pipeline blueprint (`pipeline-map.png`)
+
+`pipeline-map.png` (`1600 × 900`) is the matte, zero-glow architectural blueprint displayed at
+the top of `README.md` and `docs/index.md`. It slices the five transparent watercolor
+implements directly from `hero.png` and seats them on the five stages across the 3-tier
+`forge → anvil → temper → quench → hone` flow orchestrated by `smithy`, rendered
+deterministically via HTML/SVG and Playwright over a procedurally etched Damascus
+watered-steel backdrop.

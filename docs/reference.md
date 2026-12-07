@@ -319,3 +319,22 @@ term lists are still being tuned; a term added after reading replies must come f
 backend other than the one being reported. A
 `--backend rule-auditor` run scores the regex checker, whose patterns were written
 against this corpus, so its result says nothing about models.
+
+## Local Woodpecker CI (`wp-local`)
+
+This repository validates every branch locally in NixOS containers via
+[`.woodpecker/`](https://github.com/forkrul/damascus_development/tree/master/.woodpecker)
+and [`.gitleaks.toml`](https://github.com/forkrul/damascus_development/blob/master/.gitleaks.toml):
+
+```bash
+wp-local run --sync .     # runs ci.yml (ci-gate) + security.yml (gitleaks & shellcheck)
+wp-local status .         # confirms wp-local: gate ALLOW on exact HEAD SHA
+```
+
+- **`.woodpecker/ci.yml`** runs `.woodpecker/run-ci.sh`, which hydrates `vendor/superpowers`
+  and `vendor/spec-kit` offline from `WP_LOCAL_GITDIR` and executes bash syntax/shellcheck,
+  Python syntax & security unit tests, alias/parity/superpowers-policy checks, frontmatter
+  lint, worked-example completeness, `tests/smoke.sh`, `tests/dogfood_e2e.sh`,
+  `./install.sh eval`, `evals/run_eval.py --check-corpus`, and zero-warning `sphinx-build -W`.
+- **`.woodpecker/security.yml`** runs `gitleaks detect --no-git` (excluding `vendor/`) and
+  `shellcheck -S warning` concurrently in one container.
