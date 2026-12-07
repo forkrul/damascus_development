@@ -58,13 +58,14 @@ Smithy reads disk and decides which stage to invoke:
 
 Smithy **always** halts at these moments:
 
-1. **Stage exit** — after each of forge/anvil/temper/quench/hone completes, halt and confirm before proceeding.
+1. **Stage exit** — after each of forge/anvil/temper/quench/hone completes, halt and confirm before proceeding (unless `--auto-after-temper` is active, which advances past a clean `quench` exit into `hone` while still halting at `forge`, `anvil`, `temper` A++ lock, `hone` exit, and Gates 2–6).
 2. **A++ not reached within the round cap** — temper escalates after 5 adversarial rounds, hone after 3; smithy does not auto-retry either.
 3. **Scope change mid-implementation** — if the user mid-quench says "actually let's also do X", halt; offer to return to forge for a fresh PRD or to amend the current one.
 4. **Spec ambiguity surfaced during quench** — Golden Rule: halt, edit spec/tasks first, then resume.
 5. **Drift detected** — if the host repo has a drift detector (e.g. a pre-commit hook warning that `src/**` changed without `specs/**` change) and it fires, halt and require justification.
+6. **Stall detected (circuit-breaker)** — if a stage hits 3 consecutive identical failing attempts (same test error, blocker, or zero-diff loop) without progress, halt, log `STALL: <stage> <reason>` in `smithy-log.md`, and escalate to the user.
 
-**Between gates, keep going.** A finished quench task or temper/hone round is not a gate: run the next one without stopping to summarise, offer to continue, or list choices that don't block the work, and put status notes in the same message as the next action. Outside the five gates above, stop only for a stage's own refusal or escalation, or before anything destructive (deleting data, force-pushing, rewriting history, changing anything outside the repository).
+**Between gates, keep going.** A finished quench task or temper/hone round is not a gate: run the next one without stopping to summarise, offer to continue, or list choices that don't block the work, and put status notes in the same message as the next action. Outside the six gates above, stop only for a stage's own refusal or escalation, or before anything destructive (deleting data, force-pushing, rewriting history, changing anything outside the repository).
 
 Each halt prints the handoff message below: what needs the user first, then the stage just exited, the artifact path created/updated, and the exact command to resume (`smithy --resume` or `smithy --start-from <stage>`).
 
@@ -75,6 +76,7 @@ Each halt prints the handoff message below: what needs the user first, then the 
 | `--skip <stage>` | Skip a stage; record the bypass in `smithy-log.md` | "BYPASS: <stage> skipped at <timestamp> by user" |
 | `--start-from <stage>` | Begin at this stage, assume earlier ones done (or N/A) | "OVERRIDE: started from <stage>" |
 | `--resume` | Read disk state and continue from current stage | "RESUME: detected stage=<x>" |
+| `--auto-after-temper` | After `temper` A++ signoff, run `quench → hone` unattended (still halts on Gates 2–6 and `hone` exit) | "AUTO: auto-after-temper enabled at <timestamp> by user" |
 | `--dry-run` | Print plan; make no changes | (no log entry) |
 | (finish step) | Docs updated, Atlas run or skipped, experience recorded or not | "FINISH: docs updated · atlas <survey path \| skipped (atlas skill not available)> · experience <entry title \| none>" |
 
@@ -90,7 +92,7 @@ Smithy invokes each stage Skill **directly**; it does not duplicate their bodies
 
 ## Don't do this
 
-- **Don't run two stages without halting between them.** The halt is where the user catches mistakes; removing it removes the safety.
+- **Don't run two stages without halting between them.** The halt is where the user catches mistakes; `--auto-after-temper` is the only logged opt-in exception between `quench` and `hone` (never bypassing `forge` or `temper` A++ signoff).
 - **Don't auto-retry temper past 5 rounds or hone past 3.** Per their contracts, hitting the cap without A++ means the bottleneck is upstream. Smithy halts and asks the user; it does not loop indefinitely.
 - **Don't make scope changes silently.** If quench reveals a missing FR, smithy halts and routes back through anvil (or forge if the change is structural). Don't append-and-hope.
 - **Don't duplicate stage Skill bodies inside smithy.** Smithy is an orchestrator, not a copy. If a stage's behavior should change, edit *that stage's SKILL.md*, not smithy.
@@ -164,7 +166,7 @@ After full pipeline completion:
 
 If the user invokes smithy without specifying a feature and there are multiple incomplete features on disk, **refuse** — list them, ask which to resume. Smithy works on one feature at a time.
 
-If the user asks smithy to "just do everything without halting", **refuse** — the halts are the contract. Offer `--skip` per stage instead, which logs the bypass.
+If the user asks smithy to "just do everything without halting", **refuse** — the halts are the contract. Offer `--auto-after-temper` (for hands-free execution after `temper` A++ signoff) or `--skip <stage>` instead, which logs the mode.
 
 ## Golden Rule (SPDD)
 

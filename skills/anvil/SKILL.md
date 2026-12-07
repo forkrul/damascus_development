@@ -50,11 +50,15 @@ A directory `specs/NNN-<feature-slug>/` containing:
 
 - `spec.md` — user stories, functional requirements (`FR-NNN`, each tagged `[DELTA]` for changed/new behavior that must fail against `HEAD` at Amber, or `[INVARIANT]` for preserved existing behavior verified via characterization tests), invariant safeguards (`INV-NNN` carried over from PRD `Must-not` items), success criteria (`SC-NNN` with concrete falsification conditions), assumptions, dependencies
 - `plan.md` — REASONS-Canvas-structured: one section per REASONS letter, plus a "Phases" section that lists ordered phases of work
-- `tasks.md` — task list with format `[ID] [P?] [Story] [Tag?] Description` (P = parallel-safe: touches no file another task in its phase touches and needs no other unchecked task in that phase — quench may run these side by side; Story = which user story it belongs to; optional tags: `[UX]` browser-facing → Playwright in quench, `[REFACTOR]` changes existing behavior-bearing code and `[INVARIANT]` must leave it unchanged → characterization tests first, `[HARD]` genuinely tricky → quench's sample-and-select or bounded autoresearch ratchet). Each task has: file paths to touch, `Satisfies: FR-NNN[, INV-NNN]` linkage, and `Gate:` criteria.
+- `tasks.md` — task list with format `[ID] [P?] [Story] [Tag?] Description` (P = parallel-safe: touches no file another task in its phase touches, touches no shared hub — barrel/index files, router/command registries, shared schemas/types, migrations, config/lockfiles, `conftest.py`, `install.sh`, `CHANGELOG.md` — and needs no other unchecked task in that phase; Story = which user story it belongs to; optional tags: `[UX]` browser-facing → Playwright in quench, `[REFACTOR]` changes existing behavior-bearing code and `[INVARIANT]` must leave it unchanged → characterization tests first, `[HARD]` genuinely tricky → quench's sample-and-select or bounded autoresearch ratchet). Each task declares **all** files to touch, `Satisfies: FR-NNN[, INV-NNN]` linkage, and `Gate:` criteria; isolate shared-hub wiring into a sequential prep or join task.
 
 **Task sizing budget:** cut every task so its implementation diff stays under **~400 changed lines** — the largest unit `hone`'s reviewers (or any reviewer, especially local models) can inspect reliably. A task you can't describe in one sentence, or that touches more than a handful of files, gets split. Quench logs actual diff sizes per task; oversized tasks come back as anvil feedback.
 
 NNN is the next available sequence number under `specs/`.
+
+## Recon & Baseline (before drafting)
+
+Before writing `spec.md` or `plan.md`, inspect the real target files, interfaces, and module boundaries in `HEAD` so file paths, shared hubs, and `[DELTA]`/`[INVARIANT]` boundaries reflect actual code rather than guesswork. Whenever the PRD states measurable `NFR` performance, size, or parity targets, run and record the baseline measurement and exact command in `plan.md` so `quench` and `hone` can verify parity or improvement.
 
 ## Invocation Order
 
@@ -122,7 +126,7 @@ Anvil is **complete** when:
 
 - [ ] `spec.md`, `plan.md`, `tasks.md` all exist under `specs/NNN-<slug>/`
 - [ ] Each FR and `INV-NNN` safeguard in `spec.md` maps to at least one task in `tasks.md`, and brownfield FRs are tagged `[DELTA]` or `[INVARIANT]`
-- [ ] Each task in `tasks.md` has explicit file paths and `Satisfies:` + `Gate:` linkage
+- [ ] Each task in `tasks.md` declares its full file list (no `[P]` on tasks touching shared hubs or overlapping files) and `Satisfies:` + `Gate:` linkage
 - [ ] Tasks are sized for a ≤400-changed-line diff; behavior-changing tasks tagged `[REFACTOR]`, preserved-behavior tasks `[INVARIANT]`, genuinely tricky ones `[HARD]`
 - [ ] `plan.md` REASONS Canvas is complete (all 7 sections non-empty)
 - [ ] All artifacts are committed (or at least staged)
