@@ -32,6 +32,7 @@ For one-line typos and hotfixes, skip the pipeline and just fix it — SPDD is f
 | 4 | `quench` | `bdd-tdd-execution` | A++ triplet | gated tests + implementation + `quench-log.md` |
 | 5 | `hone` | `code-review-loop` | green diff | `code-review.md` with A++ rating |
 | ⊕ | `smithy` | `spdd-pipeline` | (any state) | drives all 5 stages, halting at every gate |
+| ⚖ | `assay` | `prd-cost-estimate` | PRD / A++ triplet *(opt-in)* | P25/P50/P80 timeline + 3-lens cost estimate *(silent unless configured)* |
 
 ```mermaid
 flowchart LR
@@ -77,7 +78,7 @@ Smithy decides from what is on disk, and you can too:
 
 `install.sh` links, relative and idempotent:
 
-- the 6 stage skills → `.claude/skills/`, `.agents/skills/`, and `.gemini/skills/` (plus the 6 legacy aliases in `.claude/skills/`, where Claude Code deduplicates symlink targets)
+- the 6 pipeline skills + `assay` → `.claude/skills/`, `.agents/skills/`, and `.gemini/skills/` (plus the 7 legacy aliases in `.claude/skills/`, where Claude Code deduplicates symlink targets)
 - 8 agents → `.claude/agents/` (and `.agents/agents/`, `.gemini/agents/`) — quench's `bdd-scenario-writer`, `tdd-test-generator`, `playwright-e2e-tester`, `fastapi-implementer` and `labcoat`, and the read-only reviewers `temper-critic`, `hone-critic` and `review-judge`
 - the KEEP-class [obra/superpowers](https://github.com/obra/superpowers) skills (see the policy below) → `.claude/skills/` (and `.agents/skills/`, `.gemini/skills/`)
 
@@ -128,6 +129,24 @@ The skills call the mechanized gates as `damascus <cmd>`, which means this check
 
 Each takes `--help`. Flags, model routing (`.damascus/models.conf` and `DAMASCUS_*` variables), stage addenda, opt-in deterministic hooks, and the evaluation harness are covered in the [configuration and CLI reference](docs/reference.md).
 
+### Assay: optional PRD & spec costing (`prd-cost-estimate`)
+
+`assay` is an opt-in, per-user estimator that benchmarks `.prd/` files and `A++` spec triplets against your own historical GitHub PR timelines and local harness token telemetry (`~/.cache/damascus/costing.db`, `0600`) using Python 3 stdlib only. If a user has not initialized `~/.config/damascus/pricing.json` or synced `~/.cache/damascus/costing.db`, pipeline hooks (`--if-configured`) remain completely silent and emit no files:
+
+```bash
+# 1. Initialize your local editable rate card (~/.config/damascus/pricing.json, 0600)
+python3 .claude/skills/assay/scripts/assay_cli.py pricing init
+
+# 2. Harvest GitHub PR timelines + local Claude/AGY/OpenCode/local-LLM logs
+python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --months 18 --logs
+
+# 3. Estimate any PRD or spec triplet offline (< 2.0 s)
+python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+```
+
+- **3-lens comparison matrix:** Pay-as-you-go API (`Gemini` / `Claude`), overlapping date-ranged multi-seat subscriptions, and local hardware inference (measured `tok/s`, thinking-off vs. thinking-on `h`, optional `kWh`, and capital amortization), plus mixed Cloud + local `quench` rows.
+- **Privacy & empirical integrity:** All harvested repository metadata, `default_org`, and personal billing configs stay strictly outside git (`~/.cache/damascus/` and `~/.config/damascus/`), and sparse token cohorts degrade honestly to `timeline-only` or `uncalibrated` without synthetic estimates.
+
 ## Requirements
 
 - git ≥ 2.13 (submodules)
@@ -147,6 +166,7 @@ Each is used when present and skipped silently when not:
 - **Board projection** — if your repo has a kanban/state sync script, each stage gate runs it once
 - **Phase signalling** — if your repo has a status-bar helper (e.g. tmux), quench calls it at red/amber/green transitions
 - **Watchdog / stall monitor** — if your harness ships an external stall monitor (e.g. a tmux pane watchdog), smithy's 3-strike stall circuit-breaker pairs with it; skipped silently if absent
+- **Cost estimation (`assay`)** — optional per-user estimator (`pricing.json` / `costing.db` in XDG home dirs); silent by default (`--if-configured`) everywhere else
 - **Drift detection** — if a pre-commit hook flags code changes without spec changes, smithy halts on it
 
 ## Vendored submodules
@@ -186,7 +206,7 @@ sphinx-build -W --keep-going -n -b html docs docs/_build/html
 ```
 AGENTS.md / CLAUDE.md                                     contributor & agent guidance (CLAUDE.md imports @AGENTS.md)
 .woodpecker/ & .gitleaks.toml                             local Woodpecker CI lanes (wp-local run --sync .)
-skills/{forge,anvil,temper,quench,hone,smithy}/SKILL.md   the six skills (5 stages + orchestrator)
+skills/{forge,anvil,temper,quench,hone,smithy,assay}/SKILL.md   the 6 pipeline skills + assay estimator
 skills/<alias> -> <stage>                                 invocation aliases (.claude/skills/)
 agents/*.md                                               dispatch agents: quench's five + temper/hone's read-only reviewers
 scripts/damascus-*                                        the damascus commands: model runner + mechanized gates + hook-guard

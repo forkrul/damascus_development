@@ -31,7 +31,7 @@ SOURCES = {
     "SECURITY.md": "_generated/security",
     "CHANGELOG.md": "_generated/changelog",
     **{f"skills/{s}/SKILL.md": f"_generated/skills/{s}"
-       for s in ("smithy", "forge", "anvil", "temper", "quench", "hone")},
+       for s in ("smithy", "forge", "anvil", "temper", "quench", "hone", "assay")},
     **{f"agents/{a}.md": f"_generated/agents/{a}"
        for a in ("bdd-scenario-writer", "tdd-test-generator", "playwright-e2e-tester",
                  "fastapi-implementer", "labcoat", "temper-critic", "hone-critic", "review-judge")},
@@ -46,7 +46,7 @@ SOURCES = {
 DIR_ALIASES = {
     "examples": "examples/README.md",
     **{f"skills/{s}": f"skills/{s}/SKILL.md"
-       for s in ("smithy", "forge", "anvil", "temper", "quench", "hone")},
+       for s in ("smithy", "forge", "anvil", "temper", "quench", "hone", "assay")},
 }
 
 LINK = re.compile(r"(!?)\[([^\]]*)\]\(([^)\s]+)\)")

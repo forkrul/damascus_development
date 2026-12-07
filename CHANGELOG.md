@@ -4,6 +4,9 @@
 
 ### Added
 
+- Add optional `assay` skill (`prd-cost-estimate` alias) with zero-dependency Python stdlib scripts (`db.py`, `md_parser.py`, `harvester_gh.py`, `harvester_logs.py`, `estimator.py`, `pricing.py`, `assay_cli.py`) for offline PRD/spec timeline & 3-lens cost estimation (API, date-ranged subscriptions, and local hardware), configured per user via XDG cache/config (`default_org: null`)
+- Add silent-by-default `--if-configured` `assay` hook in `temper` (`--write-report --append-review`) and `cost-estimate.md` handoff summary in `smithy` (no-op unless user configured `pricing.json` or `costing.db`)
+- Add stdlib BDD runner (`tests/test_assay_bdd.py` + `tests/features/costing-estimate.feature`), unit/CLI test suite (`tests/test_assay_*.py`), and `unit` CI workflow job in `.github/workflows/ci.yml`
 - Add verified Feature & Reality Audit Atlas under `atlas-damascus/` (`4` domain clusters, `20` items, `atlas.md`, self-contained `atlas.html`, and `live-api-surface.md`)
 - Add `smithy --auto-after-temper` (hands-free `quench → hone` execution after `temper` A++ signoff, still halting on Golden Rule ambiguity, drift, stall, or `hone` lap-3 escalation), a 3-strike stall circuit-breaker in `smithy`, and a pre-drafting `Recon & Baseline` step in `anvil`
 - Add local Woodpecker CI pipelines (`.woodpecker/ci.yml`, `.woodpecker/security.yml`, `.woodpecker/run-ci.sh`) and `.gitleaks.toml` for containerized `wp-local` verification

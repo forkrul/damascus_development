@@ -36,6 +36,7 @@ _generated/skills/anvil
 _generated/skills/temper
 _generated/skills/quench
 _generated/skills/hone
+_generated/skills/assay
 ```
 
 ```{toctree}

@@ -45,6 +45,7 @@ jobs:
         run: |
           # shellcheck disable=SC1091
           source ./install.sh
+          [ -L "skills/prd-cost-estimate" ] || { echo "::error::skills/prd-cost-estimate alias missing"; exit 1; }
           for s in "${STAGE_SKILLS[@]}"; do
             [ -f "skills/$s/SKILL.md" ] || { echo "::error::skills/$s/SKILL.md missing"; exit 1; }
           done
@@ -130,6 +131,17 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install --quiet -r docs/requirements.txt
           .venv/bin/sphinx-build -W --keep-going -n -b html docs docs/_build/html
+
+  unit:
+    name: assay python unit and BDD tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: run assay unittest and BDD suite
+        run: python3 -m unittest discover -t . -s tests -p "test_assay*.py" -v
 
   smoke:
     name: install/uninstall smoke + eval + dogfood
