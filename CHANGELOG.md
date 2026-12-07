@@ -13,6 +13,7 @@
 
 ### Changed
 
+- Bump vendored submodules to `obra/superpowers` `v7.0.2` and `github/spec-kit` `v1.4.8`
 - Tighten `[P]` shared-file disjointness rules across `anvil` (explicit full file lists, forbidding `[P]` on shared hubs) and `quench` (pre-flight disjointness check and sequential fallback on undeclared overlap)
 - Close the SPDD bidirectional loop: add a brownfield codebase/prior-spec scan, explicit `Non-Goals (Scope Out)`, and exploratory/visual exclusions to `forge`, and sync behavior-preserving refactors back into `plan.md` in `quench`, `hone`, and `smithy`'s finish step
 - Scope `install.sh` alias symlinks to `.claude/skills/` only (omitting duplicate aliases in `.agents/skills/` and `.gemini/skills/`), and extend `prune` and `--verify` across all active harnesses
