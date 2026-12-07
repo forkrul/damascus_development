@@ -1,0 +1,591 @@
+<title>Damascus — Feature & Reality Atlas</title>
+<style>
+  :root {
+    --ground: #f2f3f1;
+    --surface: #fbfbfa;
+    --surface-2: #eaece8;
+    --ink: #16191a;
+    --ink-2: #4a4f4e;
+    --ink-3: #767b79;
+    --rule: #d7dad6;
+    --rule-2: #c3c7c2;
+    --accent: #8a3033;
+    --accent-soft: #f0e2e1;
+    --shipped: #2c6f52;
+    --backend: #2a6389;
+    --partial: #8a6212;
+    --spec: #6a706e;
+    --shipped-bg: #e2eee9;
+    --backend-bg: #e1ebf2;
+    --partial-bg: #f2ead9;
+    --spec-bg: #e8eae9;
+
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+    --rail: 300px;
+    --measure: 74ch;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #131614;
+      --surface: #1a1e1c;
+      --surface-2: #232725;
+      --ink: #e7e9e5;
+      --ink-2: #b3b8b4;
+      --ink-3: #868c88;
+      --rule: #2c312e;
+      --rule-2: #3b423e;
+      --accent: #d98c86;
+      --accent-soft: #33211f;
+      --shipped: #6cc39a;
+      --backend: #74b3dd;
+      --partial: #d3a64e;
+      --spec: #9aa19d;
+      --shipped-bg: #17281f;
+      --backend-bg: #16242e;
+      --partial-bg: #2a2314;
+      --spec-bg: #232624;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #131614;
+    --surface: #1a1e1c;
+    --surface-2: #232725;
+    --ink: #e7e9e5;
+    --ink-2: #b3b8b4;
+    --ink-3: #868c88;
+    --rule: #2c312e;
+    --rule-2: #3b423e;
+    --accent: #d98c86;
+    --accent-soft: #33211f;
+    --shipped: #6cc39a;
+    --backend: #74b3dd;
+    --partial: #d3a64e;
+    --spec: #9aa19d;
+    --shipped-bg: #17281f;
+    --backend-bg: #16242e;
+    --partial-bg: #2a2314;
+    --spec-bg: #232624;
+  }
+
+  :root[data-theme="light"] {
+    --ground: #f2f3f1;
+    --surface: #fbfbfa;
+    --surface-2: #eaece8;
+    --ink: #16191a;
+    --ink-2: #4a4f4e;
+    --ink-3: #767b79;
+    --rule: #d7dad6;
+    --rule-2: #c3c7c2;
+    --accent: #8a3033;
+    --accent-soft: #f0e2e1;
+    --shipped: #2c6f52;
+    --backend: #2a6389;
+    --partial: #8a6212;
+    --spec: #6a706e;
+    --shipped-bg: #e2eee9;
+    --backend-bg: #e1ebf2;
+    --partial-bg: #f2ead9;
+    --spec-bg: #e8eae9;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: var(--surface-2);
+    padding: 0.1em 0.34em;
+    border-radius: 3px;
+    word-break: break-word;
+  }
+
+  /* ---------- shell ---------- */
+  .layout { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); }
+
+  .rail {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    border-right: 1px solid var(--rule);
+    background: var(--surface);
+    padding: 28px 20px 60px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .brand { display: flex; flex-direction: column; gap: 4px; }
+  .brand-k {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .brand-t { font-family: var(--serif); font-size: 21px; line-height: 1.2; }
+
+  .search {
+    width: 100%;
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 10px;
+    border: 1px solid var(--rule-2);
+    border-radius: 4px;
+    background: var(--ground);
+    color: var(--ink);
+  }
+  .search::placeholder { color: var(--ink-3); }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font: inherit;
+    font-size: 11.5px;
+    font-family: var(--mono);
+    letter-spacing: 0.03em;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--rule-2);
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { border-color: currentColor; }
+  .chip--shipped[aria-pressed="true"] { color: var(--shipped); background: var(--shipped-bg); }
+  .chip--backend[aria-pressed="true"] { color: var(--backend); background: var(--backend-bg); }
+  .chip--partial[aria-pressed="true"] { color: var(--partial); background: var(--partial-bg); }
+  .chip--spec[aria-pressed="true"] { color: var(--spec); background: var(--spec-bg); }
+
+  .nav-cluster { border-top: 1px solid var(--rule); padding-top: 10px; }
+  .nav-c {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    text-decoration: none;
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 15px;
+    padding-bottom: 4px;
+  }
+  .nav-n { font-family: var(--mono); font-size: 10px; color: var(--accent); }
+  .nav-feats { display: flex; flex-direction: column; }
+  .navf {
+    display: flex;
+    gap: 7px;
+    text-decoration: none;
+    color: var(--ink-2);
+    font-size: 12.5px;
+    line-height: 1.45;
+    padding: 2px 0 2px 18px;
+    border-left: 2px solid transparent;
+  }
+  .navf:hover { color: var(--ink); border-left-color: var(--accent); }
+  .navf-id { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); flex: none; padding-top: 2px; }
+  .navf-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---------- main ---------- */
+  main { padding: 0 0 120px; min-width: 0; }
+
+  .masthead {
+    padding: 72px 40px 40px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface);
+  }
+  .masthead-in { max-width: var(--measure); }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 14px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.4vw, 46px);
+    line-height: 1.1;
+    margin: 0 0 18px;
+    text-wrap: balance;
+    font-weight: 600;
+  }
+  .standfirst { font-size: 17.5px; color: var(--ink-2); margin: 0 0 28px; max-width: 62ch; }
+
+  .apilink { margin: 14px 0 0; }
+  .apilink a { font-family: var(--mono); font-size: 12px; color: var(--accent); text-decoration: none; border-bottom: 1px solid currentColor; }
+  .apilink a:hover, .apilink a:focus-visible { color: var(--ink); }
+
+  .provenance {
+    margin: 18px 0 0;
+    font-size: 13px;
+    color: var(--ink-3);
+    border-left: 2px solid var(--rule-2);
+    padding-left: 12px;
+  }
+
+  .stats { display: flex; flex-wrap: wrap; gap: 26px; padding-top: 22px; border-top: 1px solid var(--rule); }
+  .stat { display: flex; flex-direction: column; gap: 1px; }
+  .stat-n { font-family: var(--serif); font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat-l { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+  .stat--shipped .stat-n { color: var(--shipped); }
+  .stat--backend .stat-n { color: var(--backend); }
+  .stat--partial .stat-n { color: var(--partial); }
+  .stat--spec .stat-n { color: var(--spec); }
+
+  .cluster { padding: 0 40px; }
+  .cluster-h {
+    max-width: var(--measure);
+    padding: 64px 0 10px;
+    margin-bottom: 26px;
+    border-bottom: 2px solid var(--ink);
+  }
+  .cluster-n {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 6px;
+  }
+  .cluster-h h2 {
+    font-family: var(--serif);
+    font-size: clamp(23px, 3vw, 31px);
+    line-height: 1.15;
+    margin: 0 0 10px;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  .cluster-intro { color: var(--ink-2); margin: 0 0 14px; font-size: 15.5px; }
+
+  .feature {
+    max-width: var(--measure);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--spec);
+    border-radius: 3px;
+    padding: 24px 28px 26px;
+    margin-bottom: 22px;
+    scroll-margin-top: 20px;
+  }
+  .feature[data-status="shipped"] { border-left-color: var(--shipped); }
+  .feature[data-status="backend"] { border-left-color: var(--backend); }
+  .feature[data-status="partial"] { border-left-color: var(--partial); }
+  .feature[hidden] { display: none; }
+
+  .feature-h {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: baseline;
+    margin: 0 0 12px;
+    font-weight: 600;
+  }
+  .fid {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 7px;
+    border-radius: 3px;
+  }
+  .ftitle { font-family: var(--serif); font-size: 21px; line-height: 1.25; }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    padding: 10px 0 14px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 13px;
+  }
+  .meta-item { display: flex; align-items: center; gap: 7px; }
+  .meta-k {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .meta-v { color: var(--ink-2); }
+  .meta-note { color: var(--ink-3); font-size: 12.5px; }
+
+  .pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .pill--shipped { color: var(--shipped); background: var(--shipped-bg); }
+  .pill--backend { color: var(--backend); background: var(--backend-bg); }
+  .pill--partial { color: var(--partial); background: var(--partial-bg); }
+  .pill--spec { color: var(--spec); background: var(--spec-bg); }
+
+  .feature p { margin: 0 0 12px; }
+  .feature ul, .feature ol { margin: 0 0 14px; padding-left: 20px; }
+  .feature li { margin-bottom: 5px; }
+
+  .labelled { margin-top: 20px; }
+  .label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 5px;
+  }
+  h4.sub, h5.sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 22px 0 8px;
+    font-weight: 600;
+  }
+
+  pre {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    background: var(--surface-2);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    margin: 0 0 16px;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .gherkin { border-left: 2px solid var(--rule-2); }
+  .g-struct { color: var(--accent); font-weight: 600; }
+  .g-step { color: var(--backend); font-weight: 600; }
+
+  .table-wrap { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--rule); border-radius: 3px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td code { font-size: 12px; }
+  .verb { font-family: var(--mono); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .verb--get { color: var(--backend); }
+  .verb--post { color: var(--shipped); }
+  .verb--put, .verb--patch { color: var(--partial); }
+  .verb--delete { color: var(--accent); }
+  .state { font-family: var(--mono); font-size: 11.5px; white-space: nowrap; }
+  .state--live { color: var(--shipped); }
+  .state--proposed { color: var(--ink-3); }
+
+  .empty {
+    max-width: var(--measure);
+    margin: 40px 40px;
+    padding: 26px;
+    border: 1px dashed var(--rule-2);
+    border-radius: 3px;
+    color: var(--ink-2);
+  }
+
+  .railtoggle { display: none; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .rail {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: min(86vw, 340px);
+      z-index: 30;
+      transform: translateX(-102%);
+      transition: transform 0.22s ease;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.28);
+    }
+    .rail[data-open="true"] { transform: none; }
+    .railtoggle {
+      display: block;
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 31;
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 8px 12px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--rule-2);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .masthead { padding: 64px 22px 32px; }
+    .cluster { padding: 0 22px; }
+    .feature { padding: 20px 18px 22px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
+  }
+
+  @media print {
+    .rail, .railtoggle { display: none; }
+    .layout { display: block; }
+    .feature { break-inside: avoid; }
+  }
+</style>
+
+<button class="railtoggle" id="railtoggle" aria-expanded="false" aria-controls="rail">Index</button>
+
+<div class="layout">
+  <aside class="rail" id="rail">
+    <div class="brand">
+      <span class="brand-k">Damascus · SPDD</span>
+      <span class="brand-t">damascus<br />atlas</span>
+    </div>
+    <input class="search" id="search" type="search" placeholder="Filter features…" aria-label="Filter features by name" />
+    <div class="filters" role="group" aria-label="Filter by implementation status">
+      <button class="chip chip--shipped" data-status="shipped" aria-pressed="true">Shipped</button>
+      <button class="chip chip--backend" data-status="backend" aria-pressed="true">Backend</button>
+      <button class="chip chip--partial" data-status="partial" aria-pressed="true">Partial</button>
+      <button class="chip chip--spec" data-status="spec" aria-pressed="true">Spec only</button>
+    </div>
+    <nav aria-label="Feature index"><div class="nav-cluster"><a class="nav-c" href="#c01"><span class="nav-n">01</span>Pipeline Stages &amp; Orchestrator</a><div class="nav-feats"></div></div><div class="nav-cluster"><a class="nav-c" href="#c02"><span class="nav-n">02</span>Agents, Installer &amp; Vendored Harnesses</a><div class="nav-feats"></div></div><div class="nav-cluster"><a class="nav-c" href="#c03"><span class="nav-n">03</span>Mechanized CLI Gates &amp; Evaluation Harness</a><div class="nav-feats"></div></div><div class="nav-cluster"><a class="nav-c" href="#c04"><span class="nav-n">04</span>Local Woodpecker CI, Sphinx Docs &amp; Worked Example</a><div class="nav-feats"></div></div></nav>
+  </aside>
+
+  <main>
+    <header class="masthead">
+      <div class="masthead-in">
+        <p class="eyebrow">Repository survey</p>
+        <h1>What the contracts promise, and what ships</h1>
+        <p class="standfirst">Every stage skill, dispatch agent, mechanized CLI gate, evaluation harness, and local CI lane in Damascus — verified directly against source files and live tests.</p>
+        <div class="stats">
+          <div class="stat"><span class="stat-n">20</span><span class="stat-l">Features</span></div>
+          <div class="stat stat--shipped"><span class="stat-n">20</span><span class="stat-l">Shipped</span></div>
+          <div class="stat stat--backend"><span class="stat-n">0</span><span class="stat-l">Backend only</span></div>
+          <div class="stat stat--partial"><span class="stat-n">0</span><span class="stat-l">Partial</span></div>
+          <div class="stat stat--spec"><span class="stat-n">0</span><span class="stat-l">Spec only</span></div>
+        </div>
+        <p class="provenance">Verified against origin/master @ 53708da (2026-12-07).</p>
+        
+      </div>
+    </header>
+
+    <section class="cluster" id="c01"><header class="cluster-h"><span class="cluster-n">01</span><h2>Pipeline Stages &amp; Orchestrator</h2><p class="cluster-intro">Six markdown skills form the SPDD state machine: one stateless orchestrator (<code>smithy</code>) driving five gated stages (<code>forge → anvil → temper → quench → hone</code>). Every contract lives inside its <code>SKILL.md</code> file within a strict 260-line prompt budget, and all state persists on disk under <code>.prd/</code> and <code>specs/NNN-&lt;slug&gt;/</code>.</p></header><p>Six markdown skills form the SPDD state machine: one stateless orchestrator (<code>smithy</code>) driving five gated stages (<code>forge → anvil → temper → quench → hone</code>). Every contract lives inside its <code>SKILL.md</code> file within a strict 260-line prompt budget, and all state persists on disk under <code>.prd/</code> and <code>specs/NNN-&lt;slug&gt;/</code>.</p><section class="feature feature--plain" id="c01-f0" data-status="shipped"><h3 class="feature-h"><span class="ftitle">01 — Smithy Orchestrator</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>skills/smithy/SKILL.md</code>, <code>180</code> lines; alias <code>skills/spdd-pipeline</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Coding agent / maintainer</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v"><code>superpowers:using-superpowers</code> (DENY)</span></span></div><p class="labelled"><span class="label">What it is</span>Smithy inspects disk artifacts (<code>.prd/</code>, <code>specs/NNN-&lt;slug&gt;/{spec,plan,tasks,review,quench-log,code-review,smithy-log}.md</code>) to decide which stage runs next without relying on session memory. By default it halts at all 6 gates (stage exit, round caps on temper/hone, mid-run scope changes, Golden Rule ambiguity, drift hooks, and the 3-strike stall circuit-breaker logging <code>STALL:</code>), while opt-in <code>--auto-after-temper</code> advances unattended across <code>quench → hone</code> after <code>temper</code> locks <code>A++</code>.</p><p class="labelled"><span class="label">BDD flows</span></p><pre class="gherkin"><code><span class="g-struct">Feature:</span> Stateless pipeline resumption and gated execution
+  <span class="g-struct">Scenario:</span> Resume mid-feature from disk artifacts
+    <span class="g-step">Given</span> .prd/001_cart-discount-codes.md and specs/001-cart-discount-codes/review.md ending in A++
+    <span class="g-step">When</span> the user invokes smithy --resume
+    <span class="g-step">Then</span> smithy selects quench as the next stage without re-running temper
+
+  <span class="g-struct">Scenario:</span> Opt-in unattended post-temper execution halts on stall
+    <span class="g-step">Given</span> smithy --auto-after-temper is enabled after temper A++ signoff
+    <span class="g-step">When</span> quench hits 3 consecutive identical failing attempts
+    <span class="g-step">Then</span> smithy halts, logs STALL in smithy-log.md, and escalates to the user</code></pre><p class="labelled"><span class="label">CLI &amp; artifacts</span></p><ul><li>Flags: <code>--skip &lt;stage&gt;</code>, <code>--start-from &lt;stage&gt;</code>, <code>--resume</code>, <code>--auto-after-temper</code>, <code>--dry-run</code>.</li><li>Finish step: syncs <code>plan.md</code>, <code>README.md</code>, and <code>CHANGELOG.md</code>, runs <code>atlas</code> if installed, records at most one <code>.damascus/experience.md</code> entry, and appends <code>FINISH:</code> to <code>smithy-log.md</code>.</li></ul><p class="labelled"><span class="label">Verification signal</span><code>skills/smithy/SKILL.md</code> (<code>180</code> lines ≤ <code>260</code> budget) and <code>examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md</code> verified by <code>evals/run_eval.py</code> (<code>100.00/100.00</code>).</p></section><section class="feature feature--plain" id="c01-f1" data-status="shipped"><h3 class="feature-h"><span class="ftitle">02 — Forge (Stage 1: PRD Authoring)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>skills/forge/SKILL.md</code>, <code>170</code> lines; alias <code>skills/prd-authoring</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Product author + coding agent</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v"><code>superpowers:brainstorming</code> (DENY)</span></span></div><p class="labelled"><span class="label">What it is</span>Forge turns a raw idea into a structured Product Requirements Document at <code>.prd/NNN_&lt;slug&gt;.md</code> populated across Fowler's 7-section REASONS Canvas (<code>Requirements</code>, <code>Entities</code>, <code>Approach</code>, <code>Structure</code>, <code>Operations</code>, <code>Norms</code>, <code>Safeguards</code>) plus explicit <code>Non-Goals (Scope Out)</code>. On brownfield repos it scans existing modules and prior specs first, and refuses to proceed to <code>anvil</code> while any section is empty or <code>[ASSUMED]</code> markers remain unconfirmed.</p><p class="labelled"><span class="label">BDD flows</span></p><pre class="gherkin"><code><span class="g-struct">Feature:</span> REASONS Canvas PRD authoring
+  <span class="g-struct">Scenario:</span> Incomplete PRD blocks transition to anvil
+    <span class="g-step">Given</span> a draft PRD with unresolved [ASSUMED] markers
+    <span class="g-step">When</span> forge evaluates its exit gate
+    <span class="g-step">Then</span> forge refuses handoff until the user confirms or replaces each assumption</code></pre><p class="labelled"><span class="label">CLI &amp; artifacts</span>Writes <code>.prd/NNN_&lt;slug&gt;.md</code>; reads <code>.damascus/addenda/forge.md</code> and Stage=<code>forge</code> entries from <code>.damascus/experience.md</code> when present.</p><p class="labelled"><span class="label">Verification signal</span><code>skills/forge/SKILL.md</code> (<code>170</code> lines ≤ <code>260</code> budget) and <code>examples/cart-discounts/.prd/001_cart-discount-codes.md</code> verified in CI.</p></section><section class="feature feature--plain" id="c01-f2" data-status="shipped"><h3 class="feature-h"><span class="ftitle">03 — Anvil (Stage 2: Spec-Kit Decomposition)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>skills/anvil/SKILL.md</code>, <code>153</code> lines; alias <code>skills/speckit-decomposition</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Coding agent</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v"><code>superpowers:writing-plans</code> (DENY)</span></span></div><p class="labelled"><span class="label">What it is</span>Anvil runs a pre-drafting <code>Recon &amp; Baseline</code> pass against <code>HEAD</code> (grounding paths and capturing measurable <code>NFR</code> baselines) and decomposes the confirmed PRD sequentially into <code>spec.md</code>, <code>plan.md</code>, and <code>tasks.md</code> under <code>specs/NNN-&lt;slug&gt;/</code> using <code>/speckit.*</code> commands or vendored <code>vendor/spec-kit/templates/</code> (<code>v1.4.8</code>). Requirements carry <code>[DELTA]</code>/<code>[INVARIANT]</code> and <code>INV-NNN</code> tags; tasks are sized under ~400 changed lines, tagged (<code>[P]</code>, <code>[UX]</code>, <code>[REFACTOR]</code>, <code>[INVARIANT]</code>, <code>[HARD]</code>), declare full file lists, and forbid <code>[P]</code> on shared hubs.</p><p class="labelled"><span class="label">BDD flows</span></p><pre class="gherkin"><code><span class="g-struct">Feature:</span> Spec triplet decomposition and shared-hub exclusion
+  <span class="g-struct">Scenario:</span> Shared-hub files cannot be marked parallel
+    <span class="g-step">Given</span> a task touching install.sh or a shared router registry
+    <span class="g-step">When</span> anvil writes tasks.md
+    <span class="g-step">Then</span> the task omits [P] and isolates shared-hub wiring sequentially</code></pre><p class="labelled"><span class="label">CLI &amp; artifacts</span>Writes <code>specs/NNN-&lt;slug&gt;/{spec,plan,tasks}.md</code> sequentially; maps every <code>FR-NNN</code> and <code>INV-NNN</code> to at least one <code>TNNN</code> task.</p><p class="labelled"><span class="label">Verification signal</span><code>skills/anvil/SKILL.md</code> (<code>153</code> lines ≤ <code>260</code> budget) and <code>vendor/spec-kit/templates/{spec,plan,tasks}-template.md</code> verified in CI.</p></section><section class="feature feature--plain" id="c01-f3" data-status="shipped"><h3 class="feature-h"><span class="ftitle">04 — Temper (Stage 3: Adversarial Spec Review)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>skills/temper/SKILL.md</code>, <code>218</code> lines; alias <code>skills/adversarial-review-loop</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Spec reviewer subagents + judge</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>Temper stress-tests the spec triplet locally with 3 parallel read-only <code>temper-critic</code> subagents (Completeness, Feasibility, Testability &amp; Non-Vacuity) and 1 <code>review-judge</code> subagent, with optional multi-model routing via <code>damascus agent-run</code>. Critics attach procedure artifacts (re-derived sections, data flows, test skeletons, vacuity falsifiers), round bundles stay blind to prior ratings and empty-fix rounds, and <code>A++</code> requires two consecutive zero-blocking rounds (max 5 rounds, 25% overlap cap capping scattered defects at <code>B+</code>).</p><p class="labelled"><span class="label">BDD flows</span></p><pre class="gherkin"><code><span class="g-struct">Feature:</span> Adversarial spec convergence
+  <span class="g-struct">Scenario:</span> Two consecutive clean rounds earn A++
+    <span class="g-step">Given</span> Round 2 had 0 blocking findings and earned A+
+    <span class="g-step">When</span> Round 3 completes with 0 blocking findings and no carried UNCONFIRMED items
+    <span class="g-step">Then</span> review.md records A++ and temper opens the gate to quench</code></pre><p class="labelled"><span class="label">CLI &amp; artifacts</span>Appends rounds to <code>specs/NNN-&lt;slug&gt;/review.md</code>; invokes <code>damascus agent-run</code> optionally without requiring any external API key.</p><p class="labelled"><span class="label">Verification signal</span><code>skills/temper/SKILL.md</code> (<code>218</code> lines ≤ <code>260</code> budget) and capture-recapture/blind-bundle invariants verified by <code>evals/run_eval.py</code>.</p></section><section class="feature feature--plain" id="c01-f4" data-status="shipped"><h3 class="feature-h"><span class="ftitle">05 — Quench (Stage 4: BDD/TDD Execution)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>skills/quench/SKILL.md</code>, <code>205</code> lines; alias <code>skills/bdd-tdd-execution</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Test &amp; implementation subagents</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v"><code>superpowers:executing-plans</code> (DENY), <code>superpowers:subagent-driven-development</code> (DENY); overrides <code>superpowers:test-driven-development</code> (CONDITIONAL)</span></span></div><p class="labelled"><span class="label">What it is</span>Quench drives BDD-first Red → Amber (fails for the right assertion) → Green → Refactor execution, freezing Amber tests with <code>damascus test-lock lock</code> before implementation begins. Before spawning <code>[P]</code> git worktrees, step 0 runs a pre-flight disjointness check across declared files and shared hubs, strips <code>[P]</code> on overlap, merges one task at a time with 3× stable-green reruns, enforces <code>damascus bdd-check</code>, static/mutation/traceability gates, syncs refactors into <code>plan.md</code>, and logs every task in <code>quench-log.md</code>.</p><p class="labelled"><span class="label">BDD flows</span></p><pre class="gherkin"><code><span class="g-struct">Feature:</span> Pre-flight disjointness and Amber test freeze
+  <span class="g-struct">Scenario:</span> Overlapping declared files serialize a parallel batch
+    <span class="g-step">Given</span> T004 and T005 are tagged [P] in tasks.md and both declare shared schema files
+    <span class="g-step">When</span> quench executes step 0 pre-flight disjointness check
+    <span class="g-step">Then</span> quench strips [P], logs anvil feedback, and runs them sequentially</code></pre><p class="labelled"><span class="label">CLI &amp; artifacts</span>Uses <code>damascus test-lock</code> and <code>damascus bdd-check</code>; writes <code>specs/NNN-&lt;slug&gt;/quench-log.md</code>.</p><p class="labelled"><span class="label">Verification signal</span><code>skills/quench/SKILL.md</code> (<code>205</code> lines ≤ <code>260</code> budget) and mechanized gates verified end-to-end by <code>tests/dogfood_e2e.sh</code>.</p></section><section class="feature feature--plain" id="c01-f5" data-status="shipped"><h3 class="feature-h"><span class="ftitle">06 — Hone (Stage 5: Adversarial Diff Review)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>skills/hone/SKILL.md</code>, <code>210</code> lines; alias <code>skills/code-review-loop</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Code reviewer subagents + judge</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v"><code>superpowers:requesting-code-review</code> (DENY)</span></span></div><p class="labelled"><span class="label">What it is</span>Hone packs committed changes into ≤400-line review units and runs local adversarial diff review with 3 read-only <code>hone-critic</code> lenses (Spec Conformance, Security &amp; AI-coding checks, Simplicity) plus <code>review-judge</code>. Every blocking finding carries a repro, fixes cannot alter Amber-locked tests, and every fix must pass <code>damascus revert-proof</code> (reverting to <code>RED</code>) and <code>damascus proof-coverage</code> (100% changed production file coverage) until two consecutive clean rounds reach <code>A++</code> (max 3 rounds).</p><p class="labelled"><span class="label">BDD flows</span></p><pre class="gherkin"><code><span class="g-struct">Feature:</span> Mechanized revert-proof code review loop
+  <span class="g-struct">Scenario:</span> Fix verified by isolated worktree revert
+    <span class="g-step">Given</span> a BLOCKING finding fixed in a committed patch
+    <span class="g-step">When</span> hone runs damascus revert-proof and damascus proof-coverage
+    <span class="g-step">Then</span> the reverted file fails its guarding test RED and proof coverage reports 100%</code></pre><p class="labelled"><span class="label">CLI &amp; artifacts</span>Writes <code>specs/NNN-&lt;slug&gt;/diff-bundle.md</code>, <code>specs/NNN-&lt;slug&gt;/cases.json</code>, and <code>specs/NNN-&lt;slug&gt;/code-review.md</code>.</p><p class="labelled"><span class="label">Verification signal</span><code>skills/hone/SKILL.md</code> (<code>210</code> lines ≤ <code>260</code> budget) and <code>damascus revert-proof</code> / <code>proof-coverage</code> verified by <code>tests/dogfood_e2e.sh</code> and <code>tests/test_scripts_security.py</code>.</p></section></section><section class="cluster" id="c02"><header class="cluster-h"><span class="cluster-n">02</span><h2>Agents, Installer &amp; Vendored Harnesses</h2><p class="cluster-intro">Damascus distributes its skills, 8 subagents, and pinned upstream dependencies into consumer repositories through a portable POSIX/bash 3.2 symlink installer (<code>install.sh</code>). Every dispatch agent obeys a 150-line budget with <code>model: inherit</code>.</p></header><p>Damascus distributes its skills, 8 subagents, and pinned upstream dependencies into consumer repositories through a portable POSIX/bash 3.2 symlink installer (<code>install.sh</code>). Every dispatch agent obeys a 150-line budget with <code>model: inherit</code>.</p><section class="feature feature--plain" id="c02-f0" data-status="shipped"><h3 class="feature-h"><span class="ftitle">07 — Multi-Harness Installer (<code>install.sh</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>install.sh</code>, <code>tests/smoke.sh</code>, and <code>tests/dogfood_e2e.sh</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Consumer repo maintainer</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span><code>install.sh</code> places relative symlinks for all 6 stage skills, 6 legacy aliases (<code>.claude/skills/</code> only), 8 dispatch agents, and 7 KEEP-class superpowers skills into <code>.claude/</code> plus <code>.agents/</code> and <code>.gemini/</code> when present or requested via <code>--all-harnesses</code>. It runs on stock macOS bash 3.2, skips non-damascus files, exits non-zero if any link cannot be placed, prunes stale damascus-owned links, and dispatches <code>damascus &lt;cmd&gt;</code> subcommands to <code>scripts/damascus-*</code> and <code>evals/run_eval.py</code>.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>CLI installer verified by <code>tests/smoke.sh</code> (<code>--install</code>, <code>--verify</code>, <code>--dry-run</code>, <code>--uninstall</code>, <code>--all-harnesses</code>, ownership guarantee, stale-link pruning) and <code>shellcheck</code>.</p></section><section class="feature feature--plain" id="c02-f1" data-status="shipped"><h3 class="feature-h"><span class="ftitle">08 — Quench Execution Agents</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified across 5 files in <code>agents/*.md</code>, <code>77</code>–<code>104</code> lines each)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Quench subagents</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>Five specialized execution agents compose with <code>quench</code>: <code>bdd-scenario-writer.md</code> (<code>99</code> lines, Gherkin scenarios), <code>tdd-test-generator.md</code> (<code>104</code> lines, Red/Amber pytest + Hypothesis PBT + <code>damascus test-lock lock</code>), <code>playwright-e2e-tester.md</code> (<code>77</code> lines, <code>[UX]</code> browser specs), <code>fastapi-implementer.md</code> (<code>99</code> lines, minimal Amber → Green implementation with Pydantic v2 / SQLAlchemy 2.0 / UTC idioms), and <code>labcoat.md</code> (<code>81</code> lines, mutation hardening, <code>cases.json</code> revert-proof manifests, and bounded Karpathy <code>autoresearch</code> ratchets for <code>[HARD]</code> tasks).</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>All 5 agents pass YAML frontmatter lint (<code>name</code> + <code>description</code>), use <code>model: inherit</code>, and stay well under the 150-line budget.</p></section><section class="feature feature--plain" id="c02-f2" data-status="shipped"><h3 class="feature-h"><span class="ftitle">09 — Read-Only Adversarial Review Agents</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified across <code>agents/temper-critic.md</code> <code>53</code> lines, <code>agents/hone-critic.md</code> <code>49</code> lines, <code>agents/review-judge.md</code> <code>45</code> lines)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Temper and hone subagents</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>Three dedicated read-only agents separate authoring context from critique and adjudication: <code>temper-critic.md</code> (read-only spec refutation with untrusted-input guards), <code>hone-critic.md</code> (read-only diff refutation with local-only/no-network/no-secrets Bash repro limits), and <code>review-judge.md</code> (blind deduplication, theater pruning, and <code>D_B</code>/<code>m_B</code> overlap scoring over anonymized findings).</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>All 3 agents are linked by <code>install.sh</code> across active harnesses and verified under 150 lines by <code>evals/run_eval.py</code>.</p></section><section class="feature feature--plain" id="c02-f3" data-status="shipped"><h3 class="feature-h"><span class="ftitle">10 — Vendored Submodules &amp; Superpowers Policy</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified at <code>vendor/superpowers</code> <code>v7.0.2</code> / <code>22f0b46</code> and <code>vendor/spec-kit</code> <code>v1.4.8</code> / <code>4ffb98d9</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Damascus maintainers &amp; CI</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span><code>vendor/superpowers</code> (<code>v7.0.2</code>) provides 15 upstream skills partitioned strictly into 7 <code>KEEP</code> (<code>install.sh</code>'s <code>SUPERPOWERS_KEEP</code>), 7 <code>DENY</code> (replaced by Damascus stages in <code>README.md</code>), and 1 <code>CONDITIONAL</code> (<code>test-driven-development</code>, overridden by Red-Amber-Green). <code>vendor/spec-kit</code> (<code>v1.4.8</code>) supplies fallback <code>{spec,plan,tasks}-template.md</code> files for <code>anvil</code>.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span><code>.woodpecker/run-ci.sh</code> fails if any upstream skill in <code>vendor/superpowers/skills/</code> lacks a <code>KEEP</code> or <code>DENY</code> classification or if any template/symlink breaks.</p></section></section><section class="cluster" id="c03"><header class="cluster-h"><span class="cluster-n">03</span><h2>Mechanized CLI Gates &amp; Evaluation Harness</h2><p class="cluster-intro">Seven stdlib-only Python 3.9+ commands under <code>scripts/damascus-*</code> turn prompt rules into deterministic checks, backed by security unit tests (<code>tests/test_scripts_security.py</code>, <code>10</code> tests) and the <code>evals/run_eval.py</code> benchmark harness.</p></header><p>Seven stdlib-only Python 3.9+ commands under <code>scripts/damascus-*</code> turn prompt rules into deterministic checks, backed by security unit tests (<code>tests/test_scripts_security.py</code>, <code>10</code> tests) and the <code>evals/run_eval.py</code> benchmark harness.</p><section class="feature feature--plain" id="c03-f0" data-status="shipped"><h3 class="feature-h"><span class="ftitle">11 — Model-Agnostic Runner (<code>damascus-agent-run</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>scripts/damascus-agent-run</code> and <code>tests/test_scripts_security.py</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Temper / hone / consumer CI</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>Routes a prompt to <code>local-openai</code>, <code>ollama</code>, agent CLIs (<code>claude</code>, <code>gemini</code>, <code>codex</code>, <code>opencode</code>, <code>llm</code>), <code>custom</code>, or deterministic <code>rule-auditor</code> fallback, with <code>--probe</code> discovery and role routing from <code>.damascus/models.conf</code> / <code>DAMASCUS_*</code> env vars. Strips model and provider self-identification headers so judges stay blind, enforces <code>http</code>/<code>https</code> schemes, blocks non-loopback repo <code>.damascus/models.conf</code> endpoints unless <code>--allow-remote</code> is passed, never forwards <code>OPENAI_API_KEY</code> to repo URLs, and runs <code>claude</code>/<code>codex</code> critic/judge invocations read-only.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Verified by <code>TestAgentRunSecurity</code> (<code>3</code> unit tests) and <code>evals/run_eval.py</code> (<code>7.0 / 7.0 pts</code>).</p></section><section class="feature feature--plain" id="c03-f1" data-status="shipped"><h3 class="feature-h"><span class="ftitle">12 — Amber Test Freeze (<code>damascus-test-lock</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>scripts/damascus-test-lock</code>, <code>tests/dogfood_e2e.sh</code>, and <code>tests/test_scripts_security.py</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Quench orchestrator &amp; test agents</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>Computes a SHA-256 manifest of test files at Amber (<code>damascus test-lock lock --task &lt;ID&gt;</code>) and fails at Green (<code>damascus test-lock verify</code>) if any locked test was modified or removed without a Golden Rule spec update. Rejects path-traversal entries outside the repository root.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Verified by <code>TestBddAndTestLockSecurity</code>, <code>tests/dogfood_e2e.sh</code>, and <code>evals/run_eval.py</code> (<code>7.0 / 7.0 pts</code>).</p></section><section class="feature feature--plain" id="c03-f2" data-status="shipped"><h3 class="feature-h"><span class="ftitle">13 — BDD Binding Gate (<code>damascus-bdd-check</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>scripts/damascus-bdd-check</code>, <code>tests/dogfood_e2e.sh</code>, and <code>tests/test_scripts_security.py</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Quench orchestrator</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>Parses Gherkin <code>.feature</code> files to verify every feature contains at least one scenario and binds to a real test/step runner, explicitly rejecting bare strings or comments that merely mention a feature name.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Verified by <code>TestBddAndTestLockSecurity</code>, <code>tests/dogfood_e2e.sh</code>, and <code>evals/run_eval.py</code> (<code>7.0 / 7.0 pts</code>).</p></section><section class="feature feature--plain" id="c03-f3" data-status="shipped"><h3 class="feature-h"><span class="ftitle">14 — Revert-Proof &amp; Proof Coverage (<code>damascus-revert-proof</code>, <code>damascus-proof-coverage</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>scripts/damascus-revert-proof</code>, <code>scripts/damascus-proof-coverage</code>, and <code>tests/test_scripts_security.py</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Hone &amp; labcoat</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span><code>damascus revert-proof</code> creates an isolated git worktree, reverts target production files listed in <code>specs/NNN-&lt;slug&gt;/cases.json</code> to their base ref, runs the guarding test with <code>shell=False</code> by default (opt-in <code>--allow-shell</code>), disables repo-controlled git hooks/<code>fsmonitor</code>, validates paths stay inside the worktree, rejects dash-prefixed git refs, and classifies the result as <code>RED</code>, <code>GREEN</code>, or <code>INCONCLUSIVE</code>. <code>damascus proof-coverage</code> fails if any changed production file lacks a <code>RED</code> revert-proof.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Verified by <code>TestRevertProofSecurity</code> (<code>4</code> tests), <code>tests/dogfood_e2e.sh</code>, and <code>evals/run_eval.py</code> (<code>14.0 / 14.0 pts</code>).</p></section><section class="feature feature--plain" id="c03-f4" data-status="shipped"><h3 class="feature-h"><span class="ftitle">15 — Deterministic <code>PreToolUse</code> Hook Guard (<code>damascus-hook-guard</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>scripts/damascus-hook-guard</code> and <code>tests/test_scripts_security.py</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Agent harness user (opt-in)</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>Reads <code>PreToolUse</code> JSON on stdin and exits non-zero to block <code>Edit</code>/<code>Write</code>/<code>MultiEdit</code>/<code>NotebookEdit</code> calls targeting <code>vendor/damascus/</code> or Amber-locked test files recorded in <code>test-lock.json</code> manifests. Documented with setup templates in <code>docs/reference.md</code>.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Verified by <code>TestHookGuard</code> (<code>test_allows_normal_edits_and_blocks_vendor_and_locked_tests</code>).</p></section><section class="feature feature--plain" id="c03-f5" data-status="shipped"><h3 class="feature-h"><span class="ftitle">16 — Fleet Consumer Upgrader (<code>damascus-upgrade-consumers</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>scripts/damascus-upgrade-consumers</code> and <code>tests/dogfood_e2e.sh</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Maintainer across multiple consumer repos</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>Scans sibling repositories for <code>vendor/damascus/</code>, refreshes links via each consumer's installer, and reports verification health while skipping symlinked <code>vendor/damascus/install.sh</code> targets that resolve outside the consumer repository unless <code>--allow-external-installer</code> is passed.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Verified by <code>tests/dogfood_e2e.sh</code> (4 consumer-upgrade test assertions).</p></section><section class="feature feature--plain" id="c03-f6" data-status="shipped"><h3 class="feature-h"><span class="ftitle">17 — Evaluation Harness &amp; Seeded Defect Corpus (<code>evals/run_eval.py</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified at <code>J_damascus = 100.00 / 100.00</code> on <code>origin/master @ 53708da</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Damascus maintainers</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>Computes the deterministic <code>J_damascus</code> score (smoke <code>25</code>, CLI gates <code>35</code>, protocol invariants <code>25</code>, prompt-size budget <code>15</code> — failing below <code>95</code>), records rows to <code>evals/results.tsv</code>, and provides <code>--live-llm</code> / <code>--check-corpus</code> against <code>evals/corpus/seeded_cases.json</code> where an echo baseline must score <code>0 / 12</code> defects.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Verified via <code>./install.sh eval</code> (<code>100.00 / 100.00</code>, <code>1743</code> lines across 6 skills + 8 agents) and <code>python3 evals/run_eval.py --check-corpus</code>.</p></section></section><section class="cluster" id="c04"><header class="cluster-h"><span class="cluster-n">04</span><h2>Local Woodpecker CI, Sphinx Docs &amp; Worked Example</h2><p class="cluster-intro">Damascus validates every commit locally in NixOS containers via <code>wp-local</code>, publishes a zero-warning Sphinx site generated directly from the shipped skills and agents, and ships a worked five-gate feature trail under <code>examples/cart-discounts/</code>.</p></header><p>Damascus validates every commit locally in NixOS containers via <code>wp-local</code>, publishes a zero-warning Sphinx site generated directly from the shipped skills and agents, and ships a worked five-gate feature trail under <code>examples/cart-discounts/</code>.</p><section class="feature feature--plain" id="c04-f0" data-status="shipped"><h3 class="feature-h"><span class="ftitle">18 — Local Woodpecker CI (<code>.woodpecker/</code> &amp; <code>.gitleaks.toml</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>.woodpecker/{ci.yml,security.yml,run-ci.sh}</code> and <code>.gitleaks.toml</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Damascus maintainer</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span><code>.woodpecker/ci.yml</code> runs a consolidated <code>ci-gate</code> container on digest-pinned <code>nixos/nix</code> hydrating <code>vendor/superpowers</code> and <code>vendor/spec-kit</code> offline from <code>:ro</code> <code>WP_LOCAL_GITDIR</code> and executing bash syntax, <code>shellcheck</code>, <code>py_compile</code>, <code>unittest</code>, symlink/parity/policy checks, example completeness, <code>smoke.sh</code>, <code>dogfood_e2e.sh</code>, <code>install.sh eval</code>, <code>--check-corpus</code>, and <code>sphinx-build -W --keep-going -n</code>. <code>.woodpecker/security.yml</code> runs <code>gitleaks</code> (with <code>.gitleaks.toml</code> excluding <code>vendor/</code>) and <code>shellcheck -S warning</code> in parallel.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Executed end-to-end via <code>wp-local run --sync</code> (<code>wp-local: green</code> / <code>wp-local: gate ALLOW</code>).</p></section><section class="feature feature--plain" id="c04-f1" data-status="shipped"><h3 class="feature-h"><span class="ftitle">19 — Sphinx Documentation &amp; Visual Assets (<code>docs/</code>)</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>docs/</code> and <code>docs/_ext/damascus_sources.py</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Evaluators &amp; contributors</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span>A MyST Markdown + Mermaid Sphinx site (<code>furo</code> theme) whose <code>damascus_sources.py</code> extension generates pages directly from <code>README.md</code>, <code>AGENTS.md</code>, <code>SECURITY.md</code>, <code>CHANGELOG.md</code>, all 6 <code>SKILL.md</code> files, all 8 <code>agents/*.md</code> files, and the worked example so docs cannot drift from agent contracts. Visual assets under <code>docs/assets/</code> ship the transparent 5-implement <code>hero.png</code> and the <code>1600 × 900</code> matte watered-steel <code>pipeline-map.png</code>.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Built with <code>sphinx-build -W --keep-going -n -b html docs ...</code> with <code>0</code> warnings.</p></section><section class="feature feature--plain" id="c04-f2" data-status="shipped"><h3 class="feature-h"><span class="ftitle">20 — Worked Example &amp; Optional Host Integrations</span></h3><div class="meta"><span class="meta-item"><span class="meta-k">Status</span><span class="pill pill--shipped">Shipped</span><span class="meta-note">(verified in <code>examples/cart-discounts/</code> and <code>README.md</code>)</span></span><span class="meta-item"><span class="meta-k">Persona</span><span class="meta-v">Adopters &amp; consumer repos</span></span><span class="meta-item"><span class="meta-k">Supersedes/Duplicates</span><span class="meta-v">—</span></span></div><p class="labelled"><span class="label">What it is</span><code>examples/cart-discounts/</code> demonstrates one feature carried through every gate (<code>.prd/001_cart-discount-codes.md</code>, <code>spec/plan/tasks.md</code>, <code>review.md</code>, <code>quench-log.md</code>, <code>code-review.md</code>, <code>smithy-log.md</code>, and <code>.damascus/experience.md</code>). Optional host integrations — <code>.damascus/addenda/&lt;stage&gt;.md</code>, <code>.damascus/experience.md</code>, <code>.damascus/models.conf</code>, <code>damascus hook-guard</code>, board sync scripts, tmux phase signalling, external stall monitors, and drift pre-commit hooks — are used when present and skipped silently when absent.</p><p class="labelled"><span class="label">Design surface: none — listed for completeness</span>Example artifact trail completeness is verified automatically in <code>.woodpecker/run-ci.sh</code>.</p></section></section>
+
+    <p class="empty" id="empty" hidden>No features match that filter.</p>
+  </main>
+</div>
+
+<script>
+  (function () {
+    var feats = Array.prototype.slice.call(document.querySelectorAll(".feature"));
+    var navs = Array.prototype.slice.call(document.querySelectorAll(".navf"));
+    var chips = Array.prototype.slice.call(document.querySelectorAll(".chip"));
+    var search = document.getElementById("search");
+    var empty = document.getElementById("empty");
+    var active = { shipped: true, backend: true, partial: true, spec: true };
+
+    function apply() {
+      var q = search.value.trim().toLowerCase();
+      var shown = 0;
+      feats.forEach(function (f) {
+        var st = f.getAttribute("data-status") || "spec";
+        var ok = active[st] !== false && (!q || f.textContent.toLowerCase().indexOf(q) !== -1);
+        f.hidden = !ok;
+        if (ok) shown++;
+      });
+      navs.forEach(function (a) {
+        var st = a.getAttribute("data-status") || "spec";
+        var t = a.textContent.toLowerCase();
+        a.hidden = active[st] === false || (q && t.indexOf(q) === -1);
+      });
+      document.querySelectorAll(".cluster").forEach(function (c) {
+        var any = c.querySelector(".feature:not([hidden])");
+        c.hidden = !any;
+      });
+      empty.hidden = shown !== 0;
+    }
+
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        var st = c.getAttribute("data-status");
+        var on = c.getAttribute("aria-pressed") !== "true";
+        c.setAttribute("aria-pressed", on ? "true" : "false");
+        active[st] = on;
+        apply();
+      });
+    });
+
+    search.addEventListener("input", apply);
+
+    var rail = document.getElementById("rail");
+    var toggle = document.getElementById("railtoggle");
+    toggle.addEventListener("click", function () {
+      var open = rail.getAttribute("data-open") === "true";
+      rail.setAttribute("data-open", open ? "false" : "true");
+      toggle.setAttribute("aria-expanded", open ? "false" : "true");
+    });
+    rail.addEventListener("click", function (e) {
+      if (e.target.closest("a") && window.matchMedia("(max-width: 900px)").matches) {
+        rail.setAttribute("data-open", "false");
+        toggle.setAttribute("aria-expanded", "false");
+      }
+    });
+  })();
+</script>

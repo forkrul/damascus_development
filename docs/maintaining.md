@@ -18,7 +18,7 @@ point them at `master`.
    [Common Changelog](https://common-changelog.org/): one line, imperative, each with a PR
    or commit link, no CI/dotfile noise (keeping `[Unreleased]` is this repo's one
    deliberate deviation).
-2. Open a PR, wait for green CI, and squash-merge into `master`.
+2. Open a PR, wait for green `wp-local run --sync .` CI, and rebase-merge into `master`.
 3. From updated `master`, tag and push:
 
    ```bash
@@ -53,5 +53,5 @@ inside `vendor/`.
      (a new upstream skill overlapping a stage or routing into a DENY skill becomes DENY;
      a renamed KEEP skill updates `SUPERPOWERS_KEEP`). CI fails until every upstream skill
      is classified.
-  4. Record the bump in `CHANGELOG.md` under `## [Unreleased]`, run `tests/smoke.sh` and
-     `./install.sh eval`, and open a PR.
+  4. Record the bump in `CHANGELOG.md` under `## [Unreleased]`, run `tests/smoke.sh`,
+     `./install.sh eval`, and `wp-local run --sync .`, and open a PR.
