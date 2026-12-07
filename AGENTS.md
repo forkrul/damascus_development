@@ -6,11 +6,12 @@ Damascus packages the **SPDD pipeline** (`forge → anvil → temper → quench 
 
 ## Commands
 
-Run these locally before pushing (they work standalone or in any CI runner such as local Woodpecker):
+Run the full containerized suite via local Woodpecker CI (`wp-local`), or run the standalone commands directly:
 
 ```bash
-bash -n install.sh tests/smoke.sh tests/dogfood_e2e.sh
-shellcheck install.sh tests/smoke.sh tests/dogfood_e2e.sh
+wp-local run --sync .
+bash -n install.sh tests/smoke.sh tests/dogfood_e2e.sh .woodpecker/run-ci.sh
+shellcheck install.sh tests/smoke.sh tests/dogfood_e2e.sh .woodpecker/run-ci.sh
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 tests/smoke.sh
 tests/dogfood_e2e.sh
