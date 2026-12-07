@@ -6,10 +6,6 @@
 
 Damascus is a set of agent skills that take a feature from idea to merge-ready code through five gated stages: a PRD, a spec, an adversarially reviewed plan, test-first implementation, and an adversarially reviewed diff. You vendor it into your repo as a submodule, `install.sh` links the skills into your agent harness (Claude Code's `.claude/`, plus `.agents/` and `.gemini/`), and every stage writes its state to plain files you can read, review and resume from.
 
-![The Damascus pipeline: a coke forge, an anvil, a tempered blade, a quenching tub and a whetstone](docs/assets/hero.png)
-
-<sub>Left to right: **forge** · **anvil** · **temper** · **quench** · **hone**.</sub>
-
 ## Quick start
 
 From your repo root, pinning a release tag (see [Releases](https://github.com/forkrul/damascus_development/releases) for the latest):
