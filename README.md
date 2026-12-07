@@ -156,8 +156,8 @@ Each is used when present and skipped silently when not:
 
 | Submodule | Pin | Role |
 |-----------|-----|------|
-| [obra/superpowers](https://github.com/obra/superpowers) | v7.0.0 | process-discipline skills; KEEP-class linked at install |
-| [github/spec-kit](https://github.com/github/spec-kit) | v1.2.0 | `anvil`'s fallback templates (`templates/{spec,plan,tasks}-template.md`) when `/speckit.*` slash commands aren't registered |
+| [obra/superpowers](https://github.com/obra/superpowers) | v7.0.2 | process-discipline skills; KEEP-class linked at install |
+| [github/spec-kit](https://github.com/github/spec-kit) | v1.4.8 | `anvil`'s fallback templates (`templates/{spec,plan,tasks}-template.md`) when `/speckit.*` slash commands aren't registered |
 
 CI checks that each pointer sits exactly on an upstream tag and that this table names it, so a bump is always deliberate: check out the tag, update the row, note it in the changelog.
 
