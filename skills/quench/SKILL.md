@@ -100,10 +100,11 @@ Beyond `[P]` and `[UX]`, `tasks.md` may carry three specialized tags `anvil` ass
 
 Inside one task the cycle is sequential: test agent, then implementer. Across tasks, the `[P]` tasks of the current phase whose prerequisites are green may run side by side:
 
-1. Give each `[P]` task its own git worktree (`superpowers:using-git-worktrees`, KEEP) and its own agents running the full cycle — red, amber, green, gates.
+0. **Pre-flight disjointness check:** before creating worktrees for a `[P]` batch, verify each task's declared file list is strictly disjoint from every other task in the batch and touches no shared hub (barrel/index files, router/command registries, shared schemas/types, migrations, config/lockfiles, `conftest.py`, `install.sh`, `CHANGELOG.md`). Strip `[P]` from any overlapping or shared-hub task, log it as anvil feedback, and run it sequentially.
+1. Give each remaining `[P]` task its own git worktree (`superpowers:using-git-worktrees`, KEEP) and its own agents running the full cycle — red, amber, green, gates.
 2. Check each result before accepting it, as for any agent report: re-run its amber and its stable-green yourself in its worktree.
 3. Merge finished tasks onto the feature branch **one at a time**, re-running the full suite (stable-green 3×) and the static gates after each merge. Tick the task in `tasks.md` and write its quench-log entry on the feature branch at merge, never in the worktree (both files would conflict on every merge), noting `parallel with T00x`, so the log stays in merge order.
-4. A merge conflict, or a suite that goes red only after a merge, means the `[P]` tag was wrong: log it as anvil feedback and redo that task sequentially on the merged branch.
+4. An undeclared file overlap, merge conflict, or suite failure after a merge means the `[P]` tag was wrong: abort that lane's merge, log it as anvil feedback, and redo that task sequentially on the merged branch.
 
 ## Green Means Stable-Green
 

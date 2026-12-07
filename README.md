@@ -22,7 +22,7 @@ git -C vendor/damascus submodule update --init --recursive      # damascus's own
 git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.1.3"
 ```
 
-Then, in an agent session in that repo, start a feature with the orchestrator — in Claude Code, `/smithy` (or its alias `/spdd-pipeline`), or just say "let's build *feature X*" and ask for the smithy skill. Smithy runs the next stage, halts at every gate for your signoff, and picks up where it left off on `smithy --resume`. To see what a finished run looks like before starting one, read [`examples/`](examples/): one feature's complete artifact trail through all five gates.
+Then, in an agent session in that repo, start a feature with the orchestrator — in Claude Code, `/smithy` (or its alias `/spdd-pipeline`), or just say "let's build *feature X*" and ask for the smithy skill. Smithy runs the next stage, halts at every gate for your signoff (or runs `quench → hone` unattended with opt-in `smithy --auto-after-temper` once `temper` locks A++), and picks up where it left off on `smithy --resume`. To see what a finished run looks like before starting one, read [`examples/`](examples/): one feature's complete artifact trail through all five gates.
 
 For one-line typos and hotfixes, skip the pipeline and just fix it — SPDD is for non-trivial work.
 
@@ -149,6 +149,7 @@ Each is used when present and skipped silently when not:
 - **Deterministic hook guard** (`damascus hook-guard`) — optional `PreToolUse` hook blocking edits to `vendor/damascus/` and Amber-locked tests (see [reference](docs/reference.md#deterministic-hooks-and-policies-opt-in))
 - **Board projection** — if your repo has a kanban/state sync script, each stage gate runs it once
 - **Phase signalling** — if your repo has a status-bar helper (e.g. tmux), quench calls it at red/amber/green transitions
+- **Watchdog / stall monitor** — if your harness ships an external stall monitor (e.g. a tmux pane watchdog), smithy's 3-strike stall circuit-breaker pairs with it; skipped silently if absent
 - **Drift detection** — if a pre-commit hook flags code changes without spec changes, smithy halts on it
 
 ## Vendored submodules

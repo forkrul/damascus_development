@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add `smithy --auto-after-temper` (hands-free `quench → hone` execution after `temper` A++ signoff, still halting on Golden Rule ambiguity, drift, stall, or `hone` lap-3 escalation), a 3-strike stall circuit-breaker in `smithy`, and a pre-drafting `Recon & Baseline` step in `anvil`
 - Add local Woodpecker CI pipelines (`.woodpecker/ci.yml`, `.woodpecker/security.yml`, `.woodpecker/run-ci.sh`) and `.gitleaks.toml` for containerized `wp-local` verification
 - Add the 5-stage Damascus SPDD pipeline blueprint diagram (`docs/assets/pipeline-map.png`) to `README.md`
 - Add `AGENTS.md` as the canonical vendor-neutral project guide (with `CLAUDE.md` importing `@AGENTS.md`), and move release and vendor-submodule maintenance rituals to `docs/maintaining.md`
@@ -12,6 +13,7 @@
 
 ### Changed
 
+- Tighten `[P]` shared-file disjointness rules across `anvil` (explicit full file lists, forbidding `[P]` on shared hubs) and `quench` (pre-flight disjointness check and sequential fallback on undeclared overlap)
 - Close the SPDD bidirectional loop: add a brownfield codebase/prior-spec scan, explicit `Non-Goals (Scope Out)`, and exploratory/visual exclusions to `forge`, and sync behavior-preserving refactors back into `plan.md` in `quench`, `hone`, and `smithy`'s finish step
 - Scope `install.sh` alias symlinks to `.claude/skills/` only (omitting duplicate aliases in `.agents/skills/` and `.gemini/skills/`), and extend `prune` and `--verify` across all active harnesses
 - Tighten `damascus revert-proof` to execute `test_cmd` with `shell=False` by default (opt-in `--allow-shell`), validate production paths stay inside the worktree, and disable repo-controlled git hooks and `fsmonitor`
