@@ -1,0 +1,31 @@
+when:
+  event: [push, pull_request, manual]
+
+variables:
+  - &nix_image nixos/nix@sha256:377d4887aca98f0dfa12971c1ea6d6a625a435d8b610d4c95a436843da6fbfd1
+  - &nixpkgs github:NixOS/nixpkgs/b6018f87da91d19d0ab4cf979885689b469cdd41
+
+steps:
+  - name: ci-gate
+    image: *nix_image
+    environment:
+      NIXPKGS: *nixpkgs
+      UV_PYTHON_PREFERENCE: only-system
+      UV_CACHE_DIR: /woodpecker-cache/uv
+      UV_LINK_MODE: hardlink
+    commands:
+      - 'nix --extra-experimental-features "nix-command flakes" shell "$${NIXPKGS}#bash" "$${NIXPKGS}#git" "$${NIXPKGS}#gnused" "$${NIXPKGS}#gawk" "$${NIXPKGS}#gnugrep" "$${NIXPKGS}#findutils" "$${NIXPKGS}#coreutils" "$${NIXPKGS}#shellcheck" "$${NIXPKGS}#python312" "$${NIXPKGS}#uv" -c sh -c "
+           set -e;
+           for d in /nix/store/*-zlib-*/lib /nix/store/*-gcc-*-lib/lib; do
+             [ -d \"\$$d\" ] && LD_LIBRARY_PATH=\"\$$d:\$${LD_LIBRARY_PATH:-}\";
+           done;
+           export LD_LIBRARY_PATH;
+           bash .woodpecker/run-ci.sh"'
+      - 'mkdir -p "$${WP_LOCAL_ARTIFACTS}" || true'
+    volumes:
+      - ${WP_LOCAL_GITDIR}:${WP_LOCAL_GITDIR}:ro
+      - ${WP_LOCAL_MASK_EMPTY}:${WP_LOCAL_GITDIR}/wp-local:ro
+      - ${WP_LOCAL_MASK_CONFIG}:${WP_LOCAL_GITDIR}/config:ro
+      - ${WP_LOCAL_CACHE_UV}:/woodpecker-cache/uv
+      - ${WP_LOCAL_CACHE_NIX}:/woodpecker-cache/nix
+      - ${WP_LOCAL_ARTIFACT_DIR}:/woodpecker-artifacts

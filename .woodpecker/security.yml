@@ -1,0 +1,32 @@
+when:
+  event: [push, pull_request, manual]
+
+variables:
+  - &nix_image nixos/nix@sha256:377d4887aca98f0dfa12971c1ea6d6a625a435d8b610d4c95a436843da6fbfd1
+  - &nixpkgs github:NixOS/nixpkgs/b6018f87da91d19d0ab4cf979885689b469cdd41
+
+steps:
+  - name: security
+    image: *nix_image
+    environment:
+      NIXPKGS: *nixpkgs
+    commands:
+      - 'nix --extra-experimental-features "nix-command flakes" shell "$${NIXPKGS}#gitleaks" "$${NIXPKGS}#shellcheck" -c sh -c "
+           set -e;
+           gitleaks detect --no-git --redact --verbose --max-target-megabytes 5 --source . &
+           PID_GL=\$$!;
+           ( find . -type f -name \"*.sh\"
+               -not -path \"./.git/*\"
+               -not -path \"*/.specify/*\" -not -path \"*/vendor/*\"
+               -not -path \"*/node_modules/*\" -not -path \"*/third_party/*\"
+               -not -path \"*/.venv/*\" -not -path \"*/.direnv/*\"
+               -not -path \"*/archive/*\" -print0
+             | xargs -0 -r shellcheck -S warning ) &
+           PID_SC=\$$!;
+           wait \$$PID_GL;
+           wait \$$PID_SC"'
+    volumes:
+      - ${WP_LOCAL_GITDIR}:${WP_LOCAL_GITDIR}:ro
+      - ${WP_LOCAL_MASK_EMPTY}:${WP_LOCAL_GITDIR}/wp-local:ro
+      - ${WP_LOCAL_MASK_CONFIG}:${WP_LOCAL_GITDIR}/config:ro
+      - ${WP_LOCAL_CACHE_NIX}:/woodpecker-cache/nix

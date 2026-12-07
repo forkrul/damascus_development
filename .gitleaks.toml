@@ -1,0 +1,10 @@
+title = "damascus gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude vendored upstream submodules from secret scanning"
+paths = [
+  '''^vendor/''',
+]
