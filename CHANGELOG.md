@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Remove redundant `hero.png` banner and left-to-right stage caption from `README.md` (now superseded by `docs/assets/pipeline-map.png`)
 - Sync Sphinx `docs/` (`index.md`, `architecture.md`, `reference.md`, `maintaining.md`, `assets/README.md`) and `README.md` with `pipeline-map.png`, local Woodpecker CI, `--auto-after-temper`, stall guard, `anvil` Recon & Baseline, `[P]` pre-flight disjointness checks, and `atlas-damascus/`
 - Bump vendored submodules to `obra/superpowers` `v7.0.2` and `github/spec-kit` `v1.4.8`
 - Tighten `[P]` shared-file disjointness rules across `anvil` (explicit full file lists, forbidding `[P]` on shared hubs) and `quench` (pre-flight disjointness check and sequential fallback on undeclared overlap)
