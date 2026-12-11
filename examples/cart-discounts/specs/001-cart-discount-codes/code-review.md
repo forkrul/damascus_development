@@ -4,7 +4,7 @@ Review units, packed in task order from quench-log.md diff sizes (≤400 changed
 
 ## Round 1 — 2026-03-11 10:40
 - Units reviewed: U1–U3, each with 3 critics + judge (9 critic reports, 3 judge verdicts)
-- Critics: conformance, security, simplicity (all attached artifacts: FR → file:line traces, input → sink walks, deletion lists)
+- Critics: conformance, security, simplicity (all attached artifacts: dual FR/INV → prod `file:line` + falsifying test assertion `file:line` traces auditing test integrity, input → sink walks, deletion lists)
 - Blocking: 1  Unconfirmed: 1 (carried)  Nits: 4 (3 killed by judge, 1 rejected)
 - Blocking Overlap (m_B / D_B): U2 0/1 (D_B < 4 — signal not computed, no cap); U1, U3 0/0
 - Units: U1 not clean (security UNCONFIRMED carried) · U2 C (security#1) · U3 clean, but fix `7c2e41d` below touches `router.py`, which U3 also changes, so U3 is reviewed again from pass 1
@@ -20,7 +20,7 @@ Review units, packed in task order from quench-log.md diff sizes (≤400 changed
 - Findings rejected:
   1. security#2 (NIT) — rate-limit `POST /cart/{id}/discount` against code guessing. Not a fix for this diff: the PRD's NFR-2 covers disclosure, not brute force. Logged as a follow-up PRD candidate, not applied (a fix beyond the spec).
 - Carried to round 2: security UNCONFIRMED — `src/shop/discounts/repository.py:24` `find_active` — an unknown code and an inactive one might take measurably different time, letting a caller enumerate real codes (NFR-2, disclosure); the critic read the query path, but the unit harness can't time requests.
-- Killed by judge: two style nits without file:line; one conformance "finding" that FR-005 lacks a test (it has two — critic misread the trace).
+- Killed by judge: two style nits without file:line; one conformance "finding" that FR-005 lacks a test (the dual trace maps both `src/shop/discounts/router.py` routes and their falsifying assertions in `tests/api/test_discount_router.py`, with no mocked-out SUT or tautological check).
 - Security walk, remaining sinks clean: `code` body field → Pydantic `str` (max 64) → `.upper()` → parameterised query; refusal `detail` strings are constants, no reflection of input; no code value written to logs (verified against the T004 waiver).
 
 ## Round 2 — 2026-03-11 11:35
@@ -31,7 +31,7 @@ Review units, packed in task order from quench-log.md diff sizes (≤400 changed
 - Blocking Overlap (m_B / D_B): 0/0 in every unit (N/A — D_B = 0)
 - Units: U1 clean (carried check settled) · U2 clean · U3 clean — each pass 1 of 2
 - Rating: A+ (every unit at clean pass 1 of 2)
-- Round-1 fix review: conformance traced FR-005 → `router.py:38–74` and confirmed the dependency now sits on the router, not per route, so a future route cannot omit it; security re-ran the `cart_id` walk for both routes and re-ran `damascus revert-proof` independently (`[PASS:RED]`); simplicity proposed nothing further to delete and attached its empty deletion list with reasoning.
+- Round-1 fix review: conformance produced the dual trace `FR-005 → prod src/shop/discounts/router.py:38–74 + falsifying test assertion tests/api/test_discount_router.py:84` (`assert resp.status_code == 404` against real session middleware, no fake-green mock/tautology) and confirmed the dependency now sits on the router, not per route, so a future route cannot omit it; security re-ran the `cart_id` walk for both routes and re-ran `damascus revert-proof` independently (`[PASS:RED]`); simplicity proposed nothing further to delete and attached its empty deletion list with reasoning.
 
 ## Round 3 — 2026-03-11 12:10
 - Units reviewed: U1–U3 (none done yet — each had one clean review); no fixes since round 2

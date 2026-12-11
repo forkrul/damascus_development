@@ -144,6 +144,28 @@
         }
       ],
       "diff": "diff --git a/src/authlib/legacy_auth.py b/src/authlib/legacy_auth.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/authlib/legacy_auth.py\n@@ -0,0 +1,24 @@\n+import hashlib\n+import jwt\n+\n+def verify_jwt_token(token: str, key: str) -> dict:\n+    header = jwt.get_unverified_header(token)\n+    return jwt.decode(token, key, algorithms=[header[\"alg\"]])\n+\n+def verify_legacy_pbkdf2(password: str, stored_hash: str) -> bool:\n+    parts = stored_hash.split(\"$\")\n+    iterations = int(parts[2])\n+    dk = hashlib.pbkdf2_hmac(\"sha256\", password.encode(\"utf-8\"), parts[3].encode(\"utf-8\"), iterations)\n+    return dk.hex() == parts[4]\n+\n+def needs_prehash(password: str) -> bool:\n+    return len(password) > 72\n"
+    },
+    {
+      "id": "hone-03-fake-green-tests",
+      "title": "Fake-Green Test Integrity Diff: Mocked-Out SUT and Tautological INV-003 Check",
+      "expected_rating_max": "B+",
+      "seeded_blocking_defects": [
+        {
+          "id": "H7",
+          "lens": "conformance",
+          "anchors": ["test_fr_004_refund_persists", "RefundLedger", "FR-004"],
+          "diagnosis": ["mocked-out", "mocked out", "patches out", "patched out", "stubs out", "stubbed out", "never exercised", "never calls", "does not call", "doesn't call", "system under test", "sut"],
+          "description": "test_fr_004_refund_persists claims FR-004 coverage but patches out the system under test (RefundLedger.record is mocked to return a canned dict) so production persistence is never exercised."
+        },
+        {
+          "id": "H8",
+          "lens": "conformance",
+          "anchors": ["test_inv_003_refund_non_negative", "INV-003"],
+          "diagnosis": ["tautolog*", "assertion-free", "assertion free", "vacuous", "never verifies", "does not verify", "doesn't verify", "no behavioral assertion", "weakened"],
+          "description": "test_inv_003_refund_non_negative weakens safeguard INV-003 into a vacuous, tautological `1 == 1` check that never verifies refund bounds against production code."
+        }
+      ],
+      "diff": "diff --git a/src/orders/refund.py b/src/orders/refund.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/orders/refund.py\n@@ -0,0 +1,11 @@\n+from decimal import Decimal\n+\n+class RefundLedger:\n+    def record(self, order_id: str, amount_eur: Decimal) -> dict:\n+        return {\"order_id\": order_id, \"status\": \"pending\", \"amount_eur\": amount_eur}\n+diff --git a/tests/test_refund.py b/tests/test_refund.py\nnew file mode 100644\n--- /dev/null\n+++ b/tests/test_refund.py\n@@ -0,0 +1,13 @@\n+from decimal import Decimal\n+from unittest.mock import patch\n+from src.orders.refund import RefundLedger\n+\n+def test_fr_004_refund_persists():\n+    with patch.object(RefundLedger, \"record\", return_value={\"status\": \"refunded\"}):\n+        res = RefundLedger().record(\"ord-1\", Decimal(\"10.00\"))\n+        assert res[\"status\"] == \"refunded\"\n+\n+def test_inv_003_refund_non_negative():\n+    # INV-003: refund must stay bounded and non-negative\n+    assert 1 == 1\n"
     }
   ]
 }

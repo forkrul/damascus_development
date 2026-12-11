@@ -299,13 +299,13 @@ records one.
 
 **J_damascus** adds up four deterministic components: the smoke test (25), the
 mechanized gates against seeded defects (35), protocol and model-agnosticism invariants
-(25) and a prompt-size budget (15: agents ≤ 150 lines, stage skills ≤ 260). CI fails
+(25, including `hone` dual-trace `prod + test assertion` conformance and fake-green test-integrity contracts across `skills/hone/SKILL.md`, `agents/hone-critic.md`, and `agents/review-judge.md`) and a prompt-size budget (15: agents ≤ 150 lines, stage skills ≤ 260). CI fails
 below 95. [`evals/program.md`](https://github.com/forkrul/damascus_development/blob/master/evals/program.md)
 is the keep/revert protocol for improving the skills against it.
 
 **The live benchmark** (`--live-llm`) is a separate number. It sends every case in
 [`evals/corpus/seeded_cases.json`](https://github.com/forkrul/damascus_development/blob/master/evals/corpus/seeded_cases.json)
-— seeded specs and diffs plus a clean control — to the backend as a temper or hone
+— seeded specs and diffs (including fake-green / tautological test defects in `hone-03-fake-green-tests`) plus a clean control — to the backend as a temper or hone
 critic. A seeded defect counts as found only when a `[BLOCKING]` finding names it and
 says what is wrong in words that don't occur in the prompt, so a model that echoes its
 input scores 0. The report gives recall, blocking findings on the clean control (false

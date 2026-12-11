@@ -74,9 +74,15 @@ Dispatch **3 `hone-critic` agents in parallel** (plus optional `critic-d` if def
 
 | Critic | Lens | Active procedure (mandatory, artifact attached) |
 |--------|------|------------------------------------------------|
-| **Conformance** (`critic-a`) | code ↔ spec drift | For every FR and `INV-NNN` safeguard the unit claims to satisfy, cite the `file:line` implementing it. Behavior with no FR, or an FR/INV with no lines, = finding |
+| **Conformance** (`critic-a`) | code ↔ spec drift & test integrity | For every `FR-NNN` and `INV-NNN` the unit claims to satisfy, attach a **dual trace** citing BOTH the implementing production `file:line` AND the falsifying test assertion `file:line` (auditing test integrity itself). Behavior with no FR, an FR/INV missing either half of the trace, or a fake-green test = `BLOCKING` |
 | **Security** (`critic-b`) | vulnerabilities & unsafe defaults | Walk each external input from entry point to its sinks: validation, authn/authz, injection, secrets handling, error leakage, resource pairing; when present in the diff, also check newly added dependencies, hidden Unicode/bidi chars, and out-of-scope edits to agent rule/config or CI files (`AGENTS.md`, `CLAUDE.md`, `.claude/`, `.damascus/`, repo CI config) |
 | **Simplicity** (`critic-c`) | maintainability | Propose concrete deletions/simplifications — dead code, needless abstraction, duplication, complexity — or state explicitly why none exist |
+
+**Fake-green test defects are `BLOCKING`** (always include a concrete repro showing broken behavior still passes green):
+- **Mocked-out SUT:** test stubs/patches the system under test instead of exercising production code.
+- **Assertion-free / tautological test:** test asserts nothing, `assert True`, `x == x`, or only its own mock return.
+- **Weakened / skipped `INV-NNN` property test:** safeguard property test is skipped, narrowed, or drops the invariant check.
+- **Existence-only E2E/QA check:** browser/API check verifies presence or `200 OK` without asserting state/behavior mutation.
 
 **Anti-Sycophancy & Local-Model Context Hygiene:**
 - **Round & Grade Blindness:** Never tell Critics A, B, or C the current round number or prior round's rating (`A` / `A+`).
@@ -90,7 +96,7 @@ Dispatch **1 fresh `review-judge`** (never the implementer/repair author context
 
 - Dedupes overlapping findings
 - Kills non-substantive nits and critic theater (manufactured objections)
-- Discards any finding whose critic did not attach its procedure artifact
+- Discards any opinion or finding whose critic did not attach its procedure artifact (for conformance, the dual `FR/INV → prod file:line + falsifying test assertion file:line` trace)
 - Treats a BLOCKING finding with no way to show it fails as UNCONFIRMED
 - Settles each UNCONFIRMED: confirms it (BLOCKING or NIT), kills it when the evidence contradicts it, carries it into the next round as a targeted check for that lens, or — when the session cannot check it at all (it needs data or access the session doesn't have) — logs it as open
 - Computes the **stratified BLOCKING overlap signal**: let $D_B$ = distinct **BLOCKING** findings after dedupe, and $m_B$ = **BLOCKING** findings raised independently by ≥2 critics.
@@ -128,11 +134,13 @@ its spec, not to affirm it. Lens: <conformance|security|simplicity> (80%) +
 Shared Core Correctness Sweep (20%).
 
 Execute your active procedure FIRST and attach its artifact:
-<FR→file:line trace | input→sink walk | deletion/simplification list>
+<dual FR/INV→prod file:line + falsifying test assertion file:line trace | input→sink walk | deletion/simplification list>
 
 Merge bar: this diff implements exactly the tempered spec — no more, no less —
-with no vulnerability and nothing a maintainer would delete. Find every place
-that bar fails.
+with no vulnerability, no fake-green tests, and nothing a maintainer would delete.
+Conformance: flag mocked-out SUTs, assertion-free/tautological tests, weakened/skipped
+INV-NNN property tests, or existence-only E2E checks as [BLOCKING] with repro.
+Opinions without the dual-trace (prod + test assertion) artifact are discarded.
 
 Return:
 - Findings, each: [BLOCKING|NIT] <file>:<line> — <specific issue> — <what would fix it>
