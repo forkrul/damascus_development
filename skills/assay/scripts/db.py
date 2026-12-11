@@ -9,8 +9,28 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 DEFAULT_LOOKBACK_D = "548"
+
+_ALLOWED_TABLES = frozenset(
+    {"sync_meta", "repositories", "pull_requests", "spec_artifacts", "harness_sessions"}
+)
+
+_SPEC_ARTIFACT_MIGRATIONS: tuple[tuple[str, str], ...] = (
+    ("hone_rounds", "INTEGER"),
+    ("code_review_rating", "TEXT"),
+    ("stall_count", "INTEGER"),
+    ("micro_temper_count", "INTEGER"),
+    ("bypass_count", "INTEGER"),
+    ("quench_task_count", "INTEGER"),
+    ("quench_retry_count", "INTEGER"),
+    ("quench_waiver_count", "INTEGER"),
+    ("freeze_exception_count", "INTEGER"),
+)
+
+_HARNESS_SESSION_MIGRATIONS: tuple[tuple[str, str], ...] = (
+    ("stage", "TEXT NOT NULL DEFAULT 'unknown'"),
+)
 
 _DDL_STATEMENTS = [
     """
@@ -76,6 +96,15 @@ _DDL_STATEMENTS = [
         temper_rounds INTEGER,
         review_rating TEXT,
         has_quench_log INTEGER NOT NULL DEFAULT 0,
+        hone_rounds INTEGER,
+        code_review_rating TEXT,
+        stall_count INTEGER,
+        micro_temper_count INTEGER,
+        bypass_count INTEGER,
+        quench_task_count INTEGER,
+        quench_retry_count INTEGER,
+        quench_waiver_count INTEGER,
+        freeze_exception_count INTEGER,
         UNIQUE(repo_full_name, pr_number, spec_slug)
     )
     """,
@@ -95,12 +124,17 @@ _DDL_STATEMENTS = [
         cached_input_tokens INTEGER NOT NULL DEFAULT 0,
         output_tokens INTEGER NOT NULL DEFAULT 0,
         reasoning_tokens INTEGER NOT NULL DEFAULT 0,
-        source_file TEXT NOT NULL
+        source_file TEXT NOT NULL,
+        stage TEXT NOT NULL DEFAULT 'unknown'
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_sess_repo ON harness_sessions (repo_full_name, started_at)",
     "CREATE INDEX IF NOT EXISTS idx_sess_pr ON harness_sessions (repo_full_name, pr_number)",
     "CREATE INDEX IF NOT EXISTS idx_sess_prov ON harness_sessions (provider, started_at)",
+]
+
+_POST_MIGRATION_DDL = [
+    "CREATE INDEX IF NOT EXISTS idx_sess_stage ON harness_sessions (stage, started_at)",
 ]
 
 
@@ -145,6 +179,24 @@ def check_file_permissions(path: Path) -> list[str]:
     return []
 
 
+def table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    """Return existing column names for an allowlisted assay table."""
+    if table not in _ALLOWED_TABLES:
+        raise ValueError(f"Unsupported table name: {table}")
+    return {str(row[1]) for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+
+
+def _migrate_table_columns(
+    conn: sqlite3.Connection, table: str, columns: tuple[tuple[str, str], ...]
+) -> None:
+    if table not in _ALLOWED_TABLES:
+        raise ValueError(f"Unsupported table name: {table}")
+    existing = table_columns(conn, table)
+    for col_name, col_def in columns:
+        if col_name not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
+
+
 def init_db(db_path: str | Path | None = None) -> sqlite3.Connection:
     path = resolve_cache_db_path(db_path)
     ensure_secure_dir(path.parent)
@@ -159,11 +211,13 @@ def init_db(db_path: str | Path | None = None) -> sqlite3.Connection:
     for stmt in _DDL_STATEMENTS:
         conn.execute(stmt)
 
+    _migrate_table_columns(conn, "spec_artifacts", _SPEC_ARTIFACT_MIGRATIONS)
+    _migrate_table_columns(conn, "harness_sessions", _HARNESS_SESSION_MIGRATIONS)
+    for stmt in _POST_MIGRATION_DDL:
+        conn.execute(stmt)
+
     now = utc_now_iso()
-    conn.execute(
-        "INSERT OR IGNORE INTO sync_meta (key, value, updated_at) VALUES (?, ?, ?)",
-        ("schema_version", SCHEMA_VERSION, now),
-    )
+    set_sync_meta(conn, "schema_version", SCHEMA_VERSION, now)
     conn.execute(
         "INSERT OR IGNORE INTO sync_meta (key, value, updated_at) VALUES (?, ?, ?)",
         ("default_lookback_d", DEFAULT_LOOKBACK_D, now),

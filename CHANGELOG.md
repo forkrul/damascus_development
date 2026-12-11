@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add verification vs. rework churn telemetry to `assay`: `costing.db` `SCHEMA_VERSION = "2"` idempotent `ALTER TABLE` migration (`db.py`), factual `specs/NNN-<slug>/` trail parser (`md_parser.py`), evidence-only SPDD stage attribution in `harvester_logs.py` (`planning`, `temper`, `quench`, `hone`, `unknown` without storing prompts), GitHub `code-review.md`/`smithy-log.md` blob harvesting (`harvester_gh.py`), offline `assay churn` subcommand (`estimator.py`, `assay_cli.py`), unit + BDD tests (`tests/test_assay_churn.py`, `tests/test_assay_bdd.py`), and docs (`skills/assay/SKILL.md`, `README.md`, `docs/reference.md`)
 - Add seeded fake-green / tautological-test defect case (`hone-03-fake-green-tests`) to `evals/corpus/seeded_cases.json`, dual-trace test-integrity protocol checks to `evals/run_eval.py`, and regression unit tests in `tests/test_hone_eval_protocol.py`
 - Add optional `assay` skill (`prd-cost-estimate` alias) with zero-dependency Python stdlib scripts (`db.py`, `md_parser.py`, `harvester_gh.py`, `harvester_logs.py`, `estimator.py`, `pricing.py`, `assay_cli.py`) for offline PRD/spec timeline & 3-lens cost estimation (API, date-ranged subscriptions, and local hardware), configured per user via XDG cache/config (`default_org: null`)
 - Add silent-by-default `--if-configured` `assay` hook in `temper` (`--write-report --append-review`) and `cost-estimate.md` handoff summary in `smithy` (no-op unless user configured `pricing.json` or `costing.db`)

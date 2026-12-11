@@ -142,10 +142,14 @@ python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --months
 
 # 3. Estimate any PRD or spec triplet offline (< 2.0 s)
 python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+
+# 4. Inspect empirical stage token split and verification vs. rework churn offline
+python3 .claude/skills/assay/scripts/assay_cli.py churn --repo-dir . --format markdown
 ```
 
 - **3-lens comparison matrix:** Pay-as-you-go API (`Gemini` / `Claude`), overlapping date-ranged multi-seat subscriptions, and local hardware inference (measured `tok/s`, thinking-off vs. thinking-on `h`, optional `kWh`, and capital amortization), plus mixed Cloud + local `quench` rows.
-- **Privacy & empirical integrity:** All harvested repository metadata, `default_org`, and personal billing configs stay strictly outside git (`~/.cache/damascus/` and `~/.config/damascus/`), and sparse token cohorts degrade honestly to `timeline-only` or `uncalibrated` without synthetic estimates.
+- **Verification vs. rework churn telemetry (`assay churn`):** Computes factual first-pass vs. rework rounds in `temper` (`review.md`) and `hone` (`code-review.md`), `quench-log.md` back-to-red retries/waivers/freeze-exceptions, `smithy-log.md` `STALL:`/`BYPASS:`/`SCR-NNN` micro-tempers, and evidence-only stage token breakdowns (`planning`, `temper`, `quench`, `hone`, `unknown`) without guessing or storing prompt text.
+- **Privacy & empirical integrity:** All harvested repository metadata, `default_org`, and personal billing configs stay strictly outside git (`~/.cache/damascus/` and `~/.config/damascus/`), and sparse token or stage cohorts degrade honestly to `timeline-only` or `uncalibrated` (`N/A`) without synthetic estimates.
 
 ## Requirements
 

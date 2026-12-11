@@ -210,6 +210,7 @@ class AssayBDDTests(unittest.TestCase):
             "Offline PRD and tempered-spec estimation with sparse token degradation": self._scenario_3_sparse_estimation,
             "3-lens pricing matrix across API, stacked subscriptions, and local hardware": self._scenario_4_three_lens_matrix,
             "Temper A++ exit hook, Smithy handoff, and Damascus installer integration": self._scenario_5_pipeline_integration,
+            "Verification vs. rework churn telemetry with evidence-only stage attribution": self._scenario_6_verification_churn_telemetry,
         }
         fn = dispatch.get(name)
         if fn is None:
@@ -226,6 +227,9 @@ class AssayBDDTests(unittest.TestCase):
             db_path = tmp_path / "costing.db"
             pricing_path = tmp_path / "pricing.json"
             self.assertEqual(_run_cli(["pricing", "init", "--pricing", str(pricing_path)])[0], 0)
+            cfg = json.loads(pricing_path.read_text(encoding="utf-8"))
+            cfg["log_sources"] = {"claude": [], "agy": [], "opencode": [], "dgx": []}
+            pricing_path.write_text(json.dumps(cfg), encoding="utf-8")
             conn = db.init_db(db_path)
             now = datetime(2026, 12, 7, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -346,6 +350,9 @@ class AssayBDDTests(unittest.TestCase):
             db_path = tmp_path / "costing.db"
             pricing_path = tmp_path / "pricing.json"
             self.assertEqual(_run_cli(["pricing", "init", "--pricing", str(pricing_path)])[0], 0)
+            cfg = json.loads(pricing_path.read_text(encoding="utf-8"))
+            cfg["log_sources"] = {"claude": [], "agy": [], "opencode": [], "dgx": []}
+            pricing_path.write_text(json.dumps(cfg), encoding="utf-8")
             conn = db.init_db(db_path)
             _seed_pr(conn, "example-org/alpha", 1, "feat/x", "2026-12-01T08:00:00Z", "2026-12-01T14:00:00Z", 6.0, 4.0)
             _seed_pr(conn, "example-org/beta", 2, "feat/y", "2026-12-02T08:00:00Z", "2026-12-02T14:00:00Z", 6.0, 4.0)
@@ -507,6 +514,9 @@ class AssayBDDTests(unittest.TestCase):
             db_path = tmp_path / "costing.db"
             pricing_path = tmp_path / "pricing.json"
             self.assertEqual(_run_cli(["pricing", "init", "--pricing", str(pricing_path)])[0], 0)
+            cfg = json.loads(pricing_path.read_text(encoding="utf-8"))
+            cfg["log_sources"] = {"claude": [], "agy": [], "opencode": [], "dgx": []}
+            pricing_path.write_text(json.dumps(cfg), encoding="utf-8")
             conn = db.init_db(db_path)
             _seed_pr(conn, "example-org/a", 1, "feat/1", "2026-11-01T08:00:00Z", "2026-11-01T10:00:00Z", 2.0, 1.5, with_tokens=True)
             _seed_pr(conn, "example-org/a", 2, "feat/2", "2026-11-02T08:00:00Z", "2026-11-02T14:00:00Z", 6.0, 4.0, with_tokens=False)
@@ -570,6 +580,9 @@ class AssayBDDTests(unittest.TestCase):
             db_path = tmp_path / "costing.db"
             pricing_path = tmp_path / "pricing.json"
             self.assertEqual(_run_cli(["pricing", "init", "--pricing", str(pricing_path)])[0], 0)
+            cfg = json.loads(pricing_path.read_text(encoding="utf-8"))
+            cfg["log_sources"] = {"claude": [], "agy": [], "opencode": [], "dgx": []}
+            pricing_path.write_text(json.dumps(cfg), encoding="utf-8")
             cfg = json.loads(pricing_path.read_text(encoding="utf-8"))
             cfg["subscription_windows"] = [
                 {
@@ -745,6 +758,153 @@ class AssayBDDTests(unittest.TestCase):
             self.assertEqual(review_text.count("<!-- assay:cost-estimate:start -->"), 1)
             self.assertEqual(review_text.count("<!-- assay:cost-estimate:end -->"), 1)
             self.assertIn("A++", review_text)
+        return True
+
+    def _scenario_6_verification_churn_telemetry(self) -> bool:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            db_path = tmp_path / "costing.db"
+            pricing_path = tmp_path / "pricing.json"
+            self.assertEqual(_run_cli(["pricing", "init", "--pricing", str(pricing_path)])[0], 0)
+            cfg = json.loads(pricing_path.read_text(encoding="utf-8"))
+            cfg["log_sources"] = {"claude": [], "agy": [], "opencode": [], "dgx": []}
+            pricing_path.write_text(json.dumps(cfg), encoding="utf-8")
+
+            repo_dir = tmp_path / "repo"
+            spec_dir = repo_dir / "specs" / "001-demo"
+            _write_triplet(spec_dir, include_review=False)
+            (spec_dir / "spec.md").write_text(
+                (spec_dir / "spec.md").read_text(encoding="utf-8")
+                + "\n### Spec Change Record SCR-001\n- Trigger: boundary clarification\n",
+                encoding="utf-8",
+            )
+            (spec_dir / "review.md").write_text(
+                "# Adversarial Review Log\n\n"
+                "## Round 1 — 2026-12-01\n- Blocking: 2  Unconfirmed: 0  Nits: 1\n- Rating: B+\n\n"
+                "## Round 2 — 2026-12-01\n- Blocking: 0  Unconfirmed: 0  Nits: 0\n- Rating: A+\n\n"
+                "## Round 3 — 2026-12-01\n- Blocking: 0  Unconfirmed: 0  Nits: 0\n- Rating: A++\n",
+                encoding="utf-8",
+            )
+            (spec_dir / "code-review.md").write_text(
+                "# Adversarial Code Review Log\n\n"
+                "## Round 1 — 2026-12-02\n- Blocking: 0  Unconfirmed: 0  Nits: 0\n- Rating: A+\n\n"
+                "## Round 2 — 2026-12-02\n- Blocking: 0  Unconfirmed: 0  Nits: 0\n- Rating: A++\n",
+                encoding="utf-8",
+            )
+            (spec_dir / "quench-log.md").write_text(
+                "# Quench Log\n\n"
+                "## T001 — 2026-12-02\n- red: 09:00\n- amber: 09:05\n- green: 09:15\n\n"
+                "## T002 — 2026-12-02\n- red: 09:20\n- amber: 09:25\n- green: 09:30 stable-green 2/3 -> back to red.\n- green: 09:40\n",
+                encoding="utf-8",
+            )
+            (spec_dir / "smithy-log.md").write_text(
+                "# Smithy Log\n"
+                "2026-12-02 STALL: quench T002 flaky fixture\n"
+                "2026-12-02 SCR-001: clarified edge case\n",
+                encoding="utf-8",
+            )
+
+            claude_dir = tmp_path / "claude"
+            claude_dir.mkdir()
+            (claude_dir / "s_temper.jsonl").write_text(
+                "\n".join(
+                    [
+                        json.dumps({"type": "user", "sessionId": "s-temper", "content": "/temper specs/001-demo SECRET_STAGE_PROMPT"}),
+                        json.dumps(
+                            {
+                                "sessionId": "s-temper",
+                                "requestId": "r1",
+                                "timestamp": "2026-12-01T10:00:00Z",
+                                "message": {
+                                    "model": "claude-sonnet-4-5",
+                                    "usage": {"input_tokens": 1000, "cache_read_input_tokens": 200, "output_tokens": 300},
+                                },
+                            }
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (claude_dir / "s_quench.jsonl").write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "type": "assistant",
+                                "sessionId": "s-quench",
+                                "message": {
+                                    "model": "claude-sonnet-4-5",
+                                    "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "skills/quench/SKILL.md"}}],
+                                    "usage": {"input_tokens": 3000, "cache_read_input_tokens": 500, "output_tokens": 700},
+                                },
+                                "timestamp": "2026-12-02T10:00:00Z",
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "sessionId": "s-plain",
+                                "requestId": "r2",
+                                "timestamp": "2026-12-02T11:00:00Z",
+                                "message": {
+                                    "model": "claude-sonnet-4-5",
+                                    "content": "just fixing a typo without stage markers",
+                                    "usage": {"input_tokens": 500, "cache_read_input_tokens": 0, "output_tokens": 100},
+                                },
+                            }
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            rc_sync, _, err_sync = _run_cli(
+                [
+                    "sync",
+                    "--logs-only",
+                    "--db",
+                    str(db_path),
+                    "--pricing",
+                    str(pricing_path),
+                    "--log-dir",
+                    f"claude={claude_dir}",
+                ]
+            )
+            self.assertEqual(rc_sync, 0, msg=err_sync)
+            self.assertNotIn(b"SECRET_STAGE_PROMPT", db_path.read_bytes())
+
+            rc_ch, out_ch, err_ch = _run_cli(
+                [
+                    "churn",
+                    "--repo-dir",
+                    str(repo_dir),
+                    "--db",
+                    str(db_path),
+                    "--format",
+                    "json",
+                ]
+            )
+            self.assertEqual(rc_ch, 0, msg=err_ch)
+            payload = json.loads(out_ch)
+            self.assertEqual(payload["status"], "calibrated")
+            stages = payload["stage_tokens"]["stages"]
+            self.assertEqual(stages["temper"]["total_tokens"], 1500)
+            self.assertEqual(stages["quench"]["total_tokens"], 4200)
+            self.assertEqual(stages["unknown"]["total_tokens"], 600)
+            self.assertEqual(stages["planning"]["sessions"], 0)
+            self.assertEqual(stages["hone"]["sessions"], 0)
+
+            totals = payload["trail"]["totals"]
+            self.assertEqual(totals["temper_rounds"], 3)
+            self.assertEqual(totals["temper_rework_rounds"], 1)
+            self.assertEqual(totals["hone_rounds"], 2)
+            self.assertEqual(totals["hone_rework_rounds"], 0)
+            self.assertEqual(totals["quench_task_count"], 2)
+            self.assertEqual(totals["quench_retry_count"], 1)
+            self.assertEqual(totals["stall_count"], 1)
+            self.assertEqual(totals["micro_temper_count"], 1)
+            self.assertAlmostEqual(totals["rework_round_share"], 0.2, places=4)
         return True
 
 

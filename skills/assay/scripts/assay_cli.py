@@ -163,6 +163,132 @@ def _render_estimate_markdown(payload: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _fmt_int_opt(val: int | None) -> str:
+    return f"{val:,}" if val is not None else "N/A"
+
+
+def _fmt_pct_opt(val: float | None) -> str:
+    return f"{val:.2f}%" if val is not None else "N/A"
+
+
+def _render_churn_text(payload: dict[str, Any]) -> str:
+    st = payload["stage_tokens"]
+    tot = payload["trail"]["totals"]
+    rework_share = (
+        f"{tot['rework_round_share'] * 100.0:.2f}%"
+        if tot["rework_round_share"] is not None
+        else "N/A"
+    )
+    lines = [
+        f"Assay Churn Status: {payload['status']}",
+        f"Scope: {payload['scope_path']} (specs_scanned={payload['trail']['specs_scanned']})",
+        f"Sessions: total={st['total_sessions']} | stage_attributed={st['attributed_sessions']} | total_tokens={_fmt_int_opt(st['total_tokens'])}",
+        "Stage Token Breakdown:",
+    ]
+    for stage_name in ("planning", "temper", "quench", "hone", "unknown"):
+        row = st["stages"][stage_name]
+        dur = f"{row['duration_s']:.1f} s" if row["duration_s"] is not None else "N/A"
+        lines.append(
+            f"  - {stage_name}: sessions={row['sessions']}, total_tokens={_fmt_int_opt(row['total_tokens'])}, "
+            f"attributed_share={_fmt_pct_opt(row['share_of_attributed_pct'])}, "
+            f"total_share={_fmt_pct_opt(row['share_of_total_pct'])}, duration={dur}"
+        )
+    lines.extend(
+        [
+            "Trail Verification & Rework Churn:",
+            f"  - Temper: rounds={tot['temper_rounds']} (clean={tot['temper_clean_rounds']}, rework={tot['temper_rework_rounds']}; first_pass_specs={tot['temper_first_pass_specs']}, rework_specs={tot['temper_rework_specs']})",
+            f"  - Hone: rounds={tot['hone_rounds']} (clean={tot['hone_clean_rounds']}, rework={tot['hone_rework_rounds']}; first_pass_specs={tot['hone_first_pass_specs']}, rework_specs={tot['hone_rework_specs']})",
+            f"  - Review Rework Share: {tot['rework_rounds']}/{tot['total_review_rounds']} ({rework_share})",
+            f"  - Quench: tasks={tot['quench_task_count']}, back_to_red_retries={tot['quench_retry_count']}, waivers={tot['quench_waiver_count']}, freeze_exceptions={tot['freeze_exception_count']}",
+            f"  - Smithy: stalls={tot['stall_count']}, bypasses={tot['bypass_count']}, micro_tempers_scr={tot['micro_temper_count']}",
+        ]
+    )
+    for w in payload["warnings"]:
+        lines.append(f"WARNING: {w}")
+    return "\n".join(lines) + "\n"
+
+
+def _render_churn_markdown(payload: dict[str, Any]) -> str:
+    st = payload["stage_tokens"]
+    tot = payload["trail"]["totals"]
+    rework_share = (
+        f"{tot['rework_round_share'] * 100.0:.2f}%"
+        if tot["rework_round_share"] is not None
+        else "N/A"
+    )
+    lines = [
+        f"# Verification vs. Rework Churn Telemetry — `{payload['scope_path']}`",
+        "",
+        f"- **Status:** `{payload['status']}`",
+        f"- **Sessions:** `total = {st['total_sessions']}`, `attributed = {st['attributed_sessions']}`, `total_tokens = {_fmt_int_opt(st['total_tokens'])}`",
+        f"- **Specs Scanned:** `{payload['trail']['specs_scanned']}`",
+        "",
+    ]
+    if payload["warnings"]:
+        lines.append("### Warnings")
+        for w in payload["warnings"]:
+            lines.append(f"- {w}")
+        lines.append("")
+
+    lines.extend(
+        [
+            "## Empirical Stage Token Breakdown",
+            "| Stage | Sessions | Total Tokens | Attributed Share | Total Share | Duration (s) |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for stage_name in ("planning", "temper", "quench", "hone", "unknown"):
+        row = st["stages"][stage_name]
+        dur = f"{row['duration_s']:.1f}" if row["duration_s"] is not None else "N/A"
+        lines.append(
+            f"| `{stage_name}` | {row['sessions']} | {_fmt_int_opt(row['total_tokens'])} | "
+            f"{_fmt_pct_opt(row['share_of_attributed_pct'])} | {_fmt_pct_opt(row['share_of_total_pct'])} | {dur} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## Trail Verification & Rework Churn",
+            f"- **Temper:** `{tot['temper_rounds']}` rounds (`{tot['temper_clean_rounds']}` clean / `{tot['temper_rework_rounds']}` rework; `{tot['temper_first_pass_specs']}` first-pass specs, `{tot['temper_rework_specs']}` rework specs)",
+            f"- **Hone:** `{tot['hone_rounds']}` rounds (`{tot['hone_clean_rounds']}` clean / `{tot['hone_rework_rounds']}` rework; `{tot['hone_first_pass_specs']}` first-pass specs, `{tot['hone_rework_specs']}` rework specs)",
+            f"- **Rework-Round Share:** `{tot['rework_rounds']}/{tot['total_review_rounds']}` (`{rework_share}`)",
+            f"- **Quench:** `{tot['quench_task_count']}` tasks, `{tot['quench_retry_count']}` back-to-red retries, `{tot['quench_waiver_count']}` waivers, `{tot['freeze_exception_count']}` freeze exceptions",
+            f"- **Smithy:** `{tot['stall_count']}` `STALL:` events, `{tot['bypass_count']}` `BYPASS:` events, `{tot['micro_temper_count']}` `SCR-NNN` micro-tempers",
+        ]
+    )
+    if payload["trail"]["specs"]:
+        lines.extend(
+            [
+                "",
+                "| Spec | Temper (clean/rework) | Hone (clean/rework) | Tasks | Retries | Waivers | Freeze Exc | Stalls | SCR | Rework Share |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for sp in payload["trail"]["specs"]:
+            t_str = (
+                f"{sp['temper_rounds']} ({sp['temper_clean_rounds']}/{sp['temper_rework_rounds']})"
+                if sp["temper_rounds"] is not None
+                else "N/A"
+            )
+            h_str = (
+                f"{sp['hone_rounds']} ({sp['hone_clean_rounds']}/{sp['hone_rework_rounds']})"
+                if sp["hone_rounds"] is not None
+                else "N/A"
+            )
+            rs_str = (
+                f"{sp['rework_round_share'] * 100.0:.1f}%"
+                if sp["rework_round_share"] is not None
+                else "N/A"
+            )
+            lines.append(
+                f"| `{sp['spec_dir']}` | {t_str} | {h_str} | {_fmt_int_opt(sp['quench_task_count'])} | "
+                f"{_fmt_int_opt(sp['quench_retry_count'])} | {_fmt_int_opt(sp['quench_waiver_count'])} | "
+                f"{_fmt_int_opt(sp['freeze_exception_count'])} | {_fmt_int_opt(sp['stall_count'])} | "
+                f"{_fmt_int_opt(sp['micro_temper_count'])} | {rs_str} |"
+            )
+    return "\n".join(lines) + "\n"
+
+
 def _write_report_and_review(
     target_path: Path,
     payload: dict[str, Any],
@@ -395,6 +521,28 @@ def _handle_estimate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _handle_churn(args: argparse.Namespace) -> int:
+    if getattr(args, "if_configured", False) and not is_user_configured(args.db, args.pricing):
+        return 0
+    try:
+        payload = estimator.compute_churn_telemetry(
+            target=args.target,
+            repo_dir=args.repo_dir,
+            db_path=args.db,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.format == "json":
+        print(json.dumps(payload, sort_keys=True))
+    elif args.format == "markdown":
+        print(_render_churn_markdown(payload), end="")
+    else:
+        print(_render_churn_text(payload), end="")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="assay", description="Damascus historical PRD costing & timeline estimator.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -443,6 +591,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_est.add_argument("--output", default=None)
     p_est.add_argument("--append-review", action="store_true")
 
+    p_ch = sub.add_parser("churn", help="Inspect offline SPDD stage token breakdown and trail rework churn.")
+    p_ch.add_argument("target", nargs="?", default=None, help="Optional spec dir or repo root (defaults to --repo-dir or .).")
+    p_ch.add_argument("--repo-dir", default=None)
+    p_ch.add_argument("--db", default=None)
+    p_ch.add_argument("--pricing", default=None)
+    p_ch.add_argument("--format", choices=["text", "markdown", "json"], default="text")
+    p_ch.add_argument("--if-configured", action="store_true", help="Exit 0 silently when neither costing.db nor pricing.json exists.")
+
     return parser
 
 
@@ -461,6 +617,8 @@ def main(argv: list[str] | None = None) -> int:
         return _handle_pricing(args)
     if args.command == "estimate":
         return _handle_estimate(args)
+    if args.command == "churn":
+        return _handle_churn(args)
     return 1
 
 

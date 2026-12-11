@@ -239,7 +239,15 @@ def _extract_spdd_for_pr(
 
     to_fetch: list[str] = list(prd_paths)
     for spec_dir in spec_dirs.values():
-        for fn in ("spec.md", "plan.md", "tasks.md", "review.md", "quench-log.md"):
+        for fn in (
+            "spec.md",
+            "plan.md",
+            "tasks.md",
+            "review.md",
+            "quench-log.md",
+            "code-review.md",
+            "smithy-log.md",
+        ):
             cand = f"{spec_dir}/{fn}"
             if cand not in to_fetch:
                 to_fetch.append(cand)
@@ -259,6 +267,9 @@ def _extract_spdd_for_pr(
         entry["plan_text"] = blobs.get(f"{spec_dir}/plan.md")
         entry["tasks_text"] = blobs.get(f"{spec_dir}/tasks.md")
         entry["review_text"] = blobs.get(f"{spec_dir}/review.md")
+        entry["quench_log_text"] = blobs.get(f"{spec_dir}/quench-log.md")
+        entry["code_review_text"] = blobs.get(f"{spec_dir}/code-review.md")
+        entry["smithy_log_text"] = blobs.get(f"{spec_dir}/smithy-log.md")
         entry["has_quench_log"] = int(f"{spec_dir}/quench-log.md" in blobs or f"{spec_dir}/quench-log.md" in file_paths)
 
     snapshots: list[dict[str, Any]] = []
@@ -275,7 +286,13 @@ def _extract_spdd_for_pr(
             plan_text=entry.get("plan_text"),
             tasks_text=entry.get("tasks_text"),
         )
-        rev = md_parser.parse_review_md(entry.get("review_text") or "")
+        churn = md_parser.extract_trail_churn_from_texts(
+            spec_text=entry.get("spec_text"),
+            review_text=entry.get("review_text"),
+            code_review_text=entry.get("code_review_text"),
+            quench_log_text=entry.get("quench_log_text"),
+            smithy_log_text=entry.get("smithy_log_text"),
+        )
         snapshots.append(
             {
                 "spec_slug": slug or "prd",
@@ -290,9 +307,18 @@ def _extract_spdd_for_pr(
                 "file_touch_count": vec["file_touch_count"],
                 "spec_words": vec["spec_words"],
                 "has_triplet": vec["has_triplet"],
-                "temper_rounds": rev["temper_rounds"] if entry.get("review_text") else None,
-                "review_rating": rev["review_rating"],
+                "temper_rounds": churn["temper_rounds"],
+                "review_rating": churn["review_rating"],
                 "has_quench_log": int(entry.get("has_quench_log", 0)),
+                "hone_rounds": churn["hone_rounds"],
+                "code_review_rating": churn["code_review_rating"],
+                "stall_count": churn["stall_count"],
+                "micro_temper_count": churn["micro_temper_count"],
+                "bypass_count": churn["bypass_count"],
+                "quench_task_count": churn["quench_task_count"],
+                "quench_retry_count": churn["quench_retry_count"],
+                "quench_waiver_count": churn["quench_waiver_count"],
+                "freeze_exception_count": churn["freeze_exception_count"],
             }
         )
     return snapshots
@@ -505,9 +531,12 @@ def sync_github_history(
                                 repo_full_name, pr_number, spec_slug, prd_path, fr_count, nfr_count,
                                 entity_count, operation_count, task_count, parallel_task_count,
                                 ux_task_count, file_touch_count, spec_words, has_triplet,
-                                temper_rounds, review_rating, has_quench_log
+                                temper_rounds, review_rating, has_quench_log,
+                                hone_rounds, code_review_rating, stall_count, micro_temper_count,
+                                bypass_count, quench_task_count, quench_retry_count,
+                                quench_waiver_count, freeze_exception_count
                             )
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             ON CONFLICT(repo_full_name, pr_number, spec_slug) DO UPDATE SET
                                 prd_path = COALESCE(excluded.prd_path, spec_artifacts.prd_path),
                                 fr_count = excluded.fr_count,
@@ -522,7 +551,16 @@ def sync_github_history(
                                 has_triplet = excluded.has_triplet,
                                 temper_rounds = excluded.temper_rounds,
                                 review_rating = excluded.review_rating,
-                                has_quench_log = excluded.has_quench_log
+                                has_quench_log = excluded.has_quench_log,
+                                hone_rounds = excluded.hone_rounds,
+                                code_review_rating = excluded.code_review_rating,
+                                stall_count = excluded.stall_count,
+                                micro_temper_count = excluded.micro_temper_count,
+                                bypass_count = excluded.bypass_count,
+                                quench_task_count = excluded.quench_task_count,
+                                quench_retry_count = excluded.quench_retry_count,
+                                quench_waiver_count = excluded.quench_waiver_count,
+                                freeze_exception_count = excluded.freeze_exception_count
                             """,
                             (
                                 full_name,
@@ -542,6 +580,15 @@ def sync_github_history(
                                 snap["temper_rounds"],
                                 snap["review_rating"],
                                 snap["has_quench_log"],
+                                snap["hone_rounds"],
+                                snap["code_review_rating"],
+                                snap["stall_count"],
+                                snap["micro_temper_count"],
+                                snap["bypass_count"],
+                                snap["quench_task_count"],
+                                snap["quench_retry_count"],
+                                snap["quench_waiver_count"],
+                                snap["freeze_exception_count"],
                             ),
                         )
 

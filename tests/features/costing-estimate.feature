@@ -27,3 +27,8 @@ Feature: Historical PRD Costing and Timeline Estimation (assay)
     Given a consumer repository with Damascus installed
     When the installer verifies links and temper finishes at A++
     Then assay and prd-cost-estimate links are healthy, cost-estimate.md is written, and smithy surfaces the estimate
+
+  Scenario: Verification vs. rework churn telemetry with evidence-only stage attribution
+    Given local harness logs with explicit SPDD stage signals and a repository with SPDD trail artifacts
+    When I ingest logs and run assay churn offline
+    Then explicit sessions are stage-attributed without storing prompts, untagged sessions stay unknown, and trail churn metrics are reported
