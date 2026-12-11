@@ -13,8 +13,18 @@ _TASK_RE = re.compile(r"^\s*-\s+\[[ xX]\]\s+T\d+[A-Za-z]*\b")
 _FILE_PATH_RE = re.compile(r"(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]+")
 _ENTITY_BULLET_RE = re.compile(r"^\s*[-*]\s+\*\*[^*]+\*\*")
 _TABLE_SEP_RE = re.compile(r"^\s*\|[\s:-]+(?:\|[\s:-]+)+\|?\s*$")
-_ROUND_RE = re.compile(r"^##\s+Round\s+\d+\b", re.M)
+_ROUND_RE = re.compile(r"^##\s+Round\s+\d+\b")
 _RATING_RE = re.compile(r"^-?\s*Rating:\s*([A-F][+]{0,2})(?=\s|$)", re.M)
+_BLOCKING_RE = re.compile(r"^-?\s*Blocking:\s*(\d+)\b", re.M)
+_QUENCH_TASK_HEADING_RE = re.compile(r"^##\s+(T\d+[A-Za-z]*)\b")
+_QUENCH_TASK_BULLET_RE = re.compile(r"^\s*[-*]\s+`?(T\d+[A-Za-z]*)`?(?::|\s|$)")
+_BACK_TO_RED_RE = re.compile(r"\bback[- ]to[- ]red\b", re.I)
+_WAIVED_RE = re.compile(r"(?:\*\*WAIVED\*\*|\bWAIVED\s*:)", re.I)
+_FREEZE_HEADING_RE = re.compile(r"^##\s+Freeze\s+exception\b", re.I)
+_FREEZE_INLINE_RE = re.compile(r"\bfreeze[- ]exception\s*:", re.I)
+_STALL_RE = re.compile(r"(?:^|[\s\-*])STALL:")
+_BYPASS_RE = re.compile(r"(?:^|[\s\-*])BYPASS:")
+_SCR_ID_RE = re.compile(r"\bSCR-\d+\b")
 
 
 def normalize_spec_slug(raw: str) -> str:
@@ -25,13 +35,240 @@ def normalize_spec_slug(raw: str) -> str:
     return name.lower()
 
 
+def _parse_round_log_md(text: str) -> tuple[int, int, int, str | None]:
+    blocks: list[list[str]] = []
+    in_fence = False
+    current: list[str] | None = None
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            if current is not None:
+                current.append(line)
+            continue
+        if not in_fence and _ROUND_RE.match(line):
+            if current is not None:
+                blocks.append(current)
+            current = [line]
+        elif current is not None:
+            current.append(line)
+    if current is not None:
+        blocks.append(current)
+
+    clean_rounds = 0
+    rework_rounds = 0
+    last_rating: str | None = None
+    for blk in blocks:
+        blk_text = "\n".join(blk)
+        b_match = _BLOCKING_RE.search(blk_text)
+        r_matches = _RATING_RE.findall(blk_text)
+        r_val = r_matches[-1] if r_matches else None
+        if r_val:
+            last_rating = r_val
+        b_val = int(b_match.group(1)) if b_match else None
+        is_rework = (b_val is not None and b_val > 0) or (
+            r_val is not None and r_val not in ("A+", "A++")
+        )
+        if is_rework:
+            rework_rounds += 1
+        else:
+            clean_rounds += 1
+
+    if last_rating is None:
+        all_ratings = _RATING_RE.findall(text)
+        if all_ratings:
+            last_rating = all_ratings[-1]
+
+    return len(blocks), clean_rounds, rework_rounds, last_rating
+
+
 def parse_review_md(text: str) -> dict[str, Any]:
-    rounds = len(_ROUND_RE.findall(text))
-    ratings = _RATING_RE.findall(text)
+    rounds, clean, rework, rating = _parse_round_log_md(text)
     return {
         "temper_rounds": rounds,
-        "review_rating": ratings[-1] if ratings else None,
+        "temper_clean_rounds": clean,
+        "temper_rework_rounds": rework,
+        "temper_first_pass": (rework == 0) if rounds > 0 else None,
+        "review_rating": rating,
     }
+
+
+def parse_code_review_md(text: str) -> dict[str, Any]:
+    rounds, clean, rework, rating = _parse_round_log_md(text)
+    return {
+        "hone_rounds": rounds,
+        "hone_clean_rounds": clean,
+        "hone_rework_rounds": rework,
+        "hone_first_pass": (rework == 0) if rounds > 0 else None,
+        "code_review_rating": rating,
+    }
+
+
+def parse_quench_log_md(text: str) -> dict[str, int]:
+    in_fence = False
+    section = ""
+    heading_tasks: set[str] = set()
+    bullet_tasks: set[str] = set()
+    retries = 0
+    waivers = 0
+    freeze_exceptions = 0
+    in_freeze_section = False
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+
+        hm = _HEADING_RE.match(line)
+        if hm and len(hm.group(1)) == 2:
+            section = hm.group(2).strip().lower()
+            in_freeze_section = bool(_FREEZE_HEADING_RE.match(line))
+            if in_freeze_section:
+                freeze_exceptions += 1
+            tm = _QUENCH_TASK_HEADING_RE.match(line)
+            if tm:
+                heading_tasks.add(tm.group(1))
+            continue
+
+        bm = _QUENCH_TASK_BULLET_RE.match(line)
+        if bm and not section.startswith("completion"):
+            bullet_tasks.add(bm.group(1))
+
+        if section.startswith("completion"):
+            continue
+
+        if _BACK_TO_RED_RE.search(line):
+            retries += len(_BACK_TO_RED_RE.findall(line))
+        if _WAIVED_RE.search(line):
+            waivers += 1
+        if not in_freeze_section and _FREEZE_INLINE_RE.search(line):
+            freeze_exceptions += 1
+
+    task_count = len(heading_tasks) if heading_tasks else len(bullet_tasks)
+    return {
+        "quench_task_count": task_count,
+        "quench_retry_count": retries,
+        "quench_waiver_count": waivers,
+        "freeze_exception_count": freeze_exceptions,
+    }
+
+
+def parse_smithy_log_md(text: str) -> dict[str, Any]:
+    in_fence = False
+    stalls = 0
+    bypasses = 0
+    scr_ids: set[str] = set()
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if _STALL_RE.search(line):
+            stalls += 1
+        if _BYPASS_RE.search(line):
+            bypasses += 1
+        scr_ids.update(_SCR_ID_RE.findall(line))
+    ordered_scr = sorted(scr_ids)
+    return {
+        "stall_count": stalls,
+        "bypass_count": bypasses,
+        "scr_ids": ordered_scr,
+        "micro_temper_count": len(ordered_scr),
+    }
+
+
+def parse_spec_scr_ids(text: str) -> list[str]:
+    in_fence = False
+    scr_ids: set[str] = set()
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            scr_ids.update(_SCR_ID_RE.findall(line))
+    return sorted(scr_ids)
+
+
+def extract_trail_churn_from_texts(
+    *,
+    spec_text: str | None = None,
+    review_text: str | None = None,
+    code_review_text: str | None = None,
+    quench_log_text: str | None = None,
+    smithy_log_text: str | None = None,
+) -> dict[str, Any]:
+    rev = parse_review_md(review_text) if review_text is not None else None
+    crev = parse_code_review_md(code_review_text) if code_review_text is not None else None
+    qlog = parse_quench_log_md(quench_log_text) if quench_log_text is not None else None
+    slog = parse_smithy_log_md(smithy_log_text) if smithy_log_text is not None else None
+
+    spec_scr = parse_spec_scr_ids(spec_text) if spec_text is not None else []
+    smithy_scr = slog["scr_ids"] if slog is not None else []
+    if spec_text is not None or smithy_log_text is not None:
+        micro_temper_count: int | None = len(set(spec_scr) | set(smithy_scr))
+    else:
+        micro_temper_count = None
+
+    t_rounds = rev["temper_rounds"] if rev is not None else None
+    t_rework = rev["temper_rework_rounds"] if rev is not None else None
+    h_rounds = crev["hone_rounds"] if crev is not None else None
+    h_rework = crev["hone_rework_rounds"] if crev is not None else None
+
+    total_review_rounds = (t_rounds or 0) + (h_rounds or 0)
+    rework_rounds = (t_rework or 0) + (h_rework or 0)
+    first_pass_rounds = total_review_rounds - rework_rounds
+    rework_round_share = (
+        round(float(rework_rounds) / float(total_review_rounds), 4)
+        if total_review_rounds > 0
+        else None
+    )
+
+    return {
+        "temper_rounds": t_rounds,
+        "temper_clean_rounds": rev["temper_clean_rounds"] if rev is not None else None,
+        "temper_rework_rounds": t_rework,
+        "temper_first_pass": rev["temper_first_pass"] if rev is not None else None,
+        "review_rating": rev["review_rating"] if rev is not None else None,
+        "hone_rounds": h_rounds,
+        "hone_clean_rounds": crev["hone_clean_rounds"] if crev is not None else None,
+        "hone_rework_rounds": h_rework,
+        "hone_first_pass": crev["hone_first_pass"] if crev is not None else None,
+        "code_review_rating": crev["code_review_rating"] if crev is not None else None,
+        "quench_task_count": qlog["quench_task_count"] if qlog is not None else None,
+        "quench_retry_count": qlog["quench_retry_count"] if qlog is not None else None,
+        "quench_waiver_count": qlog["quench_waiver_count"] if qlog is not None else None,
+        "freeze_exception_count": qlog["freeze_exception_count"] if qlog is not None else None,
+        "stall_count": slog["stall_count"] if slog is not None else None,
+        "bypass_count": slog["bypass_count"] if slog is not None else None,
+        "micro_temper_count": micro_temper_count,
+        "total_review_rounds": total_review_rounds,
+        "first_pass_rounds": first_pass_rounds,
+        "rework_rounds": rework_rounds,
+        "rework_round_share": rework_round_share,
+    }
+
+
+def extract_trail_churn(spec_dir: str | Path) -> dict[str, Any]:
+    path = Path(spec_dir)
+    if not path.is_dir():
+        raise FileNotFoundError(f"Spec directory does not exist: {path}")
+
+    def _read_opt(name: str) -> str | None:
+        f = path / name
+        return f.read_text(encoding="utf-8") if f.is_file() else None
+
+    result = extract_trail_churn_from_texts(
+        spec_text=_read_opt("spec.md"),
+        review_text=_read_opt("review.md"),
+        code_review_text=_read_opt("code-review.md"),
+        quench_log_text=_read_opt("quench-log.md"),
+        smithy_log_text=_read_opt("smithy-log.md"),
+    )
+    result["spec_dir"] = path.name
+    return result
 
 
 def _extract_section(text: str, heading_names: tuple[str, ...]) -> str:

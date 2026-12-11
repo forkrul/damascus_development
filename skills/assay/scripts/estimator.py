@@ -346,3 +346,313 @@ def estimate_target(
         "timeline_bands_h": timeline_bands_h,
         "token_bands": token_bands,
     }
+
+
+_ATTRIBUTED_STAGES = ("planning", "temper", "quench", "hone")
+_ALL_STAGES = ("planning", "temper", "quench", "hone", "unknown")
+_TRAIL_MARKER_FILES = (
+    "spec.md",
+    "plan.md",
+    "tasks.md",
+    "review.md",
+    "code-review.md",
+    "quench-log.md",
+    "smithy-log.md",
+)
+
+
+def _discover_spec_dirs(
+    target: str | Path | None = None, repo_dir: str | Path | None = None
+) -> tuple[Path, list[Path]]:
+    if target is not None:
+        t_path = Path(target)
+        if not t_path.is_absolute() and repo_dir is not None and not t_path.exists():
+            cand = Path(repo_dir) / t_path
+            if cand.exists():
+                t_path = cand
+        if not t_path.exists():
+            raise FileNotFoundError(f"Target path does not exist: {t_path}")
+        if not t_path.is_dir():
+            raise ValueError(f"Expected spec directory or repository directory, got file: {t_path}")
+        if any((t_path / fn).is_file() for fn in _TRAIL_MARKER_FILES):
+            return t_path, [t_path]
+        specs_sub = t_path / "specs"
+        if specs_sub.is_dir():
+            dirs = sorted(
+                p
+                for p in specs_sub.iterdir()
+                if p.is_dir()
+                and not p.name.startswith(".")
+                and any((p / fn).is_file() for fn in _TRAIL_MARKER_FILES)
+            )
+            return t_path, dirs
+        return t_path, []
+
+    r_path = Path(repo_dir) if repo_dir is not None else Path(".")
+    if not r_path.is_dir():
+        raise FileNotFoundError(f"Repository directory does not exist: {r_path}")
+    specs_root = r_path / "specs"
+    if not specs_root.is_dir():
+        return r_path, []
+    dirs = sorted(
+        p
+        for p in specs_root.iterdir()
+        if p.is_dir()
+        and not p.name.startswith(".")
+        and any((p / fn).is_file() for fn in _TRAIL_MARKER_FILES)
+    )
+    return r_path, dirs
+
+
+def _empty_stage_entry() -> dict[str, Any]:
+    return {
+        "sessions": 0,
+        "input_tokens": None,
+        "cached_input_tokens": None,
+        "output_tokens": None,
+        "reasoning_tokens": None,
+        "total_tokens": None,
+        "duration_s": None,
+        "share_of_total_pct": None,
+        "share_of_attributed_pct": None,
+    }
+
+
+def compute_churn_telemetry(
+    target: str | Path | None = None,
+    repo_dir: str | Path | None = None,
+    db_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Compute offline SPDD stage token breakdown and trail-derived verification churn metrics."""
+    scope_path, spec_dirs = _discover_spec_dirs(target=target, repo_dir=repo_dir)
+    spec_records = [md_parser.extract_trail_churn(sd) for sd in spec_dirs]
+
+    totals: dict[str, Any] = {
+        "temper_rounds": sum(int(r["temper_rounds"] or 0) for r in spec_records),
+        "temper_clean_rounds": sum(int(r["temper_clean_rounds"] or 0) for r in spec_records),
+        "temper_rework_rounds": sum(int(r["temper_rework_rounds"] or 0) for r in spec_records),
+        "temper_first_pass_specs": sum(1 for r in spec_records if r["temper_first_pass"] is True),
+        "temper_rework_specs": sum(1 for r in spec_records if r["temper_first_pass"] is False),
+        "hone_rounds": sum(int(r["hone_rounds"] or 0) for r in spec_records),
+        "hone_clean_rounds": sum(int(r["hone_clean_rounds"] or 0) for r in spec_records),
+        "hone_rework_rounds": sum(int(r["hone_rework_rounds"] or 0) for r in spec_records),
+        "hone_first_pass_specs": sum(1 for r in spec_records if r["hone_first_pass"] is True),
+        "hone_rework_specs": sum(1 for r in spec_records if r["hone_first_pass"] is False),
+        "total_review_rounds": sum(int(r["total_review_rounds"]) for r in spec_records),
+        "first_pass_rounds": sum(int(r["first_pass_rounds"]) for r in spec_records),
+        "rework_rounds": sum(int(r["rework_rounds"]) for r in spec_records),
+        "quench_task_count": sum(int(r["quench_task_count"] or 0) for r in spec_records),
+        "quench_retry_count": sum(int(r["quench_retry_count"] or 0) for r in spec_records),
+        "quench_waiver_count": sum(int(r["quench_waiver_count"] or 0) for r in spec_records),
+        "freeze_exception_count": sum(int(r["freeze_exception_count"] or 0) for r in spec_records),
+        "stall_count": sum(int(r["stall_count"] or 0) for r in spec_records),
+        "bypass_count": sum(int(r["bypass_count"] or 0) for r in spec_records),
+        "micro_temper_count": sum(int(r["micro_temper_count"] or 0) for r in spec_records),
+    }
+    tot_rev = totals["total_review_rounds"]
+    totals["rework_round_share"] = (
+        round(float(totals["rework_rounds"]) / float(tot_rev), 4) if tot_rev > 0 else None
+    )
+
+    resolved_db = db.resolve_cache_db_path(db_path)
+    warnings: list[str] = []
+    stages: dict[str, dict[str, Any]] = {s: _empty_stage_entry() for s in _ALL_STAGES}
+    db_spec_summary: dict[str, Any] | None = None
+
+    if not resolved_db.is_file():
+        warnings.append("costing.db missing; run `assay sync --logs` to populate stage telemetry.")
+        return {
+            "status": "uncalibrated",
+            "scope_path": str(scope_path),
+            "warnings": warnings,
+            "stage_tokens": {
+                "db_exists": False,
+                "db_path": str(resolved_db),
+                "total_sessions": 0,
+                "attributed_sessions": 0,
+                "total_tokens": None,
+                "attributed_tokens": None,
+                "stages": stages,
+            },
+            "trail": {
+                "specs_scanned": len(spec_records),
+                "specs": spec_records,
+                "totals": totals,
+            },
+            "db_spec_summary": None,
+        }
+
+    warnings.extend(db.check_file_permissions(resolved_db))
+    conn = db.open_readonly_db(resolved_db)
+    try:
+        sess_cols = db.table_columns(conn, "harness_sessions")
+        if "stage" in sess_cols:
+            rows = conn.execute(
+                """
+                SELECT stage,
+                       COUNT(*) AS sessions,
+                       SUM(input_tokens) AS input_tokens,
+                       SUM(cached_input_tokens) AS cached_input_tokens,
+                       SUM(output_tokens) AS output_tokens,
+                       SUM(reasoning_tokens) AS reasoning_tokens,
+                       SUM(duration_s) AS duration_s
+                FROM harness_sessions
+                GROUP BY stage
+                """
+            ).fetchall()
+        else:
+            warnings.append(
+                "costing.db uses v1 schema without stage attribution; run `assay sync` to migrate."
+            )
+            rows = conn.execute(
+                """
+                SELECT 'unknown' AS stage,
+                       COUNT(*) AS sessions,
+                       SUM(input_tokens) AS input_tokens,
+                       SUM(cached_input_tokens) AS cached_input_tokens,
+                       SUM(output_tokens) AS output_tokens,
+                       SUM(reasoning_tokens) AS reasoning_tokens,
+                       SUM(duration_s) AS duration_s
+                FROM harness_sessions
+                """
+            ).fetchall()
+
+        sa_cols = db.table_columns(conn, "spec_artifacts")
+        if "hone_rounds" in sa_cols:
+            sa_row = conn.execute(
+                """
+                SELECT COUNT(*) AS spec_count,
+                       SUM(COALESCE(temper_rounds, 0)) AS temper_rounds,
+                       SUM(COALESCE(hone_rounds, 0)) AS hone_rounds,
+                       SUM(COALESCE(stall_count, 0)) AS stall_count,
+                       SUM(COALESCE(micro_temper_count, 0)) AS micro_temper_count,
+                       SUM(COALESCE(bypass_count, 0)) AS bypass_count,
+                       SUM(COALESCE(quench_task_count, 0)) AS quench_task_count,
+                       SUM(COALESCE(quench_retry_count, 0)) AS quench_retry_count,
+                       SUM(COALESCE(quench_waiver_count, 0)) AS quench_waiver_count,
+                       SUM(COALESCE(freeze_exception_count, 0)) AS freeze_exception_count
+                FROM spec_artifacts
+                """
+            ).fetchone()
+            if sa_row and int(sa_row["spec_count"] or 0) > 0:
+                db_spec_summary = {k: int(sa_row[k] or 0) for k in sa_row.keys()}
+    finally:
+        conn.close()
+
+    raw_by_stage: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        cnt = int(r["sessions"] or 0)
+        if cnt == 0:
+            continue
+        st = str(r["stage"] or "unknown")
+        if st not in stages:
+            st = "unknown"
+        cur = raw_by_stage.setdefault(
+            st,
+            {
+                "sessions": 0,
+                "input_tokens": 0,
+                "cached_input_tokens": 0,
+                "output_tokens": 0,
+                "reasoning_tokens": 0,
+                "duration_s": 0.0,
+            },
+        )
+        cur["sessions"] += cnt
+        cur["input_tokens"] += int(r["input_tokens"] or 0)
+        cur["cached_input_tokens"] += int(r["cached_input_tokens"] or 0)
+        cur["output_tokens"] += int(r["output_tokens"] or 0)
+        cur["reasoning_tokens"] += int(r["reasoning_tokens"] or 0)
+        cur["duration_s"] += float(r["duration_s"] or 0.0)
+
+    total_sessions = sum(v["sessions"] for v in raw_by_stage.values())
+    attributed_sessions = sum(raw_by_stage.get(s, {}).get("sessions", 0) for s in _ATTRIBUTED_STAGES)
+
+    def _stage_total(d: dict[str, Any]) -> int:
+        return int(d["input_tokens"]) + int(d["output_tokens"]) + int(d["reasoning_tokens"])
+
+    total_tokens = sum(_stage_total(v) for v in raw_by_stage.values()) if total_sessions > 0 else None
+    attributed_tokens = (
+        sum(_stage_total(raw_by_stage[s]) for s in _ATTRIBUTED_STAGES if s in raw_by_stage)
+        if attributed_sessions > 0
+        else None
+    )
+
+    if attributed_sessions == 0:
+        status = "uncalibrated"
+        warnings.append(
+            "No stage-attributed sessions in costing.db; stage token split marked uncalibrated."
+        )
+        if "unknown" in raw_by_stage:
+            u = raw_by_stage["unknown"]
+            stages["unknown"] = {
+                "sessions": u["sessions"],
+                "input_tokens": u["input_tokens"],
+                "cached_input_tokens": u["cached_input_tokens"],
+                "output_tokens": u["output_tokens"],
+                "reasoning_tokens": u["reasoning_tokens"],
+                "total_tokens": _stage_total(u),
+                "duration_s": round(u["duration_s"], 2),
+                "share_of_total_pct": None,
+                "share_of_attributed_pct": None,
+            }
+    else:
+        status = "calibrated"
+        for st in _ALL_STAGES:
+            d = raw_by_stage.get(st)
+            if d is None:
+                stages[st] = {
+                    "sessions": 0,
+                    "input_tokens": 0,
+                    "cached_input_tokens": 0,
+                    "output_tokens": 0,
+                    "reasoning_tokens": 0,
+                    "total_tokens": 0,
+                    "duration_s": 0.0,
+                    "share_of_total_pct": 0.0 if (total_tokens or 0) > 0 else None,
+                    "share_of_attributed_pct": (
+                        0.0 if (st in _ATTRIBUTED_STAGES and (attributed_tokens or 0) > 0) else None
+                    ),
+                }
+            else:
+                tot = _stage_total(d)
+                stages[st] = {
+                    "sessions": d["sessions"],
+                    "input_tokens": d["input_tokens"],
+                    "cached_input_tokens": d["cached_input_tokens"],
+                    "output_tokens": d["output_tokens"],
+                    "reasoning_tokens": d["reasoning_tokens"],
+                    "total_tokens": tot,
+                    "duration_s": round(d["duration_s"], 2),
+                    "share_of_total_pct": (
+                        round((tot / float(total_tokens)) * 100.0, 2)
+                        if (total_tokens or 0) > 0
+                        else None
+                    ),
+                    "share_of_attributed_pct": (
+                        round((tot / float(attributed_tokens)) * 100.0, 2)
+                        if (st in _ATTRIBUTED_STAGES and (attributed_tokens or 0) > 0)
+                        else None
+                    ),
+                }
+
+    return {
+        "status": status,
+        "scope_path": str(scope_path),
+        "warnings": warnings,
+        "stage_tokens": {
+            "db_exists": True,
+            "db_path": str(resolved_db),
+            "total_sessions": total_sessions,
+            "attributed_sessions": attributed_sessions,
+            "total_tokens": total_tokens,
+            "attributed_tokens": attributed_tokens,
+            "stages": stages,
+        },
+        "trail": {
+            "specs_scanned": len(spec_records),
+            "specs": spec_records,
+            "totals": totals,
+        },
+        "db_spec_summary": db_spec_summary,
+    }

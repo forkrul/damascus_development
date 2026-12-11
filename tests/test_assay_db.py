@@ -58,7 +58,7 @@ class AssayDBTests(unittest.TestCase):
             conn2 = db.init_db(db_file)
             self.assertIsNotNone(conn2)
             self.assertEqual(db.get_sync_meta(conn2, "last_gh_sync_at"), "2026-12-07T10:00:00Z")
-            self.assertEqual(db.get_sync_meta(conn2, "schema_version"), "1")
+            self.assertEqual(db.get_sync_meta(conn2, "schema_version"), "2")
             conn2.close()
 
     def test_permission_warning_on_0644_and_status_metrics(self) -> None:
@@ -100,6 +100,95 @@ class AssayDBTests(unittest.TestCase):
             self.assertEqual(metrics["n_tokens"], 1)
             self.assertEqual(metrics["n_tokens_by_harness"], {"agy": 1, "claude": 1})
             self.assertTrue(any("0600" in w for w in metrics["permission_warnings"]))
+
+    def test_v1_to_v2_migration_preserves_rows_and_permissions(self) -> None:
+        import sqlite3
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_file = Path(tmp) / "v1_costing.db"
+            # Create an explicit v1 database matching original schema v1
+            v1 = sqlite3.connect(str(db_file))
+            v1.executescript(
+                """
+                CREATE TABLE sync_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);
+                CREATE TABLE repositories (
+                    repo_full_name TEXT PRIMARY KEY, default_branch TEXT, is_private INTEGER NOT NULL DEFAULT 1,
+                    pushed_at TEXT, last_synced_at TEXT, synced_since TEXT, watermark_merged_at TEXT, watermark_sha TEXT
+                );
+                CREATE TABLE pull_requests (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, repo_full_name TEXT NOT NULL, pr_number INTEGER NOT NULL,
+                    title TEXT NOT NULL, branch TEXT, author TEXT, created_at TEXT NOT NULL, merged_at TEXT NOT NULL,
+                    wall_clock_h REAL NOT NULL DEFAULT 0.0, active_span_h REAL NOT NULL DEFAULT 0.0,
+                    files_changed INTEGER NOT NULL DEFAULT 0, additions INTEGER NOT NULL DEFAULT 0,
+                    deletions INTEGER NOT NULL DEFAULT 0, commit_count INTEGER NOT NULL DEFAULT 0,
+                    model_trailers TEXT NOT NULL DEFAULT '[]', ci_runs INTEGER NOT NULL DEFAULT 0,
+                    UNIQUE(repo_full_name, pr_number)
+                );
+                CREATE TABLE spec_artifacts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, repo_full_name TEXT NOT NULL, pr_number INTEGER NOT NULL,
+                    spec_slug TEXT NOT NULL, prd_path TEXT, fr_count INTEGER, nfr_count INTEGER,
+                    entity_count INTEGER, operation_count INTEGER, task_count INTEGER, parallel_task_count INTEGER,
+                    ux_task_count INTEGER, file_touch_count INTEGER, spec_words INTEGER,
+                    has_triplet INTEGER NOT NULL DEFAULT 0, temper_rounds INTEGER, review_rating TEXT,
+                    has_quench_log INTEGER NOT NULL DEFAULT 0,
+                    UNIQUE(repo_full_name, pr_number, spec_slug)
+                );
+                CREATE TABLE harness_sessions (
+                    session_hash TEXT PRIMARY KEY, harness TEXT NOT NULL, provider TEXT NOT NULL, model_id TEXT NOT NULL,
+                    repo_full_name TEXT, branch TEXT, pr_number INTEGER, join_confidence TEXT NOT NULL,
+                    started_at TEXT NOT NULL, duration_s REAL NOT NULL DEFAULT 0.0,
+                    input_tokens INTEGER NOT NULL DEFAULT 0, cached_input_tokens INTEGER NOT NULL DEFAULT 0,
+                    output_tokens INTEGER NOT NULL DEFAULT 0, reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+                    source_file TEXT NOT NULL
+                );
+                INSERT INTO sync_meta VALUES ('schema_version', '1', '2026-12-01T00:00:00Z');
+                INSERT INTO pull_requests (repo_full_name, pr_number, title, created_at, merged_at)
+                VALUES ('example-org/demo', 7, 'Existing PR', '2026-12-01T00:00:00Z', '2026-12-01T04:00:00Z');
+                INSERT INTO spec_artifacts (repo_full_name, pr_number, spec_slug, temper_rounds, review_rating)
+                VALUES ('example-org/demo', 7, 'demo', 2, 'A++');
+                INSERT INTO harness_sessions VALUES (
+                    'hash0001', 'claude', 'anthropic', 'claude-sonnet-4-5', 'example-org/demo', 'feat', 7,
+                    'exact_branch', '2026-12-01T01:00:00Z', 30.0, 500, 100, 50, 0, 's.jsonl'
+                );
+                """
+            )
+            v1.commit()
+            v1.close()
+            os.chmod(db_file, 0o644)
+
+            conn = db.init_db(db_file)
+            try:
+                self.assertEqual(db.get_sync_meta(conn, "schema_version"), "2")
+                self.assertEqual(stat.S_IMODE(db_file.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(db_file.parent.stat().st_mode), 0o700)
+
+                spec_cols = {r["name"] for r in conn.execute("PRAGMA table_info(spec_artifacts)").fetchall()}
+                for col in (
+                    "hone_rounds",
+                    "code_review_rating",
+                    "stall_count",
+                    "micro_temper_count",
+                    "bypass_count",
+                    "quench_task_count",
+                    "quench_retry_count",
+                    "quench_waiver_count",
+                    "freeze_exception_count",
+                ):
+                    self.assertIn(col, spec_cols)
+
+                sess_cols = {r["name"] for r in conn.execute("PRAGMA table_info(harness_sessions)").fetchall()}
+                self.assertIn("stage", sess_cols)
+
+                # Existing rows preserved and stage defaulted to 'unknown'
+                pr_row = conn.execute("SELECT title FROM pull_requests WHERE pr_number = 7").fetchone()
+                self.assertEqual(pr_row["title"], "Existing PR")
+                sa_row = conn.execute("SELECT temper_rounds, hone_rounds FROM spec_artifacts WHERE pr_number = 7").fetchone()
+                self.assertEqual(sa_row["temper_rounds"], 2)
+                self.assertIsNone(sa_row["hone_rounds"])
+                hs_row = conn.execute("SELECT stage FROM harness_sessions WHERE session_hash = 'hash0001'").fetchone()
+                self.assertEqual(hs_row["stage"], "unknown")
+            finally:
+                conn.close()
 
 
 if __name__ == "__main__":

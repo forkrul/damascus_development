@@ -25,10 +25,13 @@ Resolve `assay_cli.py` portably (`.claude/skills/assay/scripts/assay_cli.py`, `.
   - `python3 <assay_cli.py> pricing show [--format text|json]`
 - **Estimate a PRD or spec triplet (100% offline, `< 2.0 s`):**
   - `python3 <assay_cli.py> estimate <target> [--k 5] [--format markdown|json] [--as-of ISO8601] [--if-configured] [--write-report] [--append-review]`
+- **Inspect verification vs. rework churn telemetry (100% offline, `< 2.0 s`):**
+  - `python3 <assay_cli.py> churn [<spec_dir>] [--repo-dir <path>] [--db <path>] [--format text|markdown|json] [--if-configured]`
 
 ## Empirical Integrity
 
 - `n_timeline` (all harvested PRs) and `n_tokens` (PRs with `exact_branch` or `repo_window` token telemetry) are always reported separately.
 - When `costing.db` is missing (`n_timeline == 0`), status is `uncalibrated` (`matrix = []`).
 - When `n_tokens < 3`, status is `timeline-only` and token/cost projections render as `N/A` (`null` in JSON) — never fabricated.
-- When `~/.config/damascus/pricing.json` is absent, `status`, `estimate`, `sync --logs`, and `pricing show` fall back read-only to bundled `default_pricing.json`.
+- In `assay churn`, harness sessions are attributed to `planning`, `temper`, `quench`, or `hone` **only** when explicit SPDD command/skill evidence (`/forge`, `/anvil`, `/temper`, `/quench`, `/hone`, `/smithy`, or `skills/<stage>/SKILL.md` reads) exists in local logs; unlabelled sessions stay `unknown`, and missing stage telemetry degrades honestly to `uncalibrated` / `N/A` (`null` in JSON). Zero prompt text is stored in `costing.db`.
+- When `~/.config/damascus/pricing.json` is absent, `status`, `estimate`, `sync --logs`, `churn`, and `pricing show` fall back read-only to bundled `default_pricing.json`.

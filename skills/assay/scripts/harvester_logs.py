@@ -16,7 +16,127 @@ from typing import Any, Callable
 import db
 
 VALID_HARNESSES = ("claude", "agy", "opencode", "dgx")
+VALID_STAGES = ("planning", "temper", "quench", "hone", "unknown")
 _REMOTE_RE = re.compile(r"[:/]([^/:]+/[^/]+?)(?:\.git)?/?$")
+
+_STAGE_EVIDENCE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "planning",
+        re.compile(r"(?:^|[\s(\[\"'`])/(?:forge|prd-authoring|anvil|speckit-decomposition)(?=$|[\s.,:;)\]\"'`])"),
+    ),
+    (
+        "planning",
+        re.compile(r"(?:^|[\s(\[\"'`/\\])skills/(?:forge|prd-authoring|anvil|speckit-decomposition)/SKILL\.md\b"),
+    ),
+    (
+        "temper",
+        re.compile(r"(?:^|[\s(\[\"'`])/(?:temper|adversarial-review-loop)(?=$|[\s.,:;)\]\"'`])"),
+    ),
+    (
+        "temper",
+        re.compile(r"(?:^|[\s(\[\"'`/\\])(?:skills/(?:temper|adversarial-review-loop)/SKILL\.md|agents/temper-critic\.md)\b"),
+    ),
+    (
+        "quench",
+        re.compile(r"(?:^|[\s(\[\"'`])/(?:quench|bdd-tdd-execution)(?=$|[\s.,:;)\]\"'`])"),
+    ),
+    (
+        "quench",
+        re.compile(
+            r"(?:^|[\s(\[\"'`/\\])(?:skills/(?:quench|bdd-tdd-execution)/SKILL\.md|"
+            r"agents/(?:bdd-scenario-writer|tdd-test-generator|playwright-e2e-tester|fastapi-implementer|labcoat)\.md)\b"
+        ),
+    ),
+    (
+        "hone",
+        re.compile(r"(?:^|[\s(\[\"'`])/(?:hone|code-review-loop)(?=$|[\s.,:;)\]\"'`])"),
+    ),
+    (
+        "hone",
+        re.compile(r"(?:^|[\s(\[\"'`/\\])(?:skills/(?:hone|code-review-loop)/SKILL\.md|agents/hone-critic\.md)\b"),
+    ),
+    (
+        "smithy",
+        re.compile(r"(?:^|[\s(\[\"'`])/(?:smithy|spdd-pipeline)(?=$|[\s.,:;)\]\"'`])"),
+    ),
+    (
+        "smithy",
+        re.compile(r"(?:^|[\s(\[\"'`/\\])skills/(?:smithy|spdd-pipeline)/SKILL\.md\b"),
+    ),
+)
+
+_EXPLICIT_STAGE_MAP = {
+    "planning": "planning",
+    "forge": "planning",
+    "anvil": "planning",
+    "smithy": "planning",
+    "temper": "temper",
+    "quench": "quench",
+    "hone": "hone",
+}
+
+
+def detect_spdd_stage(texts: list[str], explicit_stage: str | None = None) -> str:
+    """Attribute an SPDD stage strictly from explicit commands/skill-file reads, else 'unknown'."""
+    if isinstance(explicit_stage, str) and explicit_stage.strip().lower() in _EXPLICIT_STAGE_MAP:
+        return _EXPLICIT_STAGE_MAP[explicit_stage.strip().lower()]
+
+    counts = {"planning": 0, "temper": 0, "quench": 0, "hone": 0}
+    smithy_hits = 0
+    for txt in texts:
+        if not txt:
+            continue
+        for bucket, pat in _STAGE_EVIDENCE_PATTERNS:
+            hits = len(pat.findall(txt))
+            if hits:
+                if bucket == "smithy":
+                    smithy_hits += hits
+                else:
+                    counts[bucket] += hits
+
+    best_stage = "unknown"
+    best_count = 0
+    for st in ("hone", "quench", "temper", "planning"):
+        if counts[st] > best_count:
+            best_count = counts[st]
+            best_stage = st
+    if best_count > 0:
+        return best_stage
+    if smithy_hits > 0:
+        return "planning"
+    return "unknown"
+
+
+def _collect_evidence_texts(obj: Any, out: list[str], depth: int = 0) -> None:
+    if depth > 5 or obj is None:
+        return
+    if isinstance(obj, str):
+        if obj:
+            out.append(obj)
+        return
+    if isinstance(obj, list):
+        for item in obj:
+            _collect_evidence_texts(item, out, depth + 1)
+        return
+    if isinstance(obj, dict):
+        for key in (
+            "content",
+            "prompt",
+            "text",
+            "file_path",
+            "path",
+            "input",
+            "tool_input",
+            "arguments",
+            "command",
+            "messages",
+            "message",
+            "step",
+            "user_input",
+            "title",
+        ):
+            if key in obj:
+                _collect_evidence_texts(obj[key], out, depth + 1)
 
 
 def map_model_to_provider(model_id: str) -> str:
@@ -123,6 +243,8 @@ def _extract_agy_conv_id(path: Path) -> str:
         idx = parts.index("brain")
         if idx + 1 < len(parts):
             return parts[idx + 1]
+    if len(parts) >= 4 and path.parent.name == "logs" and path.parent.parent.name == ".system_generated":
+        return path.parent.parent.parent.name
     return path.parent.name
 
 
@@ -130,6 +252,8 @@ def _parse_claude_file(path: Path) -> tuple[list[dict[str, Any]], int]:
     malformed = 0
     by_req: dict[tuple[str, str], dict[str, Any]] = {}
     ts_by_session: dict[tuple[str, str], list[datetime]] = {}
+    stage_texts_by_sid: dict[str, list[str]] = {}
+    explicit_stage_by_sid: dict[str, str] = {}
     fallback_idx = 0
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if not line.strip():
@@ -142,11 +266,14 @@ def _parse_claude_file(path: Path) -> tuple[list[dict[str, Any]], int]:
         if not isinstance(obj, dict):
             malformed += 1
             continue
+        sid = str(obj.get("sessionId") or path.stem)
+        _collect_evidence_texts(obj, stage_texts_by_sid.setdefault(sid, []))
+        if isinstance(obj.get("stage"), str) and sid not in explicit_stage_by_sid:
+            explicit_stage_by_sid[sid] = obj["stage"]
         msg = obj.get("message")
         usage = msg.get("usage") if isinstance(msg, dict) else None
         if not isinstance(usage, dict):
             continue  # valid non-usage JSON event (user/system)
-        sid = str(obj.get("sessionId") or path.stem)
         model = str(msg.get("model") or "unknown")
         req_id = str(obj.get("requestId") or f"_line_{fallback_idx}")
         fallback_idx += 1
@@ -191,6 +318,10 @@ def _parse_claude_file(path: Path) -> tuple[list[dict[str, Any]], int]:
                 "output_tokens": 0,
                 "reasoning_tokens": 0,
                 "source_file": path.name,
+                "stage": detect_spdd_stage(
+                    stage_texts_by_sid.get(ev["session_id"], []),
+                    explicit_stage_by_sid.get(ev["session_id"]),
+                ),
             },
         )
         if ev["ts"] is not None and ev["ts"] not in rec["timestamps"]:
@@ -218,6 +349,8 @@ def _parse_agy_file(path: Path) -> tuple[list[dict[str, Any]], int]:
     malformed = 0
     conv_id = _extract_agy_conv_id(path)
     agg: dict[str, dict[str, Any]] = {}
+    stage_texts: list[str] = []
+    explicit_stage: str | None = None
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if not line.strip():
             continue
@@ -229,6 +362,9 @@ def _parse_agy_file(path: Path) -> tuple[list[dict[str, Any]], int]:
         if not isinstance(obj, dict):
             malformed += 1
             continue
+        _collect_evidence_texts(obj, stage_texts)
+        if isinstance(obj.get("stage"), str) and explicit_stage is None:
+            explicit_stage = obj["stage"]
         if not (obj.get("input_tokens") or obj.get("output_tokens")):
             continue
         model = str(obj.get("model") or "unknown")
@@ -260,6 +396,7 @@ def _parse_agy_file(path: Path) -> tuple[list[dict[str, Any]], int]:
         rec["output_tokens"] += int(obj.get("output_tokens") or 0)
         rec["reasoning_tokens"] += int(obj.get("reasoning_tokens") or obj.get("thinking_tokens") or 0)
 
+    detected_stage = detect_spdd_stage(stage_texts, explicit_stage)
     out: list[dict[str, Any]] = []
     for rec in agg.values():
         ts_list = rec.pop("timestamps")
@@ -267,6 +404,7 @@ def _parse_agy_file(path: Path) -> tuple[list[dict[str, Any]], int]:
         dur = (max(ts_list) - min(ts_list)).total_seconds() if len(ts_list) >= 2 else 0.0
         rec["started_at"] = started_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
         rec["duration_s"] = max(0.0, dur)
+        rec["stage"] = detected_stage
         out.append(rec)
     return out, malformed
 
@@ -280,13 +418,21 @@ def _parse_opencode_db(path: Path) -> tuple[list[dict[str, Any]], int, list[str]
         return [], 1, [f"Failed to open OpenCode DB {path}: {exc}"]
 
     try:
-        rows = oc.execute(
-            """
-            SELECT id, directory, model, tokens_input, tokens_output, tokens_reasoning,
-                   tokens_cache_read, tokens_cache_write, time_created, time_updated
-            FROM session
-            """
-        ).fetchall()
+        cols = {str(r[1]) for r in oc.execute("PRAGMA table_info(session)").fetchall()}
+        select_cols = [
+            "id",
+            "directory",
+            "model",
+            "tokens_input",
+            "tokens_output",
+            "tokens_reasoning",
+            "tokens_cache_read",
+            "tokens_cache_write",
+            "time_created",
+            "time_updated",
+        ]
+        opt_cols = [c for c in ("prompt", "title", "stage") if c in cols]
+        rows = oc.execute(f"SELECT {', '.join(select_cols + opt_cols)} FROM session").fetchall()
     except sqlite3.OperationalError as exc:
         warnings.append(f"Skipped incompatible OpenCode DB {path}: {exc}")
         return [], 1, warnings
@@ -301,6 +447,8 @@ def _parse_opencode_db(path: Path) -> tuple[list[dict[str, Any]], int, list[str]
         uncached = int(r["tokens_input"] or 0)
         cache_read = int(r["tokens_cache_read"] or 0)
         cache_write = int(r["tokens_cache_write"] or 0)
+        texts = [str(r[c]) for c in ("prompt", "title") if c in opt_cols and r[c]]
+        explicit = str(r["stage"]) if "stage" in opt_cols and r["stage"] else None
         out.append(
             {
                 "harness": "opencode",
@@ -316,6 +464,7 @@ def _parse_opencode_db(path: Path) -> tuple[list[dict[str, Any]], int, list[str]
                 "output_tokens": int(r["tokens_output"] or 0),
                 "reasoning_tokens": int(r["tokens_reasoning"] or 0),
                 "source_file": path.name,
+                "stage": detect_spdd_stage(texts, explicit),
             }
         )
     return out, 0, warnings
@@ -325,6 +474,8 @@ def _parse_dgx_file(path: Path) -> tuple[list[dict[str, Any]], int]:
     malformed = 0
     path_prefix = hashlib.sha256(str(path.resolve()).encode("utf-8")).hexdigest()[:8]
     agg: dict[tuple[str, str], dict[str, Any]] = {}
+    stage_texts_by_key: dict[tuple[str, str], list[str]] = {}
+    explicit_stage_by_key: dict[tuple[str, str], str] = {}
     for line_no, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         if not line.strip():
             continue
@@ -340,10 +491,14 @@ def _parse_dgx_file(path: Path) -> tuple[list[dict[str, Any]], int]:
             continue
         sid = str(obj.get("session_id") or f"{path_prefix}:{line_no}")
         model = str(obj.get("model") or "local-model")
+        k = (sid, model)
+        _collect_evidence_texts(obj, stage_texts_by_key.setdefault(k, []))
+        if isinstance(obj.get("stage"), str) and k not in explicit_stage_by_key:
+            explicit_stage_by_key[k] = obj["stage"]
         prompt_tok = int(obj.get("prompt_tokens") or 0)
         cached_tok = min(int(obj.get("cached_tokens") or 0), prompt_tok)
         rec = agg.setdefault(
-            (sid, model),
+            k,
             {
                 "harness": "dgx",
                 "raw_session_id": sid,
@@ -374,13 +529,17 @@ def _parse_dgx_file(path: Path) -> tuple[list[dict[str, Any]], int]:
         rec["reasoning_tokens"] += int(obj.get("reasoning_tokens") or 0)
 
     out: list[dict[str, Any]] = []
-    for rec in agg.values():
+    for k, rec in agg.items():
         ts_list = rec.pop("timestamps")
         exp_dur = rec.pop("explicit_dur")
         started_dt = min(ts_list) if ts_list else datetime.now(timezone.utc)
         dur = exp_dur if exp_dur > 0.0 else ((max(ts_list) - min(ts_list)).total_seconds() if len(ts_list) >= 2 else 0.0)
         rec["started_at"] = started_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
         rec["duration_s"] = max(0.0, dur)
+        rec["stage"] = detect_spdd_stage(
+            stage_texts_by_key.get(k, []),
+            explicit_stage_by_key.get(k),
+        )
         out.append(rec)
     return out, malformed
 
@@ -502,14 +661,15 @@ def sync_local_logs(
                 )
                 s_hash = hash_session_id(harness, sess["raw_session_id"], sess["model_id"])
                 provider = map_model_to_provider(sess["model_id"])
+                stage = sess.get("stage") if sess.get("stage") in VALID_STAGES else "unknown"
                 conn.execute(
                     """
                     INSERT INTO harness_sessions (
                         session_hash, harness, provider, model_id, repo_full_name, branch,
                         pr_number, join_confidence, started_at, duration_s,
-                        input_tokens, cached_input_tokens, output_tokens, reasoning_tokens, source_file
+                        input_tokens, cached_input_tokens, output_tokens, reasoning_tokens, source_file, stage
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(session_hash) DO UPDATE SET
                         provider = excluded.provider,
                         repo_full_name = excluded.repo_full_name,
@@ -522,7 +682,8 @@ def sync_local_logs(
                         cached_input_tokens = excluded.cached_input_tokens,
                         output_tokens = excluded.output_tokens,
                         reasoning_tokens = excluded.reasoning_tokens,
-                        source_file = excluded.source_file
+                        source_file = excluded.source_file,
+                        stage = excluded.stage
                     """,
                     (
                         s_hash,
@@ -540,6 +701,7 @@ def sync_local_logs(
                         int(sess["output_tokens"]),
                         int(sess["reasoning_tokens"]),
                         sess["source_file"],
+                        stage,
                     ),
                 )
                 sessions_upserted += 1

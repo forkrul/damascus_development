@@ -338,3 +338,16 @@ wp-local status .         # confirms wp-local: gate ALLOW on exact HEAD SHA
   `./install.sh eval`, `evals/run_eval.py --check-corpus`, and zero-warning `sphinx-build -W`.
 - **`.woodpecker/security.yml`** runs `gitleaks detect --no-git` (excluding `vendor/`) and
   `shellcheck -S warning` concurrently in one container.
+
+## `assay`: optional costing & verification churn telemetry
+
+`skills/assay/scripts/assay_cli.py` is an optional, per-user opt-in Python 3 stdlib CLI (aliased as `prd-cost-estimate`) backed by `$XDG_CACHE_HOME/damascus/costing.db` (`0600`, `SCHEMA_VERSION = "2"`) and `$XDG_CONFIG_HOME/damascus/pricing.json` (`0600`). Pipeline hooks (`--if-configured`) exit `0` silently with zero files written when unconfigured.
+
+```bash
+python3 .claude/skills/assay/scripts/assay_cli.py status [--format text|json]
+python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --months 18 --logs
+python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+python3 .claude/skills/assay/scripts/assay_cli.py churn [specs/001-my-feature/] [--repo-dir .] [--db <path>] [--format text|markdown|json] [--if-configured]
+```
+
+- **`assay churn` output:** Combines (1) empirical stage token breakdown (`planning`, `temper`, `quench`, `hone`, `unknown`) from `costing.db` — attributing sessions strictly from explicit SPDD commands (`/forge`, `/anvil`, `/temper`, `/quench`, `/hone`, `/smithy`) or `skills/<stage>/SKILL.md` / critic reads without storing prompts, and degrading honestly to `uncalibrated` / `N/A` (`null` in JSON) when stage-tagged sessions are absent — and (2) factual SPDD trail churn counts (`review.md` and `code-review.md` clean vs. rework rounds and `rework_round_share`, `quench-log.md` tasks/back-to-red retries/waivers/freeze-exceptions, and `smithy-log.md` `STALL:` / `BYPASS:` / `SCR-NNN` micro-tempers).
