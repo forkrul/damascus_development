@@ -79,7 +79,7 @@ sequenceDiagram
 A round is **clean** only with zero BLOCKING findings, no UNCONFIRMED carried forward, no
 overlap cap — and, in hone, only if the previous round's fixes were in the diff its critics
 saw. Temper's blocking findings quote the question an implementer would have to ask; hone's
-conformance lens (`critic-a`) must attach a dual `FR/INV → prod file:line + falsifying test assertion file:line` trace auditing test integrity itself (flagging mocked-out SUTs, assertion-free/tautological tests, weakened/skipped `INV-NNN` property tests, or existence-only E2E checks as BLOCKING with a repro, while the judge discards opinions without the dual-trace artifact). Every hone blocking finding carries a repro (a failing test, an input or a command), and every hone fix is shown to fail
+conformance lens (`critic-a`) must attach a dual `FR/INV → prod file:line + falsifying test assertion file:line` trace auditing test integrity itself (flagging mocked-out SUTs, assertion-free/tautological tests, weakened/skipped `INV-NNN` property tests, existence-only E2E checks, or `[LIVE]` runtime-boundary tasks lacking a passing `live-qa-report.json` as BLOCKING with a repro, while the judge discards opinions without the dual-trace artifact). Every hone blocking finding carries a repro (a failing test, an input or a command), and every hone fix is shown to fail
 without itself — mechanically, with `damascus revert-proof` and `damascus proof-coverage`. Temper caps at 5 rounds, hone at 3; hitting the cap escalates to you.
 
 Sources: [`skills/temper/SKILL.md`](https://github.com/forkrul/damascus_development/blob/master/skills/temper/SKILL.md) ·
@@ -114,7 +114,10 @@ stateDiagram-v2
 
 Quench re-runs every amber and green an agent reports before it counts; the agent's
 report is a claim, not evidence. Test agents never write implementation, and the
-implementer never edits tests. `[HARD]` tasks choose between sample-and-select, bounded
+implementer never edits tests. Live QA triggers run Playwright for `[UX]` tasks and
+`damascus live-check` (both positive and negative polarity probes with clean teardown,
+logged as `live-qa: ok (<N> probes, <report path>)`) for `[LIVE]` runtime-boundary tasks.
+`[HARD]` tasks choose between sample-and-select, bounded
 Karpathy `autoresearch`, or (only when explicitly opted in via `forge`/`plan.md`) a 3rd
 mode — **Bounded Formal Model Check** (`TLA+/TLC`, `Lean 4`, `Alloy`, `Z3`) logged in
 `quench-log.md` as `formal: <tool> ok (<states/theorems>)`, `formal: skipped (user opted out)`,

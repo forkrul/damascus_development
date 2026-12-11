@@ -7,7 +7,7 @@
 
 - **[P]**: parallel-safe — different files, no dependency on another unchecked task in its phase
 - **[Story]**: US1 / US2 / US3 from spec.md
-- **Tags**: `[UX]` browser-facing → Playwright in quench · `[REFACTOR]` changes existing behaviour → characterization tests first · `[HARD]` genuinely tricky → quench sample-and-select
+- **Tags**: `[UX]` browser-facing → Playwright in quench · `[LIVE]` runtime boundary → real-process/ephemeral-stack `damascus live-check` in quench · `[REFACTOR]` changes existing behaviour → characterization tests first · `[HARD]` genuinely tricky → quench sample-and-select
 - Every task: file paths, `Satisfies:` FR(s) and INV(s), `Gate:` (true before it is checked off). Budget: ≤ ~400 changed lines per task.
 
 ## Phase 1: Foundation
@@ -30,10 +30,10 @@
 
 ## Phase 3: API
 
-- [x] T004 [US1] Router: `POST /cart/{cart_id}/discount` (apply / replace) and `DELETE /cart/{cart_id}/discount`; response recomputes amounts from the stored code
+- [x] T004 [US1] [LIVE] Router: `POST /cart/{cart_id}/discount` (apply / replace) and `DELETE /cart/{cart_id}/discount`; response recomputes amounts from the stored code
   - Files: `src/shop/discounts/router.py`, `src/shop/main.py` (include router), `tests/api/test_discount_router.py`, `tests/features/cart-discount-codes.feature` (US1 steps)
   - Satisfies: FR-001, FR-005
-  - Gate: US1 acceptance scenarios 1–3 green end to end; DELETE idempotent (`204` twice); response model has exactly the four fields; nothing stored but `discount_code_id`; both routes refuse a foreign customer's session with `404` *(gate clause added 2026-03-11 in hone round 1 — see code-review.md; the plan's ownership Safeguard had no task gate)*
+  - Gate: US1 acceptance scenarios 1–3 green end to end; DELETE idempotent (`204` twice); response model has exactly the four fields; nothing stored but `discount_code_id`; both routes refuse a foreign customer's session with `404`; `damascus live-check` passes real uvicorn HTTP router smoke probes (positive `POST` `200` + negative unknown code `404`) *(foreign-session gate clause added 2026-03-11 in hone round 1 — see code-review.md; the plan's ownership Safeguard had no task gate)*
 - [x] T005 [US2] Apply-time refusals: unknown/inactive → `404 code_not_found`; `expires_at ≤ now` (UTC) → `422 code_expired`; refused apply leaves the cart unchanged
   - Files: `src/shop/discounts/router.py`, `tests/api/test_discount_router.py`, `tests/features/cart-discount-codes.feature` (US2 steps)
   - Satisfies: FR-003

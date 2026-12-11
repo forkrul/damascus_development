@@ -53,16 +53,16 @@ def eval_smoke_suite() -> tuple[float, list[str]]:
 
 
 def eval_mechanized_harnesses() -> tuple[float, list[str]]:
-    """Component 2: Seeded defect benchmark for all 5 mechanized CLI scripts (35 pts)."""
+    """Component 2: Seeded defect benchmark for all 6 mechanized CLI scripts (35 pts)."""
     score = 0.0
     notes: list[str] = []
     tmp = Path(tempfile.mkdtemp(prefix="damascus-eval-"))
     try:
-        # 2.1 Test damascus-agent-run (--probe + blind identity stripping) [7 pts]
+        # 2.1 Test damascus-agent-run (--probe + blind identity stripping) [6 pts]
         probe_proc = run_cmd([sys.executable, str(SCRIPTS_DIR / "damascus-agent-run"), "--probe"])
         if probe_proc.returncode == 0 and "local_openai" in probe_proc.stdout and "ollama" in probe_proc.stdout:
-            score += 3.5
-            notes.append("[PASS] damascus-agent-run --probe discovers local_openai, ollama, and clis (3.5 pts)")
+            score += 3.0
+            notes.append("[PASS] damascus-agent-run --probe discovers local_openai, ollama, and clis (3.0 pts)")
         else:
             notes.append("[FAIL] damascus-agent-run --probe failed")
 
@@ -90,8 +90,8 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
             and "Provider: Anthropic" not in strip_proc.stdout
             and "### CRITIC A" in strip_proc.stdout
         ):
-            score += 3.5
-            notes.append("[PASS] damascus-agent-run strips model/provider identity headers for blind judging (3.5 pts)")
+            score += 3.0
+            notes.append("[PASS] damascus-agent-run strips model/provider identity headers for blind judging (3.0 pts)")
         else:
             notes.append(f"[FAIL] damascus-agent-run identity stripping failed: {strip_proc.stdout}")
 
@@ -100,7 +100,7 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
         run_cmd(["git", "config", "user.email", "eval@damascus.local"], cwd=tmp)
         run_cmd(["git", "config", "user.name", "Damascus Eval"], cwd=tmp)
 
-        # 2.2 Test damascus-test-lock (lock -> verify pass -> tamper -> verify fail) [7 pts]
+        # 2.2 Test damascus-test-lock (lock -> verify pass -> tamper -> verify fail) [6 pts]
         (tmp / "tests").mkdir()
         test_file = tmp / "tests" / "test_calc.py"
         test_file.write_text("def test_add():\n    from src.calc import add\n    assert add(2, 3) == 5\n", encoding="utf-8")
@@ -112,12 +112,12 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
         # Restore original test file
         test_file.write_text("def test_add():\n    from src.calc import add\n    assert add(2, 3) == 5\n", encoding="utf-8")
         if lock_p.returncode == 0 and ver_ok.returncode == 0 and ver_tamper.returncode != 0:
-            score += 7.0
-            notes.append("[PASS] damascus-test-lock locks Amber tests and catches silent Green test tampering (7.0 pts)")
+            score += 6.0
+            notes.append("[PASS] damascus-test-lock locks Amber tests and catches silent Green test tampering (6.0 pts)")
         else:
             notes.append("[FAIL] damascus-test-lock failed to catch test tampering")
 
-        # 2.3 Test damascus-bdd-check (unbound feature fail -> bound feature pass) [7 pts]
+        # 2.3 Test damascus-bdd-check (unbound feature fail -> bound feature pass) [6 pts]
         feat_dir = tmp / "tests" / "features"
         feat_dir.mkdir(parents=True)
         feat_file = feat_dir / "discount.feature"
@@ -130,12 +130,12 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
         step_file.write_text('from pytest_bdd import scenarios\nscenarios("features/discount.feature")\n', encoding="utf-8")
         bdd_bound = run_cmd([sys.executable, str(SCRIPTS_DIR / "damascus-bdd-check"), "--repo", str(tmp)])
         if bdd_unbound.returncode != 0 and bdd_bound.returncode == 0:
-            score += 7.0
-            notes.append("[PASS] damascus-bdd-check rejects unbound .feature files and passes bound features (7.0 pts)")
+            score += 6.0
+            notes.append("[PASS] damascus-bdd-check rejects unbound .feature files and passes bound features (6.0 pts)")
         else:
             notes.append("[FAIL] damascus-bdd-check failed seeded unbound/bound check")
 
-        # 2.4 Test damascus-revert-proof (RED pass, GREEN vacuous fail, INCONCLUSIVE import error fail) [7 pts]
+        # 2.4 Test damascus-revert-proof (RED pass, GREEN vacuous fail, INCONCLUSIVE import error fail) [6 pts]
         (tmp / "src").mkdir()
         (tmp / "src" / "__init__.py").write_text("", encoding="utf-8")
         # Commit 1 (base_ref): buggy add(a, b) returning a - b, plus untouched file src/extra.py
@@ -219,15 +219,15 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
             and rp_inc.returncode != 0
             and "[FAIL:INCONCLUSIVE]" in rp_inc.stdout
         ):
-            score += 7.0
-            notes.append("[PASS] damascus-revert-proof distinguishes RED from vacuous GREEN and INCONCLUSIVE (7.0 pts)")
+            score += 6.0
+            notes.append("[PASS] damascus-revert-proof distinguishes RED from vacuous GREEN and INCONCLUSIVE (6.0 pts)")
         else:
             notes.append(
                 f"[FAIL] damascus-revert-proof tri-state check failed: red={rp_red.returncode}, "
                 f"green={rp_green.stdout.strip()}, inc={rp_inc.stdout.strip()}"
             )
 
-        # 2.5 Test damascus-proof-coverage (detects uncovered src/extra.py -> passes when covered/exempt) [7 pts]
+        # 2.5 Test damascus-proof-coverage (detects uncovered src/extra.py -> passes when covered/exempt) [6 pts]
         cov_uncovered = run_cmd(
             [
                 sys.executable,
@@ -261,10 +261,86 @@ def eval_mechanized_harnesses() -> tuple[float, list[str]]:
             ]
         )
         if cov_uncovered.returncode != 0 and "[UNCOVERED]   src/extra.py" in cov_uncovered.stdout and cov_exempt.returncode == 0:
-            score += 7.0
-            notes.append("[PASS] damascus-proof-coverage catches uncovered changed production files (7.0 pts)")
+            score += 6.0
+            notes.append("[PASS] damascus-proof-coverage catches uncovered changed production files (6.0 pts)")
         else:
             notes.append("[FAIL] damascus-proof-coverage failed uncovered file detection")
+
+        # 2.6 Test damascus-live-check (positive+negative pass -> missing-negative fail -> stub fail) [5 pts]
+        live_manifest = tmp / "live-checks.json"
+        live_report = tmp / "live-qa-report.json"
+        live_manifest.write_text(
+            json.dumps({
+                "surface": "calc-cli",
+                "probes": [
+                    {
+                        "id": "add-ok",
+                        "polarity": "positive",
+                        "cmd": [sys.executable, "-c", "from src.calc import add; print(add(2, 3))"],
+                        "expect_exit": 0,
+                        "expect_stdout_regex": r"^5$",
+                    },
+                    {
+                        "id": "bad-exit",
+                        "polarity": "negative",
+                        "cmd": [sys.executable, "-c", "import sys; raise SystemExit(2)"],
+                        "expect_exit": 2,
+                    },
+                ],
+            }),
+            encoding="utf-8",
+        )
+        live_ok = run_cmd([
+            sys.executable,
+            str(SCRIPTS_DIR / "damascus-live-check"),
+            "--repo",
+            str(tmp),
+            "--manifest",
+            "live-checks.json",
+            "--report-out",
+            "live-qa-report.json",
+        ])
+        live_pos_only = run_cmd([
+            sys.executable,
+            str(SCRIPTS_DIR / "damascus-live-check"),
+            "--repo",
+            str(tmp),
+            "--id",
+            "only-pos",
+            "--cmd",
+            f"{sys.executable} -c 'print(1)'",
+            "--expect-exit",
+            "0",
+        ])
+        live_stub_fail = run_cmd([
+            sys.executable,
+            str(SCRIPTS_DIR / "damascus-live-check"),
+            "--repo",
+            str(tmp),
+            "--id",
+            "stub-pos",
+            "--cmd",
+            f"{sys.executable} -c 'print(1)'",
+            "--expect-exit",
+            "0",
+            "--neg-id",
+            "stub-neg",
+            "--neg-cmd",
+            f"{sys.executable} -c 'print(1)'",
+            "--neg-expect-exit",
+            "2",
+        ])
+        if (
+            live_ok.returncode == 0
+            and live_report.is_file()
+            and json.loads(live_report.read_text(encoding="utf-8")).get("all_passed") is True
+            and live_pos_only.returncode != 0
+            and live_stub_fail.returncode != 0
+        ):
+            score += 5.0
+            notes.append("[PASS] damascus-live-check enforces positive+negative probes and rejects unconditional exit-0 stubs (5.0 pts)")
+        else:
+            notes.append("[FAIL] damascus-live-check failed seeded positive+negative or stub-refusal check")
 
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -284,20 +360,31 @@ def eval_protocol_and_model_agnosticism() -> tuple[float, list[str]]:
     quench_text = (SKILLS_DIR / "quench" / "SKILL.md").read_text(encoding="utf-8")
     smithy_text = (SKILLS_DIR / "smithy" / "SKILL.md").read_text(encoding="utf-8")
 
-    # 3.1 Stratified BLOCKING-only capture-recapture overlap + hone dual-trace test-integrity audit [5 pts]
+    # 3.1 Stratified BLOCKING-only capture-recapture overlap + hone dual-trace test-integrity & [LIVE] runtime audit [5 pts]
+    hone_critic_text = (AGENTS_DIR / "hone-critic.md").read_text(encoding="utf-8")
     dual_trace_ok = (
         "falsifying test assertion" in hone_text.lower()
         and "fake-green" in hone_text.lower()
-        and "test assertion" in (AGENTS_DIR / "hone-critic.md").read_text(encoding="utf-8").lower()
+        and "test assertion" in hone_critic_text.lower()
         and "test assertion" in (AGENTS_DIR / "review-judge.md").read_text(encoding="utf-8").lower()
     )
-    if "D_B" in temper_text and "m_B" in temper_text and "D_B" in hone_text and "m_B" in hone_text and dual_trace_ok:
+    live_qa_ok = (
+        "[LIVE]" in anvil_text
+        and "Live QA Triggers" in quench_text
+        and "damascus live-check" in quench_text
+        and "live-qa: ok" in quench_text
+        and "[LIVE]" in hone_text
+        and "live-qa-report.json" in hone_text
+        and "[LIVE]" in hone_critic_text
+        and "live-qa-report.json" in hone_critic_text
+    )
+    if "D_B" in temper_text and "m_B" in temper_text and "D_B" in hone_text and "m_B" in hone_text and dual_trace_ok and live_qa_ok:
         score += 5.0
         notes.append(
-            "[PASS] temper & hone stratify BLOCKING overlap (D_B, m_B) and enforce hone dual-trace test-integrity audit (5.0 pts)"
+            "[PASS] temper & hone stratify BLOCKING overlap (D_B, m_B), enforce dual-trace integrity audit, and require [LIVE] runtime QA (5.0 pts)"
         )
     else:
-        notes.append("[FAIL] temper or hone missing BLOCKING overlap stratification (D_B, m_B) or hone dual-trace test-integrity audit")
+        notes.append("[FAIL] missing BLOCKING overlap stratification, dual-trace integrity audit, or [LIVE] runtime QA contract")
 
     # 3.2 Vacuity Check, [DELTA]/[INVARIANT] tags, M0 Micro-Temper, and opt-in formal verification [5 pts]
     formal_opt_in_ok = (

@@ -1,6 +1,6 @@
 # Quench Log — Cart discount codes
 
-Runner: pytest 8 + pytest-randomly · gates from pyproject: `mypy --strict`, `ruff`, `bandit -r src`, `mutmut` (scope `src/shop/discounts/`) · phase-signalling helper: none in host repo (skipped) · Playwright: no `[UX]` tasks (skipped)
+Runner: pytest 8 + pytest-randomly · gates from pyproject: `mypy --strict`, `ruff`, `bandit -r src`, `mutmut` (scope `src/shop/discounts/`) · phase-signalling helper: none in host repo (skipped) · Live QA: Playwright skipped (no `[UX]` tasks); `[LIVE]` HTTP router probed via `damascus live-check` at T004
 
 ## BDD — 2026-03-10 10:45
 - feature: `tests/features/cart-discount-codes.feature` by `bdd-scenario-writer` — 9 scenarios (US1 ×3, US2 ×3, US3 ×3), tagged `@FR-001`…`@FR-005`
@@ -38,7 +38,7 @@ Runner: pytest 8 + pytest-randomly · gates from pyproject: `mypy --strict`, `ru
 - red:   14:09  fails (collection: AttributeError — `shop.discounts` has no attribute `router`, raised on app import)
 - amber: 14:17  `AssertionError: expected total_minor 3200, got 4000` (stub route returned the cart unchanged); US1 scenarios 0/3 · test-lock locked (2 files)
 - green: 15:12  diff +139/−3 across 4 files · 7 tests + US1 scenarios 3/3 · test-lock verified · stable-green 3/3
-- gates: bdd-check ok · mypy ok · ruff ok · bandit ok · mutation 1 survivor (14 killed) — **WAIVED**: mutant rewrote the `logger.info("discount applied cart=%s")` message string; no FR or SC constrains log text, and asserting on it would be a test beyond tasks.md. NFR-2 (codes never logged) is covered by `test_fr001_no_code_in_log_output`, which the mutant does not touch · coverage 94 % (reported)
+- gates: bdd-check ok · live-qa: ok (2 probes, specs/001-cart-discount-codes/live-qa-report.json — positive `POST /cart/{id}/discount` 200 + negative unknown code 404 against real uvicorn process) · mypy ok · ruff ok · bandit ok · mutation 1 survivor (14 killed) — **WAIVED**: mutant rewrote the `logger.info("discount applied cart=%s")` message string; no FR or SC constrains log text, and asserting on it would be a test beyond tasks.md. NFR-2 (codes never logged) is covered by `test_fr001_no_code_in_log_output`, which the mutant does not touch · coverage 94 % (reported)
 - 15:40 session halted after this task (see smithy-log.md); T005–T006 unchecked
 
 ## T005 — 2026-03-11

@@ -123,6 +123,17 @@ damascus --all-harnesses
 [ ! -L ".agents/skills/retired-agent-skill" ] || fail "stale link in .agents/skills not pruned"
 damascus --verify || fail "--verify failed after pruning .agents/skills"
 
+# --- live-check subcommand smoke (positive+negative passes; single-polarity fails) ---
+damascus live-check --help >/dev/null || fail "live-check --help failed"
+damascus live-check --repo "$TMP" \
+  --id smoke-ok --cmd "python3 -c 'print(\"LIVE_OK\")'" --expect-exit 0 --expect-stdout-regex "LIVE_OK" \
+  --neg-id smoke-bad --neg-cmd "python3 -c 'raise SystemExit(2)'" --neg-expect-exit 2 \
+  --report-out ".damascus/smoke-live-qa.json" >/dev/null || fail "live-check positive+negative smoke failed"
+[ -f "$TMP/.damascus/smoke-live-qa.json" ] || fail "live-check did not write --report-out"
+if damascus live-check --repo "$TMP" --id smoke-only --cmd "python3 -c 'print(\"OK\")'" --expect-exit 0 >/dev/null 2>&1; then
+  fail "live-check passed without mandatory negative probe"
+fi
+
 # --- uninstall removes everything owned, nothing else ---
 damascus --uninstall
 remaining="$(find .claude/skills -mindepth 1 -maxdepth 1 -exec basename {} \; | sort | xargs)"

@@ -1,0 +1,26 @@
+{
+  "surface": "damascus-cli",
+  "timeout_s": 15.0,
+  "probes": [
+    {
+      "id": "live-check-help",
+      "polarity": "positive",
+      "cmd": ["./install.sh", "live-check", "--help"],
+      "expect_exit": 0,
+      "expect_stdout_regex": "damascus-live-check"
+    },
+    {
+      "id": "print-root-ok",
+      "polarity": "positive",
+      "cmd": ["./install.sh", "--print-root"],
+      "expect_exit": 0
+    },
+    {
+      "id": "rejects-single-polarity",
+      "polarity": "negative",
+      "cmd": ["./install.sh", "live-check", "--id", "pos-only", "--cmd", "python3 -c 'print(1)'"],
+      "expect_exit": 1,
+      "expect_stderr_regex": "missing mandatory negative"
+    }
+  ]
+}

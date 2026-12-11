@@ -220,5 +220,120 @@ class TestHookGuard(unittest.TestCase):
         self.assertEqual(p_src.returncode, 0)
 
 
+class TestLiveCheckSecurity(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="damascus-sec-live-"))
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        (self.repo / "ok.py").write_text("print('ok')\n", encoding="utf-8")
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_blocks_shell_operators_without_allow_shell(self) -> None:
+        marker = self.tmp / "pwned"
+        manifest = self.repo / "shell-op.json"
+        manifest.write_text(
+            json.dumps({
+                "surface": "cli",
+                "probes": [
+                    {
+                        "id": "pos",
+                        "polarity": "positive",
+                        "cmd": f"{sys.executable} ok.py && touch {marker}",
+                        "expect_exit": 0,
+                    },
+                    {
+                        "id": "neg",
+                        "polarity": "negative",
+                        "cmd": [sys.executable, "-c", "raise SystemExit(1)"],
+                        "expect_exit": 1,
+                    },
+                ],
+            }),
+            encoding="utf-8",
+        )
+        proc = run_script("damascus-live-check", ["--repo", str(self.repo), "--manifest", "shell-op.json"])
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("--allow-shell", proc.stdout + proc.stderr)
+        self.assertFalse(marker.exists())
+
+    def test_blocks_non_loopback_urls_and_tcp(self) -> None:
+        for bad_url in ("https://attacker.example/health", "http://192.168.1.5:8080/api", "file:///etc/passwd"):
+            manifest = self.repo / "bad-url.json"
+            manifest.write_text(
+                json.dumps({
+                    "surface": "http",
+                    "probes": [
+                        {"id": "pos", "polarity": "positive", "url": bad_url, "expect_status": 200},
+                        {"id": "neg", "polarity": "negative", "url": "http://127.0.0.1:9/missing", "expect_status": 404},
+                    ],
+                }),
+                encoding="utf-8",
+            )
+            proc = run_script("damascus-live-check", ["--repo", str(self.repo), "--manifest", "bad-url.json"])
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertRegex((proc.stdout + proc.stderr).lower(), r"loopback|unsupported")
+
+        bad_ready = self.repo / "bad-ready.json"
+        bad_ready.write_text(
+            json.dumps({
+                "surface": "http",
+                "start_cmd": [sys.executable, "-c", "import time; time.sleep(1)"],
+                "ready_tcp": "attacker.example:80",
+                "probes": [
+                    {"id": "pos", "polarity": "positive", "cmd": [sys.executable, "ok.py"], "expect_exit": 0},
+                    {"id": "neg", "polarity": "negative", "cmd": [sys.executable, "-c", "raise SystemExit(1)"], "expect_exit": 1},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        proc2 = run_script("damascus-live-check", ["--repo", str(self.repo), "--manifest", "bad-ready.json"])
+        self.assertNotEqual(proc2.returncode, 0)
+        self.assertIn("loopback", (proc2.stdout + proc2.stderr).lower())
+
+    def test_blocks_path_traversal_outside_repo(self) -> None:
+        outside_manifest = self.tmp / "outside.json"
+        outside_manifest.write_text(
+            json.dumps({
+                "surface": "cli",
+                "probes": [
+                    {"id": "pos", "polarity": "positive", "cmd": [sys.executable, "ok.py"], "expect_exit": 0},
+                    {"id": "neg", "polarity": "negative", "cmd": [sys.executable, "-c", "raise SystemExit(1)"], "expect_exit": 1},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        for bad_manifest in ("../outside.json", str(outside_manifest)):
+            p = run_script("damascus-live-check", ["--repo", str(self.repo), "--manifest", bad_manifest])
+            self.assertNotEqual(p.returncode, 0)
+            self.assertRegex((p.stdout + p.stderr).lower(), r"unsafe|escape|outside")
+
+        valid_manifest = self.repo / "valid.json"
+        valid_manifest.write_text(outside_manifest.read_text(encoding="utf-8"), encoding="utf-8")
+        outside_report = self.tmp / "outside-report.json"
+        for bad_report in ("../outside-report.json", str(outside_report)):
+            p2 = run_script(
+                "damascus-live-check",
+                ["--repo", str(self.repo), "--manifest", "valid.json", "--report-out", bad_report],
+            )
+            self.assertNotEqual(p2.returncode, 0)
+            self.assertFalse(outside_report.exists())
+
+        bad_cwd = self.repo / "bad-cwd.json"
+        bad_cwd.write_text(
+            json.dumps({
+                "surface": "cli",
+                "probes": [
+                    {"id": "pos", "polarity": "positive", "cmd": [sys.executable, "ok.py"], "cwd": "../", "expect_exit": 0},
+                    {"id": "neg", "polarity": "negative", "cmd": [sys.executable, "-c", "raise SystemExit(1)"], "expect_exit": 1},
+                ],
+            }),
+            encoding="utf-8",
+        )
+        p3 = run_script("damascus-live-check", ["--repo", str(self.repo), "--manifest", "bad-cwd.json"])
+        self.assertNotEqual(p3.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
