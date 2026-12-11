@@ -12,10 +12,10 @@ From your repo root, pinning a release tag (see [Releases](https://github.com/fo
 
 ```bash
 git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
-git -C vendor/damascus checkout v0.1.3                          # pin a release, never a moving branch
+git -C vendor/damascus checkout v0.2.0                          # pin a release, never a moving branch
 git -C vendor/damascus submodule update --init --recursive      # damascus's own pinned submodules
 ./vendor/damascus/install.sh
-git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.1.3"
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
 ```
 
 Then, in an agent session in that repo, start a feature with the orchestrator — in Claude Code, `/smithy` (or its alias `/spdd-pipeline`), or just say "let's build *feature X*" and ask for the smithy skill. Smithy runs the next stage, halts at every gate for your signoff (or runs `quench → hone` unattended with opt-in `smithy --auto-after-temper` once `temper` locks A++), and picks up where it left off on `smithy --resume`. To see what a finished run looks like before starting one, read [`examples/`](examples/): one feature's complete artifact trail through all five gates.
@@ -180,7 +180,7 @@ Each is used when present and skipped silently when not:
 | Submodule | Pin | Role |
 |-----------|-----|------|
 | [obra/superpowers](https://github.com/obra/superpowers) | v7.0.2 | process-discipline skills; KEEP-class linked at install |
-| [github/spec-kit](https://github.com/github/spec-kit) | v1.4.8 | `anvil`'s fallback templates (`templates/{spec,plan,tasks}-template.md`) when `/speckit.*` slash commands aren't registered |
+| [github/spec-kit](https://github.com/github/spec-kit) | v1.5.0 | `anvil`'s fallback templates (`templates/{spec,plan,tasks}-template.md`) when `/speckit.*` slash commands aren't registered |
 
 CI checks that each pointer sits exactly on an upstream tag and that this table names it, so a bump is always deliberate: check out the tag, update the row, note it in the changelog.
 
