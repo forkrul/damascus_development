@@ -95,6 +95,7 @@ Beyond `[P]` and `[UX]`, `tasks.md` may carry three specialized tags `anvil` ass
 - **`[HARD]`** — genuinely tricky architecture, algorithm, or performance logic. Choose the appropriate scientific search mode:
   1. **Architectural design choice → Sample-and-Select:** Dispatch 2–3 independent implementation attempts (separate subagents or models via `damascus agent-run`, no shared context), run the frozen Amber tests + hardening gates against each, keep the simplest winner.
   2. **Quantitative metric target (latency in $\text{ms}$, memory in $\text{MB}$, throughput, or mutation kill score) → Bounded Karpathy `autoresearch` Ratchet:** Freeze the Amber tests and benchmark command as the read-only harness, and run up to $N \le 5$ fixed-budget hypothesis → edit → evaluate → keep/revert (`git reset --hard`) iterations via `labcoat`. Log every iteration (`commit`, `metric`, `delta`, `status: KEEP|REVERT`, `hypothesis`) to `specs/NNN-<slug>/autoresearch-<task-id>.tsv`.
+  3. **Opt-in state-transition or algebraic `INV-NNN` invariants → Bounded Formal Model Check (`TLA+/TLC`, `Lean 4`, `Alloy`, `Z3`):** Run only when opted in (`plan.md` `Formal verification:`); never mandatory when opted out, and never silently dropped. Log tool + result in `quench-log.md` (`formal: <tool> ok (<states/theorems>)`, `formal: skipped (user opted out)`, or `formal: tool not installed` as a `Needs your call` waiver).
 
 ## Parallel Tasks (`[P]`)
 
@@ -134,7 +135,7 @@ A test that passed once has not passed. At green, run `damascus test-lock verify
 - red:   14:02  fails (collection: ImportError — step defs missing)
 - amber: 14:06  AssertionError: expected 42, got None · test-lock locked (5 files)
 - green: 14:19  diff +84/−12 across 3 files · 5 tests · test-lock verified · stable-green 3/3
-- gates: bdd-check ok · mypy ok · ruff ok · bandit ok · mutation 0 survivors (7 killed) · coverage 91% (reported)
+- gates: bdd-check ok · mypy ok · ruff ok · bandit ok · mutation 0 survivors (7 killed) · coverage 91% (reported) · formal: skipped (user opted out)
 ```
 
 The log is the pipeline's flight recorder: it proves amber happened (the failure message), keeps diffs sized for review (`hone` packs tasks into ≤400-changed-line review units — a task that lands bigger on its own is logged as anvil feedback), and records every waiver, freeze exception, and sample-and-select decision.
@@ -183,7 +184,7 @@ Quench is **complete** when:
 - [ ] All code + tests are committed
 - [ ] If the host repo ships a board/state projection (e.g. a kanban sync script), run its sync once here. Skip silently if absent. (Any post-merge sync belongs to the host repo's merge tooling, not to quench.)
 
-When complete, lead with **Needs your call** — mutation waivers, freeze exceptions, sample-and-select picks, gates recorded as not run, tasks logged as anvil feedback — or "nothing", then say:
+When complete, lead with **Needs your call** — mutation waivers, freeze exceptions, sample-and-select picks, gates recorded as not run (including `formal: tool not installed`), tasks logged as anvil feedback — or "nothing", then say:
 
 > "Quench complete: N tasks executed, M tests passing, all FRs verified, CI green. Next stage: **hone** (adversarial diff review to A++). Run it now? (y/N)"
 

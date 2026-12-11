@@ -132,11 +132,11 @@ This step runs **after** the hone gate signoff and is the last thing smithy does
 
 ## Handoff Messages
 
-After every stage exit, smithy prints the open items first, read from the artifacts, not from memory: the ones the stage's gate names (assumptions, rejected or open findings, waivers, freeze exceptions, anvil feedback, new experience entries) plus any BYPASS or OVERRIDE line in `smithy-log.md`. "Nothing" is printed too, so the user can see the list was checked.
+After every stage exit, smithy prints the open items first, read from the artifacts, not from memory: the ones the stage's gate names (assumptions, rejected or open findings, pending formal-verification opt-in choice, waivers including `formal: tool not installed`, freeze exceptions, anvil feedback, new experience entries) plus any BYPASS or OVERRIDE line in `smithy-log.md`. "Nothing" is printed too, so the user can see the list was checked.
 
 ```
 ✓ Stage <name> complete.
-  Needs your call: <each open item and where it is logged | nothing>
+  Needs your call: <each open item (pending formal-verification opt-in choice, `formal: tool not installed` waiver, etc.) and where it is logged | nothing>
   Changed: <artifact path(s)>
   Found: <one line: rating and rounds, test counts, notable findings>
   Next stage: <name> — run? (y/N)

@@ -277,10 +277,12 @@ def eval_protocol_and_model_agnosticism() -> tuple[float, list[str]]:
     score = 0.0
     notes: list[str] = []
 
+    forge_text = (SKILLS_DIR / "forge" / "SKILL.md").read_text(encoding="utf-8")
     temper_text = (SKILLS_DIR / "temper" / "SKILL.md").read_text(encoding="utf-8")
     hone_text = (SKILLS_DIR / "hone" / "SKILL.md").read_text(encoding="utf-8")
     anvil_text = (SKILLS_DIR / "anvil" / "SKILL.md").read_text(encoding="utf-8")
     quench_text = (SKILLS_DIR / "quench" / "SKILL.md").read_text(encoding="utf-8")
+    smithy_text = (SKILLS_DIR / "smithy" / "SKILL.md").read_text(encoding="utf-8")
 
     # 3.1 Stratified BLOCKING-only capture-recapture overlap + hone dual-trace test-integrity audit [5 pts]
     dual_trace_ok = (
@@ -297,17 +299,29 @@ def eval_protocol_and_model_agnosticism() -> tuple[float, list[str]]:
     else:
         notes.append("[FAIL] temper or hone missing BLOCKING overlap stratification (D_B, m_B) or hone dual-trace test-integrity audit")
 
-    # 3.2 Vacuity Check, [DELTA]/[INVARIANT] tags, and M0 Micro-Temper [5 pts]
+    # 3.2 Vacuity Check, [DELTA]/[INVARIANT] tags, M0 Micro-Temper, and opt-in formal verification [5 pts]
+    formal_opt_in_ok = (
+        "Formal verification:" in forge_text
+        and "none (default)" in forge_text
+        and "formal verification" in anvil_text.lower()
+        and "[HARD]" in anvil_text
+        and "formal verification" in temper_text.lower()
+        and "Needs your call" in temper_text
+        and "Bounded Formal Model Check" in quench_text
+        and "skipped (user opted out)" in quench_text
+        and "formal: tool not installed" in smithy_text
+    )
     if (
         "Vacuity Check" in temper_text
         and "M0 Micro-Temper" in temper_text
         and "[DELTA]" in anvil_text
         and "[INVARIANT]" in anvil_text
+        and formal_opt_in_ok
     ):
         score += 5.0
-        notes.append("[PASS] Vacuity Check, [DELTA]/[INVARIANT] classification, and M0 Micro-Temper present (5.0 pts)")
+        notes.append("[PASS] Vacuity Check, [DELTA]/[INVARIANT], M0 Micro-Temper, and opt-in formal verification contract present (5.0 pts)")
     else:
-        notes.append("[FAIL] Missing Vacuity Check, [DELTA]/[INVARIANT] tags, or M0 Micro-Temper")
+        notes.append("[FAIL] Missing Vacuity Check, [DELTA]/[INVARIANT] tags, M0 Micro-Temper, or opt-in formal verification contract")
 
     # 3.3 Composable .damascus/addenda/<stage>.md hook across all 5 stage skills + portable root discovery [5 pts]
     addenda_ok = all(

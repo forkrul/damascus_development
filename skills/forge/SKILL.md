@@ -114,6 +114,7 @@ Copy this into the new PRD file and elicit answers from the user section by sect
 - Must-not (INV-001):
 - Failure modes considered:
 - Security/privacy:
+- Formal verification: none | <tool> — <target invariants>
 
 ---
 
@@ -131,7 +132,7 @@ Copy this into the new PRD file and elicit answers from the user section by sect
 1. Read the user's raw idea once. Do not paraphrase yet.
 2. **Brownfield scan (when enhancing an existing repo):** extract domain keywords from the idea, scan only the relevant existing codebase modules plus any prior `.prd/` and `specs/` artifacts to identify existing entities, norms, safeguards, and technical risks so each feature compounds prior prompt assets instead of starting cold.
 3. Create the PRD file with the template above + the user's idea quoted verbatim at the top.
-4. Walk the 7 sections **in order**. For each section, ask 1–3 targeted questions in menu format (a/b/c/other). Lock **Scope In / Scope Out** and concrete numeric acceptance examples under Requirements before moving on.
+4. Walk the 7 sections **in order**. For each section, ask 1–3 targeted questions in menu format (a/b/c/other). Lock **Scope In / Scope Out** and concrete numeric acceptance examples under Requirements before moving on. When the feature involves state machines, concurrency, distributed protocols, retries/idempotency, or algebraic/financial invariants, explicitly present the optional formal verification choice (`none (default) | TLA+/TLC | Lean 4 | Z3/Alloy`) under Safeguards and record `Formal verification: none | <tool> — <target invariants>` in `## Safeguards`.
 5. Capture answers directly into the file as you go. Re-read after each section to confirm.
 6. End with a recap: "Here are 3 assumptions I made — please confirm or correct."
 
@@ -150,7 +151,7 @@ Copy this into the new PRD file and elicit answers from the user section by sect
 
 Forge is **complete** when ALL of the following hold:
 
-- [ ] All 7 REASONS sections have non-empty content (including explicit Non-Goals / Scope Out)
+- [ ] All 7 REASONS sections have non-empty content (including explicit Non-Goals / Scope Out and, when applicable, `Formal verification:`)
 - [ ] No `[ASSUMED]` markers remain (or the user has explicitly green-lit each)
 - [ ] PRD file is committed (or at least staged) — you are not editing in a void
 - [ ] If the host repo ships a board/state projection (e.g. a kanban sync script), run its sync once here. Skip silently if absent.

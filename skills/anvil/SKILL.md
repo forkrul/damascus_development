@@ -49,8 +49,8 @@ If the host repository defines `.damascus/addenda/anvil.md`, read it before draf
 A directory `specs/NNN-<feature-slug>/` containing:
 
 - `spec.md` — user stories, functional requirements (`FR-NNN`, each tagged `[DELTA]` for changed/new behavior that must fail against `HEAD` at Amber, or `[INVARIANT]` for preserved existing behavior verified via characterization tests), invariant safeguards (`INV-NNN` carried over from PRD `Must-not` items), success criteria (`SC-NNN` with concrete falsification conditions), assumptions, dependencies
-- `plan.md` — REASONS-Canvas-structured: one section per REASONS letter, plus a "Phases" section that lists ordered phases of work
-- `tasks.md` — task list with format `[ID] [P?] [Story] [Tag?] Description` (P = parallel-safe: touches no file another task in its phase touches, touches no shared hub — barrel/index files, router/command registries, shared schemas/types, migrations, config/lockfiles, `conftest.py`, `install.sh`, `CHANGELOG.md` — and needs no other unchecked task in that phase; Story = which user story it belongs to; optional tags: `[UX]` browser-facing → Playwright in quench, `[REFACTOR]` changes existing behavior-bearing code and `[INVARIANT]` must leave it unchanged → characterization tests first, `[HARD]` genuinely tricky → quench's sample-and-select or bounded autoresearch ratchet). Each task declares **all** files to touch, `Satisfies: FR-NNN[, INV-NNN]` linkage, and `Gate:` criteria; isolate shared-hub wiring into a sequential prep or join task.
+- `plan.md` — REASONS-Canvas-structured: one section per REASONS letter (carrying any PRD `Formal verification:` choice into `Norms`/`Safeguards`), plus a "Phases" section that lists ordered phases of work
+- `tasks.md` — task list with format `[ID] [P?] [Story] [Tag?] Description` (P = parallel-safe: touches no file another task in its phase touches, touches no shared hub — barrel/index files, router/command registries, shared schemas/types, migrations, config/lockfiles, `conftest.py`, `install.sh`, `CHANGELOG.md` — and needs no other unchecked task in that phase; Story = which user story it belongs to; optional tags: `[UX]` browser-facing → Playwright in quench, `[REFACTOR]` changes existing behavior-bearing code and `[INVARIANT]` must leave it unchanged → characterization tests first, `[HARD]` genuinely tricky → quench's sample-and-select, bounded autoresearch ratchet, or opted-in bounded formal model check). Each task declares **all** files to touch, `Satisfies: FR-NNN[, INV-NNN]` linkage, and `Gate:` criteria; isolate shared-hub wiring into a sequential prep or join task.
 
 **Task sizing budget:** cut every task so its implementation diff stays under **~400 changed lines** — the largest unit `hone`'s reviewers (or any reviewer, especially local models) can inspect reliably. A task you can't describe in one sentence, or that touches more than a handful of files, gets split. Quench logs actual diff sizes per task; oversized tasks come back as anvil feedback.
 
@@ -106,8 +106,8 @@ If `vendor/spec-kit/` is empty, the submodule is not initialized — run `git su
 **Adaptation rules when filling the templates:**
 
 - `spec.md`: keep user stories, `FR-NNN` functional requirements (tagged `[DELTA]` or `[INVARIANT]`), `INV-NNN` safeguard invariants, and `SC-NNN` success criteria. Every FR must trace to a user story; every SC must name how it is verified and what single-line mutation or stub would falsify it (non-vacuity).
-- `plan.md`: replace the template's technical-context body with the 7-section REASONS Canvas (Requirements, Entities, Approach, Structure, Operations, Norms, Safeguards) followed by ordered Phases.
-- `tasks.md`: keep spec-kit's `T001`-style IDs and `[P]` parallel markers; add `[Story]` linkage, the optional `[UX]`/`[REFACTOR]`/`[INVARIANT]`/`[HARD]` tags, and a `Satisfies: FR-NNN[, INV-NNN]` + `Gate:` line per task.
+- `plan.md`: replace the template's technical-context body with the 7-section REASONS Canvas (Requirements, Entities, Approach, Structure, Operations, Norms, Safeguards — carrying the PRD's `Formal verification:` choice into `Norms`/`Safeguards`) followed by ordered Phases.
+- `tasks.md`: keep spec-kit's `T001`-style IDs and `[P]` parallel markers; add `[Story]` linkage, the optional `[UX]`/`[REFACTOR]`/`[INVARIANT]`/`[HARD]` tags (emitting `[HARD]` tasks naming the bounded formal model check and target `INV-NNN` when opted in), and a `Satisfies: FR-NNN[, INV-NNN]` + `Gate:` line per task.
 
 ## Refusal Behavior
 
@@ -128,7 +128,7 @@ Anvil is **complete** when:
 - [ ] Each FR and `INV-NNN` safeguard in `spec.md` maps to at least one task in `tasks.md`, and brownfield FRs are tagged `[DELTA]` or `[INVARIANT]`
 - [ ] Each task in `tasks.md` declares its full file list (no `[P]` on tasks touching shared hubs or overlapping files) and `Satisfies:` + `Gate:` linkage
 - [ ] Tasks are sized for a ≤400-changed-line diff; behavior-changing tasks tagged `[REFACTOR]`, preserved-behavior tasks `[INVARIANT]`, genuinely tricky ones `[HARD]`
-- [ ] `plan.md` REASONS Canvas is complete (all 7 sections non-empty)
+- [ ] `plan.md` REASONS Canvas is complete (all 7 sections non-empty, carrying `Formal verification:` into `Norms`/`Safeguards` and opted-in bounded formal model checks as `[HARD]` tasks)
 - [ ] All artifacts are committed (or at least staged)
 - [ ] If the host repo ships a board/state projection (e.g. a kanban sync script), run its sync once here. Skip silently if absent.
 

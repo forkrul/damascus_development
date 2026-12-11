@@ -46,7 +46,7 @@ stateDiagram-v2
     Finish --> [*]: FINISH line in smithy-log.md
 ```
 
-Between two states smithy always halts (except when opt-in `--auto-after-temper` advances past a clean `quench` exit into `hone` after `temper` locks A++), and enforces a 6th gate: halting and logging `STALL:` after 3 consecutive identical failing attempts. The handoff leads with **Needs your call** — waivers, freeze exceptions, rejected or open findings, unconfirmed assumptions, bypasses — before **Changed** and **Found**. Inside a stage it does not stop: a finished quench task or review round is not a gate.
+Between two states smithy always halts (except when opt-in `--auto-after-temper` advances past a clean `quench` exit into `hone` after `temper` locks A++), and enforces a 6th gate: halting and logging `STALL:` after 3 consecutive identical failing attempts. The handoff leads with **Needs your call** — waivers (including `formal: tool not installed`), pending formal-verification opt-in choices, freeze exceptions, rejected or open findings, unconfirmed assumptions, bypasses — before **Changed** and **Found**. Inside a stage it does not stop: a finished quench task or review round is not a gate.
 
 Source: [`skills/smithy/SKILL.md`](https://github.com/forkrul/damascus_development/blob/master/skills/smithy/SKILL.md)
 
@@ -114,7 +114,11 @@ stateDiagram-v2
 
 Quench re-runs every amber and green an agent reports before it counts; the agent's
 report is a claim, not evidence. Test agents never write implementation, and the
-implementer never edits tests. When every task is done, the FR ↔ test traceability sweep
+implementer never edits tests. `[HARD]` tasks choose between sample-and-select, bounded
+Karpathy `autoresearch`, or (only when explicitly opted in via `forge`/`plan.md`) a 3rd
+mode — **Bounded Formal Model Check** (`TLA+/TLC`, `Lean 4`, `Alloy`, `Z3`) logged in
+`quench-log.md` as `formal: <tool> ok (<states/theorems>)`, `formal: skipped (user opted out)`,
+or `formal: tool not installed`. When every task is done, the FR ↔ test traceability sweep
 must report no untested FR.
 
 Source: [`skills/quench/SKILL.md`](https://github.com/forkrul/damascus_development/blob/master/skills/quench/SKILL.md)
