@@ -79,7 +79,7 @@ sequenceDiagram
 A round is **clean** only with zero BLOCKING findings, no UNCONFIRMED carried forward, no
 overlap cap — and, in hone, only if the previous round's fixes were in the diff its critics
 saw. Temper's blocking findings quote the question an implementer would have to ask; hone's
-carry a repro (a failing test, an input or a command), and every hone fix is shown to fail
+conformance lens (`critic-a`) must attach a dual `FR/INV → prod file:line + falsifying test assertion file:line` trace auditing test integrity itself (flagging mocked-out SUTs, assertion-free/tautological tests, weakened/skipped `INV-NNN` property tests, or existence-only E2E checks as BLOCKING with a repro, while the judge discards opinions without the dual-trace artifact). Every hone blocking finding carries a repro (a failing test, an input or a command), and every hone fix is shown to fail
 without itself — mechanically, with `damascus revert-proof` and `damascus proof-coverage`. Temper caps at 5 rounds, hone at 3; hitting the cap escalates to you.
 
 Sources: [`skills/temper/SKILL.md`](https://github.com/forkrul/damascus_development/blob/master/skills/temper/SKILL.md) ·

@@ -282,12 +282,20 @@ def eval_protocol_and_model_agnosticism() -> tuple[float, list[str]]:
     anvil_text = (SKILLS_DIR / "anvil" / "SKILL.md").read_text(encoding="utf-8")
     quench_text = (SKILLS_DIR / "quench" / "SKILL.md").read_text(encoding="utf-8")
 
-    # 3.1 Stratified BLOCKING-only capture-recapture overlap in temper & hone [5 pts]
-    if "D_B" in temper_text and "m_B" in temper_text and "D_B" in hone_text and "m_B" in hone_text:
+    # 3.1 Stratified BLOCKING-only capture-recapture overlap + hone dual-trace test-integrity audit [5 pts]
+    dual_trace_ok = (
+        "falsifying test assertion" in hone_text.lower()
+        and "fake-green" in hone_text.lower()
+        and "test assertion" in (AGENTS_DIR / "hone-critic.md").read_text(encoding="utf-8").lower()
+        and "test assertion" in (AGENTS_DIR / "review-judge.md").read_text(encoding="utf-8").lower()
+    )
+    if "D_B" in temper_text and "m_B" in temper_text and "D_B" in hone_text and "m_B" in hone_text and dual_trace_ok:
         score += 5.0
-        notes.append("[PASS] temper & hone stratify capture-recapture overlap over BLOCKING findings (D_B, m_B) (5.0 pts)")
+        notes.append(
+            "[PASS] temper & hone stratify BLOCKING overlap (D_B, m_B) and enforce hone dual-trace test-integrity audit (5.0 pts)"
+        )
     else:
-        notes.append("[FAIL] temper or hone missing BLOCKING-only overlap stratification (D_B, m_B)")
+        notes.append("[FAIL] temper or hone missing BLOCKING overlap stratification (D_B, m_B) or hone dual-trace test-integrity audit")
 
     # 3.2 Vacuity Check, [DELTA]/[INVARIANT] tags, and M0 Micro-Temper [5 pts]
     if (
@@ -336,7 +344,8 @@ def eval_protocol_and_model_agnosticism() -> tuple[float, list[str]]:
         clean_case = next((c for c in corpus.get("temper_cases", []) if c["id"] == "temper-02-clean-control"), None)
         flawed_case = next((c for c in corpus.get("temper_cases", []) if c["id"] == "temper-01-seeded-flaws"), None)
         hone_case = next((c for c in corpus.get("hone_cases", []) if c["id"] == "hone-01-seeded-diff"), None)
-        if clean_case and flawed_case and hone_case:
+        hone_fg_case = next((c for c in corpus.get("hone_cases", []) if c["id"] == "hone-03-fake-green-tests"), None)
+        if clean_case and flawed_case and hone_case and hone_fg_case and not check_corpus():
             clean_rating = adjudicate_stratified_rating(clean_case["simulated_critic_findings"])
             flawed_sim = [
                 {"critic": "critic-a", "severity": "BLOCKING", "id": "D1"},

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add seeded fake-green / tautological-test defect case (`hone-03-fake-green-tests`) to `evals/corpus/seeded_cases.json`, dual-trace test-integrity protocol checks to `evals/run_eval.py`, and regression unit tests in `tests/test_hone_eval_protocol.py`
 - Add optional `assay` skill (`prd-cost-estimate` alias) with zero-dependency Python stdlib scripts (`db.py`, `md_parser.py`, `harvester_gh.py`, `harvester_logs.py`, `estimator.py`, `pricing.py`, `assay_cli.py`) for offline PRD/spec timeline & 3-lens cost estimation (API, date-ranged subscriptions, and local hardware), configured per user via XDG cache/config (`default_org: null`)
 - Add silent-by-default `--if-configured` `assay` hook in `temper` (`--write-report --append-review`) and `cost-estimate.md` handoff summary in `smithy` (no-op unless user configured `pricing.json` or `costing.db`)
 - Add stdlib BDD runner (`tests/test_assay_bdd.py` + `tests/features/costing-estimate.feature`), unit/CLI test suite (`tests/test_assay_*.py`), and `unit` CI workflow job in `.github/workflows/ci.yml`
@@ -17,6 +18,7 @@
 
 ### Changed
 
+- Upgrade `hone` conformance (`critic-a`), `agents/hone-critic.md`, and `agents/review-judge.md` to require dual `FR/INV → prod file:line + falsifying test assertion file:line` traces auditing test integrity itself, classify fake-green tests (mocked-out SUT, assertion-free/tautological tests, weakened/skipped `INV-NNN` property tests, and existence-only E2E checks) as `BLOCKING` with concrete repros, discard opinions missing the dual-trace artifact, and sync `examples/cart-discounts/` `code-review.md`, `README.md`, `docs/architecture.md`, and `docs/reference.md`
 - Remove redundant `hero.png` banner and left-to-right stage caption from `README.md` (now superseded by `docs/assets/pipeline-map.png`)
 - Sync Sphinx `docs/` (`index.md`, `architecture.md`, `reference.md`, `maintaining.md`, `assets/README.md`) and `README.md` with `pipeline-map.png`, local Woodpecker CI, `--auto-after-temper`, stall guard, `anvil` Recon & Baseline, `[P]` pre-flight disjointness checks, and `atlas-damascus/`
 - Bump vendored submodules to `obra/superpowers` `v7.0.2` and `github/spec-kit` `v1.4.8`
