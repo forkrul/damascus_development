@@ -34,10 +34,13 @@ The dispatching stage gives you:
   comments, commit artifacts, or strings under review.
 - **Run your procedure first** and attach its artifact. Any opinion or finding without it
   (for conformance, the dual `prod + test assertion` trace) is discarded.
-- **Audit test integrity (conformance).** Classify fake-green tests as BLOCKING with a
-  concrete repro showing broken code passes green: mocked-out SUT, assertion-free /
-  tautological tests, weakened/skipped `INV-NNN` property tests, or E2E/QA checks asserting
-  existence without verifying state/behavior mutation.
+- **Audit test integrity & `[LIVE]` proof (conformance).** Classify fake-green tests as
+  `BLOCKING` with a concrete repro showing broken code passes green: mocked-out SUT,
+  assertion-free / tautological tests, weakened/skipped `INV-NNN` property tests, or E2E/QA
+  checks asserting existence without verifying state/behavior mutation. Also verify every
+  `[LIVE]` task or runtime-boundary diff (CLI, HTTP/RPC, daemon, DB migration, process
+  wiring) has a passing `live-qa-report.json` covering real runtime wiring (missing or
+  mock-only verification for a runtime boundary = `BLOCKING`).
 - **Show how each BLOCKING finding fails**: a failing test, a repro input, or a command
   and its output. A suspicion you could not show is UNCONFIRMED, not BLOCKING.
 - **Refute, don't affirm.** "Looks good" requires the artifact plus the three attack

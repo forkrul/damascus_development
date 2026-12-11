@@ -398,7 +398,7 @@ usage() {
   cat <<'EOF'
 usage:
   install.sh [--install | --uninstall | --verify | --print-root] [--all-harnesses] [--dry-run]
-  install.sh <agent-run | revert-proof | proof-coverage | test-lock | bdd-check | hook-guard | upgrade-consumers | eval> [args...]
+  install.sh <agent-run | revert-proof | proof-coverage | test-lock | bdd-check | hook-guard | live-check | upgrade-consumers | eval> [args...]
 
 Run from the CONSUMER repo root (not from inside damascus).
 
@@ -416,6 +416,7 @@ Subcommands (model-agnostic CLI harnesses):
   test-lock          lock/verify SHA-256 Amber test freeze manifest (.damascus/locks/)
   bdd-check          verify .feature files are bound to executable step definitions
   hook-guard         opt-in PreToolUse hook blocking edits to vendor/damascus/ and locked tests
+  live-check         execute positive+negative non-UX live runtime probes with clean teardown
   upgrade-consumers  inspect or upgrade downstream Damascus consumer repositories
   eval               run Damascus meta-autoresearch benchmark harness
 EOF
@@ -424,7 +425,7 @@ EOF
 main() {
   local mode=install arg sub
   case "${1:-}" in
-    agent-run|revert-proof|proof-coverage|test-lock|bdd-check|hook-guard|upgrade-consumers)
+    agent-run|revert-proof|proof-coverage|test-lock|bdd-check|hook-guard|live-check|upgrade-consumers)
       sub=$1; shift
       exec python3 "$DAMASCUS_ROOT/scripts/damascus-$sub" "$@" ;;
     eval)

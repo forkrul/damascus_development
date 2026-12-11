@@ -1,0 +1,77 @@
+{
+  "all_passed": true,
+  "surface_coverage_ok": true,
+  "surfaces": {
+    "damascus-cli": {
+      "positive": 2,
+      "negative": 1,
+      "passed": 3,
+      "failed": 0,
+      "ok": true
+    }
+  },
+  "total": 3,
+  "passed_count": 3,
+  "failed_count": 0,
+  "duration_ms": 139.87,
+  "lifecycle_errors": [],
+  "polarity_errors": [],
+  "results": [
+    {
+      "id": "live-check-help",
+      "surface": "damascus-cli",
+      "polarity": "positive",
+      "kind": "cmd",
+      "command": [
+        "./install.sh",
+        "live-check",
+        "--help"
+      ],
+      "exit_code": 0,
+      "http_status": null,
+      "duration_ms": 63.15,
+      "passed": true,
+      "reason": "Passed (positive, exit 0).",
+      "stdout_excerpt": "usage: damascus-live-check [-h] [--manifest MANIFEST] [--repo REPO]\n                           [--report-out REPORT_OUT] [--timeout TIMEOUT]\n                           [--ready-timeout READY_TIMEOUT] [--allow-shell]\n                           [--id ID] [--surface SURFACE] [--polarity POLARITY]\n                           [--cmd CMD] [--url URL] [--expect-exit EXPECT_EXIT]\n                           [--expect-status EXPECT_STATUS]\n                           [--expect-stdout-regex EXPECT_STDOUT_REG...[truncated]",
+      "stderr_excerpt": ""
+    },
+    {
+      "id": "print-root-ok",
+      "surface": "damascus-cli",
+      "polarity": "positive",
+      "kind": "cmd",
+      "command": [
+        "./install.sh",
+        "--print-root"
+      ],
+      "exit_code": 0,
+      "http_status": null,
+      "duration_ms": 3.91,
+      "passed": true,
+      "reason": "Passed (positive, exit 0).",
+      "stdout_excerpt": "/workspace\n",
+      "stderr_excerpt": ""
+    },
+    {
+      "id": "rejects-single-polarity",
+      "surface": "damascus-cli",
+      "polarity": "negative",
+      "kind": "cmd",
+      "command": [
+        "./install.sh",
+        "live-check",
+        "--id",
+        "pos-only",
+        "--cmd",
+        "python3 -c 'print(1)'"
+      ],
+      "exit_code": 1,
+      "http_status": null,
+      "duration_ms": 72.27,
+      "passed": true,
+      "reason": "Passed (negative, exit 1).",
+      "stdout_excerpt": "[PASS:POSITIVE] default/pos-only (11.05 ms): Passed (positive, exit 0).\n",
+      "stderr_excerpt": "[FAIL:GATE] Surface 'default' missing mandatory negative probe(s).\n"
+    }
+  ]
+}

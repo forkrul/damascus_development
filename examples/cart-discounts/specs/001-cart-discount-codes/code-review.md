@@ -31,7 +31,7 @@ Review units, packed in task order from quench-log.md diff sizes (≤400 changed
 - Blocking Overlap (m_B / D_B): 0/0 in every unit (N/A — D_B = 0)
 - Units: U1 clean (carried check settled) · U2 clean · U3 clean — each pass 1 of 2
 - Rating: A+ (every unit at clean pass 1 of 2)
-- Round-1 fix review: conformance produced the dual trace `FR-005 → prod src/shop/discounts/router.py:38–74 + falsifying test assertion tests/api/test_discount_router.py:84` (`assert resp.status_code == 404` against real session middleware, no fake-green mock/tautology) and confirmed the dependency now sits on the router, not per route, so a future route cannot omit it; security re-ran the `cart_id` walk for both routes and re-ran `damascus revert-proof` independently (`[PASS:RED]`); simplicity proposed nothing further to delete and attached its empty deletion list with reasoning.
+- Round-1 fix review: conformance produced the dual trace `FR-005 → prod src/shop/discounts/router.py:38–74 + falsifying test assertion tests/api/test_discount_router.py:84` (`assert resp.status_code == 404` against real session middleware, no fake-green mock/tautology), confirmed `specs/001-cart-discount-codes/live-qa-report.json` passed `[LIVE]` HTTP router probes for T004 (`2/2` positive+negative), and confirmed the dependency now sits on the router, not per route, so a future route cannot omit it; security re-ran the `cart_id` walk for both routes and re-ran `damascus revert-proof` independently (`[PASS:RED]`); simplicity proposed nothing further to delete and attached its empty deletion list with reasoning.
 
 ## Round 3 — 2026-03-11 12:10
 - Units reviewed: U1–U3 (none done yet — each had one clean review); no fixes since round 2

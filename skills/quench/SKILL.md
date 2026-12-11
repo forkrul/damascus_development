@@ -8,7 +8,7 @@ effort: high
 
 ## Overview
 
-Quenches the A++-tempered spec triplet into working, tested code. This is the **execution stage**: BDD scenarios first, then red-amber-green TDD per task, with Playwright for any UX-tagged work. Output: passing tests + implementation + green CI, hardened by the gates below and handed to `hone` for adversarial diff review.
+Quenches the A++-tempered spec triplet into working, tested code. This is the **execution stage**: BDD scenarios first, then red-amber-green TDD per task, with Playwright for `[UX]` tasks and `damascus live-check` for `[LIVE]` runtime-boundary tasks. Output: passing tests + implementation + live QA + green CI, hardened by the gates below and handed to `hone` for adversarial diff review.
 
 `damascus <cmd>` below means the damascus checkout's `install.sh <cmd>` — from a consumer repo root usually `vendor/damascus/install.sh <cmd>`, inside damascus itself `./install.sh <cmd>`. No global `damascus` command is installed.
 
@@ -17,7 +17,8 @@ Quenches the A++-tempered spec triplet into working, tested code. This is the **
 **Save artifacts to:**
 - BDD: `tests/features/<feature-slug>.feature` (Gherkin)
 - Unit/integration tests: per project convention
-- Playwright (if UX): `tests/e2e/<feature-slug>.spec.ts`
+- Playwright (if `[UX]`): `tests/e2e/<feature-slug>.spec.ts`
+- Live runtime QA (if `[LIVE]`): `specs/NNN-<feature-slug>/live-checks.json` & `live-qa-report.json`
 - Cycle log: `specs/NNN-<feature-slug>/quench-log.md` (append-only, one entry per task)
 
 ## When to use
@@ -77,19 +78,15 @@ For each user story in `spec.md`:
 5. **Drop into TDD per task** in `tasks.md`: each unit-level task gets red-amber-green. Where a spec Safeguard (`INV-NNN`) or SC states an invariant ("must never…", "always…"), encode it as a **property-based test** (e.g. Python `hypothesis`, TypeScript `fast-check`, Rust `proptest`) alongside example tests — feeding minimal shrunk counterexamples back on failure.
 6. **Re-run `damascus bdd-check` and the BDD scenario** when all tasks are green — it must pass end-to-end.
 
-## Playwright Trigger (UX tasks)
+## Live QA Triggers (`[UX]` Playwright & `[LIVE]` Runtime Probes)
 
-If a task in `tasks.md` is tagged `[UX]` or touches `frontend/`, `web/`, or `ui/`:
-
-1. Write a Playwright `.spec.ts` covering the user flow as a real browser interaction
-2. Apply red-amber-green to the Playwright spec just like unit tests
-3. Run in both Firefox and Chromium (per `playwright-e2e-tester` agent convention)
-
-If no task is UX-tagged, skip Playwright. Don't add E2E tests speculatively.
+- **`[UX]` (tasks tagged `[UX]` or touching `frontend/`, `web/`, or `ui/`):** Write a Playwright `.spec.ts` covering the user flow as a real browser interaction, apply red-amber-green, and run in both Firefox and Chromium (per `playwright-e2e-tester`).
+- **`[LIVE]` (tasks tagged `[LIVE]` or introducing/modifying a CLI entrypoint, HTTP/RPC server, daemon/worker, DB migration, or container/process wiring):** Execute `damascus live-check` (`--manifest specs/NNN-<slug>/live-checks.json --report-out specs/NNN-<slug>/live-qa-report.json`) against the real process/CLI/ephemeral service — **no mock-only substitutes**, and **both positive (`happy-path`) and negative (`error/refusal-path`) probes** per surface. Record `live-qa: ok (<N> probes, <report path>)` in `quench-log.md`.
+- **Neither `[UX]` nor `[LIVE]`:** Skip Playwright and `live-check` without speculative E2E tests, and record `live-qa: skipped (no [LIVE]/[UX] tasks)` explicitly in `quench-log.md`.
 
 ## Task Tags & In-Pipeline Karpathy `autoresearch`
 
-Beyond `[P]` and `[UX]`, `tasks.md` may carry three specialized tags `anvil` assigns:
+Beyond `[P]`, `[UX]`, and `[LIVE]`, `tasks.md` may carry three specialized tags `anvil` assigns:
 
 - **`[REFACTOR]` / `[INVARIANT]`** — the task changes or preserves existing behavior-bearing code. Before touching production code, write **characterization (golden-master) tests** pinning current observable behavior (`GREEN` on `HEAD`), lock them via `damascus test-lock lock`, and verify they remain `GREEN` after the change (plus Red → Amber → Green for any `[DELTA]` requirements).
 - **`[HARD]`** — genuinely tricky architecture, algorithm, or performance logic. Choose the appropriate scientific search mode:
@@ -135,7 +132,7 @@ A test that passed once has not passed. At green, run `damascus test-lock verify
 - red:   14:02  fails (collection: ImportError — step defs missing)
 - amber: 14:06  AssertionError: expected 42, got None · test-lock locked (5 files)
 - green: 14:19  diff +84/−12 across 3 files · 5 tests · test-lock verified · stable-green 3/3
-- gates: bdd-check ok · mypy ok · ruff ok · bandit ok · mutation 0 survivors (7 killed) · coverage 91% (reported) · formal: skipped (user opted out)
+- gates: bdd-check ok · mypy ok · ruff ok · bandit ok · mutation 0 survivors (7 killed) · coverage 91% (reported) · live-qa: skipped (no [LIVE]/[UX] tasks) · formal: skipped (user opted out)
 ```
 
 The log is the pipeline's flight recorder: it proves amber happened (the failure message), keeps diffs sized for review (`hone` packs tasks into ≤400-changed-line review units — a task that lands bigger on its own is logged as anvil feedback), and records every waiver, freeze exception, and sample-and-select decision.
@@ -164,7 +161,7 @@ For a non-Python host, dispatch a general subagent with the corresponding agent 
 - **Don't add tests beyond what tasks.md specifies.** Speculative test coverage is bloat. If you find a gap, edit `tasks.md` first (Golden Rule), then add the test.
 - **Don't write implementation code without a failing test in front of you.** No exceptions. If you find yourself about to "just add this small thing", stop and write the test first.
 - **Don't dispatch all the agents at once.** The cycle inside a task is sequential, and only `[P]` tasks run side by side, each in its own worktree and merged one at a time (see Parallel Tasks). Never run a task in parallel with a task anvil didn't tag `[P]`.
-- **Don't mark a task complete until BDD + unit tests + (Playwright, if UX) all pass.** Partial green is not green.
+- **Don't mark a task complete until BDD + unit tests + (`[UX]` Playwright / `[LIVE]` `damascus live-check`, when tagged) all pass.** Partial green is not green.
 
 ## Refusal Behavior
 
@@ -177,7 +174,7 @@ Quench is **complete** when:
 - [ ] Every task in `tasks.md` is checked off
 - [ ] BDD scenarios for every user story pass
 - [ ] Unit/integration tests for every FR pass (traceability check reports no UNTESTED FR)
-- [ ] Playwright tests pass (if any UX tasks existed)
+- [ ] Live QA passes (Playwright if `[UX]`; `damascus live-check` with `live-qa-report.json` if `[LIVE]`; else logged `live-qa: skipped`)
 - [ ] Hardening gates passed per task (static, mutation-or-waiver, stable-green 3/3)
 - [ ] `quench-log.md` has a red/amber/green entry for every task
 - [ ] Host repo checks / configured CI are green (if present)

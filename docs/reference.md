@@ -183,6 +183,47 @@ Fails when any production file changed between `--base-ref` and `--fix-ref` (def
 damascus proof-coverage --base-ref HEAD~3 --report specs/001-x/revert-proof.json
 ```
 
+### `live-check`
+
+Executes real-process CLI or loopback HTTP runtime probes for `[LIVE]` tasks, enforcing
+**both positive (`happy-path`) and negative (`error/refusal-path`) probes per runtime
+surface** so a stub returning `200 OK` or exit `0` unconditionally fails the gate.
+
+```bash
+damascus live-check --manifest specs/001-x/live-checks.json --report-out specs/001-x/live-qa-report.json
+damascus live-check --id cli-ok --cmd "python3 -m app --ok" --expect-exit 0 \
+  --neg-id cli-bad --neg-cmd "python3 -m app --bad" --neg-expect-exit 2 \
+  --report-out specs/001-x/live-qa-report.json
+```
+
+```json
+{
+  "surface": "api-server",
+  "setup_cmd": ["python3", "-m", "app.db_init"],
+  "start_cmd": ["python3", "-m", "app.server", "--port", "8765"],
+  "ready_url": "http://127.0.0.1:8765/health",
+  "ready_timeout_s": 10.0,
+  "teardown_cmd": ["python3", "-m", "app.cleanup"],
+  "probes": [
+    {"id": "items-ok", "polarity": "positive", "url": "http://127.0.0.1:8765/items", "expect_status": 200, "expect_stdout_regex": "items"},
+    {"id": "missing-404", "polarity": "negative", "url": "http://127.0.0.1:8765/missing", "expect_status": 404, "expect_stdout_regex": "not_found"}
+  ]
+}
+```
+
+- **Ephemeral lifecycle & zero orphan processes:** Optional `setup_cmd`, background
+  `start_cmd` (started in its own session via `start_new_session=True`), readiness polling
+  (`ready_url`, `ready_tcp`, or `ready_cmd`), and `teardown_cmd`; `finally:` terminates the
+  entire process group (`SIGTERM` then `SIGKILL`) even when a probe fails or times out.
+- **Security defaults:** `shell=False` by default (argv list or `shlex.split`, opt-in
+  `--allow-shell`), loopback-only HTTP/TCP validation (`127.0.0.1`, `localhost`, `::1`),
+  `--repo` path containment for `--manifest`, `--report-out`, and `cwd`, and bounded
+  `--timeout` (`0 < timeout <= 600` s, default `30` s).
+- **Evidence report (`--report-out`):** Records `all_passed`, `surface_coverage_ok`, per-surface
+  positive/negative counts, `duration_ms` (SI `ms`), command/URL, exit/HTTP status,
+  `polarity`, and truncated `stdout_excerpt` / `stderr_excerpt`. Exits `0` only when all
+  probes pass and every surface has at least one positive and one negative probe; otherwise `1`.
+
 ## Deterministic hooks and policies (opt-in)
 
 Prose instructions in `AGENTS.md` / `SKILL.md` are non-deterministic. Where a consumer repo

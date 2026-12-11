@@ -198,6 +198,44 @@ check "proof-coverage confirms 100% of changed production files have RED revert-
     --fix-ref "HEAD" \
     --report "$REPORT_JSON"
 
+# 4b. Live runtime QA gate (positive + negative probes; missing-negative rejected)
+cat > "$TMP_PROJECT/specs/001-coupon-pricing/live-checks.json" <<'EOF'
+{
+  "surface": "coupon-cli",
+  "probes": [
+    {
+      "id": "coupon-happy",
+      "polarity": "positive",
+      "cmd": ["python3", "-c", "from decimal import Decimal; from src.pricing import apply_coupon; print(apply_coupon(Decimal('100.00'), 15))"],
+      "expect_exit": 0,
+      "expect_stdout_regex": "^85\\.00$"
+    },
+    {
+      "id": "coupon-invalid-pct",
+      "polarity": "negative",
+      "cmd": ["python3", "-c", "from decimal import Decimal; from src.pricing import apply_coupon; apply_coupon(Decimal('100.00'), 120)"],
+      "expect_exit": 1,
+      "expect_stderr_regex": "ValueError"
+    }
+  ]
+}
+EOF
+LIVE_REPORT="$TMP_PROJECT/specs/001-coupon-pricing/live-qa-report.json"
+check "live-check passes positive+negative runtime probes and writes JSON report" \
+    damascus live-check \
+    --repo "$TMP_PROJECT" \
+    --manifest "specs/001-coupon-pricing/live-checks.json" \
+    --report-out "specs/001-coupon-pricing/live-qa-report.json"
+check "live-qa-report.json records all_passed=true and SI duration_ms" \
+    bash -c "grep -q '\"all_passed\": true' '$LIVE_REPORT' && grep -q '\"duration_ms\"' '$LIVE_REPORT'"
+if damascus live-check --repo "$TMP_PROJECT" --id pos-only --cmd "python3 -c 'print(1)'" --expect-exit 0 >/dev/null 2>&1; then
+    echo "  [FAIL] live-check should fail without negative probe"
+    fail=$((fail + 1))
+else
+    echo "  [PASS] live-check rejects single-polarity probe without negative pair"
+    pass=$((pass + 1))
+fi
+
 # A consumer is re-linked with its own vendor/damascus installer; a symlink escaping the repo is
 # skipped unless --allow-external-installer is passed, and a repo without vendor/damascus is skipped.
 BARE_PROJECT="$(mktemp -d)"
