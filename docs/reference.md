@@ -256,6 +256,36 @@ present, before it starts:
 Addenda are plain Markdown instructions that the stage applies alongside its own; the
 skill pages say exactly where each one is read.
 
+### Opt-in formal verification recipe
+
+For state machines, concurrency, distributed protocols, retries/idempotency, or
+algebraic/financial invariants, `forge` offers an explicit opt-in choice
+(`none (default) | TLA+/TLC | Lean 4 | Z3/Alloy`) recorded in `## Safeguards`
+(`Formal verification: ...`), `anvil` carries it into `plan.md` (`Norms`/`Safeguards`)
+and `[HARD]` tasks in `tasks.md`, `temper` (`critic-b`) checks the bounded criteria (or
+surfaces an unrecorded concurrency/protocol choice under `Needs your call`), and `quench`
+runs the 3rd `[HARD]` mode (**Bounded Formal Model Check**), logging
+`formal: <tool> ok (<states/theorems>)`, `formal: skipped (user opted out)`, or
+`formal: tool not installed` (surfaced by `smithy` under `Needs your call`).
+
+A repository that routinely uses `TLA+/TLC` or `Lean 4` can standardize its bounds and
+commands via stage addenda:
+
+```markdown
+<!-- .damascus/addenda/temper.md -->
+- When `plan.md` opts into `TLA+/TLC` or `Lean 4`, verify `critic-b` checks:
+  1. State variables, `Init`, `Next`, and target `INV-NNN` safety/liveness formulas are named.
+  2. TLC bound (`MaxSetSize`, worker/message count) or Lean 4 theorem module path is stated before `quench`.
+```
+
+```markdown
+<!-- .damascus/addenda/quench.md -->
+- For opted-in `[HARD]` formal tasks:
+  - TLA+/TLC: run `tlc -deadlock -workers auto specs/NNN-<slug>/formal/*.tla` (<= 120 s bound) and log `formal: TLA+/TLC ok (<N> distinct states)`.
+  - Lean 4: run `lake build` on the proof module and log `formal: Lean 4 ok (<N> theorems)` (zero `sorry`).
+  - If the binary is absent locally, log `formal: tool not installed` (waiver for `Needs your call`).
+```
+
 ## Experience: `.damascus/experience.md`
 
 Addenda hold rules that apply to every feature. Experience holds lessons that apply only when a
@@ -299,7 +329,7 @@ records one.
 
 **J_damascus** adds up four deterministic components: the smoke test (25), the
 mechanized gates against seeded defects (35), protocol and model-agnosticism invariants
-(25, including `hone` dual-trace `prod + test assertion` conformance and fake-green test-integrity contracts across `skills/hone/SKILL.md`, `agents/hone-critic.md`, and `agents/review-judge.md`) and a prompt-size budget (15: agents ≤ 150 lines, stage skills ≤ 260). CI fails
+(25, including opt-in formal verification contract checks and `hone` dual-trace `prod + test assertion` conformance and fake-green test-integrity contracts across `skills/hone/SKILL.md`, `agents/hone-critic.md`, and `agents/review-judge.md`) and a prompt-size budget (15: agents ≤ 150 lines, stage skills ≤ 260). CI fails
 below 95. [`evals/program.md`](https://github.com/forkrul/damascus_development/blob/master/evals/program.md)
 is the keep/revert protocol for improving the skills against it.
 

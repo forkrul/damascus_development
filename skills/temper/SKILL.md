@@ -63,7 +63,7 @@ Dispatch **3 `temper-critic` agents in parallel** (plus optional `critic-d` if d
 | Critic | Lens | Active procedure (mandatory, artifact attached) | Hunts for |
 |--------|------|------------------------------------------------|-----------|
 | **Completeness** (`critic-a`) | ambiguity & gaps | Re-derive the Entities and Operations lists from the Requirements section *alone*; every mismatch with the written sections = finding | unstated requirements, undefined terms, FRs missing `[DELTA]`/`[INVARIANT]` tags, SCs without a verification method, missing failure modes |
-| **Feasibility** (`critic-b`) | architecture & ordering | Trace one full data flow (input → processing → storage → output) through the plan's phases; every step needing an unstated decision = finding | plan steps that can't work as written, hidden dependencies, phase-ordering errors, tasks exceeding the ≤400-line diff budget |
+| **Feasibility** (`critic-b`) | architecture & ordering | Trace one full data flow (input → processing → storage → output) through the plan's phases; if formal verification is opted in, verify state-transition / formal model check criteria before coding; every step needing an unstated decision = finding | plan steps that can't work as written, hidden dependencies, phase-ordering errors, missing opted-in formal model check criteria, tasks exceeding the ≤400-line diff budget |
 | **Testability & Non-Vacuity** (`critic-c`) | decomposition, verification & vacuity | Draft a one-line test skeleton + **Vacuity Check** (name one concrete single-line mutation or stub that would falsify each `SC-NNN`) from the spec text *alone*; every FR/SC that can't be falsified = finding | vacuous SCs (satisfied by a no-op/stub), tasks not independently verifiable, unmapped FRs or `INV-NNN` safeguards, BDD scenarios that could never fail |
 
 **Anti-Sycophancy & Local-Model Context Hygiene:**
@@ -194,13 +194,14 @@ Temper is **complete** when:
 
 - [ ] `review.md` exists in the spec directory
 - [ ] Latest round's rating is **A++** (two consecutive zero-blocking rounds)
+- [ ] **Formal verification:** If opted in, `critic-b` / `temper` verified state-transition / formal model check criteria before coding; if concurrency/protocol invariants exist with no recorded choice, surface the option (`none (default) | TLA+/TLC | Lean 4 | Z3/Alloy`) under **Needs your call** instead of silently skipping.
 - [ ] **Optional (`assay`):** If configured per user (`~/.config/damascus/pricing.json` or `~/.cache/damascus/costing.db` exists), run the offline estimator hook (`--if-configured` exits `0` silently with no files written when unconfigured; prefers installed `.claude/skills/assay/scripts/assay_cli.py`, `.agents/skills/assay/scripts/assay_cli.py`, or `.gemini/skills/assay/scripts/assay_cli.py`, else `skills/assay/scripts/assay_cli.py` inside Damascus):
   - `python3 <assay_cli.py> estimate specs/NNN-<slug>/ --if-configured --write-report --append-review`
   - Writes `specs/NNN-<slug>/cost-estimate.md` and marker-idempotently updates `review.md` only when configured (degrading to `timeline-only` when `< 3` token-verified PRs or `uncalibrated` if empty); skip completely and silently if unconfigured.
 - [ ] All applied edits (including `cost-estimate.md` when generated) are committed (or at least staged)
 - [ ] If the host repo ships a board/state projection (e.g. a kanban sync script), run its sync once here. Skip silently if absent.
 
-When complete, lead with **Needs your call** — findings rejected in the log, UNCONFIRMED findings logged as open — or "nothing", then say:
+When complete, lead with **Needs your call** — findings rejected in the log, UNCONFIRMED findings logged as open, unrecorded formal verification options on concurrency/protocol invariants — or "nothing", then say:
 
 > "Temper complete: A++ reached after N round(s). Next stage: **quench** (BDD/TDD execution). Run it now? (y/N)"
 
