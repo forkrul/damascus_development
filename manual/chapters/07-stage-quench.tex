@@ -1,0 +1,167 @@
+% =============================================================================
+% Chapter 7 — Phase 4: quench (BDD/TDD execution & frozen tests)
+% =============================================================================
+\chapter{Phase 4: \chcode{quench} --- red, amber, green, and frozen tests}
+\label{ch:quench}
+
+\begin{whybox}[Why this phase matters]
+Standard TDD tells an agent: write a failing test, then make it pass. In practice, AI agents skip straight to code, or edit the test when their code breaks. \code{quench} inserts \textbf{Amber} between Red and Green: the test must fail for the \emph{right reason} before code exists, and \code{damascus test-lock} freezes it with SHA-256 hashes.
+\end{whybox}
+
+Start it with \code{/quench} (alias \code{/bdd-tdd-execution}) or approve the \code{temper} gate. It writes BDD features under \file{tests/features/}, unit/integration tests, optional Playwright or live-check artifacts, production code, and the append-only flight recorder \file{specs/NNN-<slug>/quench-log.md}.
+
+\beat{Beat 1 of 6}{Your job vs.\ the agent's job}
+
+\begin{jobsplit}
+  Stay hands-off between tasks; \code{quench} does not halt after every task. & Run BDD-first, then red $\to$ amber $\to$ green per task in order. \\
+  Review every waiver, freeze exception, and \code{formal: tool not installed} note at the gate. & Re-run every amber and green claim itself instead of trusting subagent prose. \\
+  Approve Golden Rule edits (\file{spec.md}/\file{tasks.md}) before unlocking any test. & Never let test agents write code, and never let implementers edit tests. \\
+\end{jobsplit}
+
+\beat{Beat 2 of 6}{The red-amber-green cycle and test freezing}
+
+A test failing with \code{ImportError} proves nothing. It only proves the file does not exist yet. Amber demands the real assertion failure---for example, \code{AssertionError: expected 152, got None}. Only then does \code{quench} trust the test and freeze it.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 8mm]
+    \node[damRedBox, minimum width=22mm, minimum height=10mm] (red) {\textbf{Red}\\{\tiny test exists;}\\{\tiny fails any way}};
+    \node[damAmberBox, right=12mm of red, minimum width=26mm, minimum height=10mm] (amber) {\textbf{Amber}\\{\tiny fails on real}\\{\tiny assertion}};
+    \node[damAmberBox, below=5mm of amber, draw=damAmber, line width=1pt, minimum width=26mm] (lock) {\textbf{test-lock lock}\\{\tiny SHA-256 frozen}};
+    \node[damGreenBox, right=13mm of amber, minimum width=24mm, minimum height=10mm] (green) {\textbf{Green}\\{\tiny minimal code}\\{\tiny tests untouched}};
+    \node[damBlueBox, right=10mm of green, minimum width=25mm, minimum height=10mm] (sg) {\textbf{Stable-green}\\{\tiny 3$\times$ random order}\\{\tiny test-lock verify}};
+    \node[damStage, right=10mm of sg, fill=damGreenBg, draw=damGreen, minimum width=24mm, minimum height=10mm] (gates) {\textbf{Gates}\\{\tiny static · bdd · live}\\{\tiny mutation · trace}};
+
+    \draw[damRedArr] (red) -- node[above=1pt, font=\sffamily\tiny\color{damRed}] {fix plumbing} (amber);
+    \draw[damAmberArr] (amber) -- (lock);
+    \draw[damAmberArr] (amber) -- node[above=1pt, font=\sffamily\tiny\color{damAmber}] {impl agent} (green);
+    \draw[damGreenArr] (green) -- (sg);
+    \draw[damGreenArr] (sg) -- (gates);
+    \draw[damRedArr, rounded corners=3pt] (sg.north) -- ++(0,5.5mm) -| node[pos=0.25, above=1pt, font=\sffamily\tiny\color{damRed}] {any flicker $\to$ back to Red (find root cause, never retry)} (red.north);
+    \draw[damRedArr, rounded corners=3pt] (gates.south) -- ++(0,-6.5mm) -| node[pos=0.25, below=1pt, font=\sffamily\tiny\color{damRed}] {static finding on changed line $\to$ back to Red} (green.south);
+  \end{tikzpicture}%
+  }
+  \caption{The per-task red-amber-green cycle. Amber freezes the tests with \code{damascus test-lock} before the implementing agent writes a line of production code.}
+  \label{fig:rag-cycle}
+  \end{fullwidthblock}
+\end{figure}
+
+\begin{terminal}[title={How quench locks, verifies, and (rarely) unlocks tests}]
+# At Amber, freeze every test for task T001
+damascus test-lock lock --task T001
+
+# At Green, prove zero edits occurred during implementation
+damascus test-lock verify
+
+# Only after spec.md/tasks.md changed first (Golden Rule / SCR-NNN)
+damascus test-lock unlock --reason "AMBER-AMEND: tasks.md T004 gate clause"
+\end{terminal}
+
+\mgnote{For zero-exception enforcement at the tool level, enable \code{damascus hook-guard} as a \code{PreToolUse} hook (Chapter~\ref{ch:customizing}).}
+
+\beat{Beat 3 of 6}{BDD-first, Live QA, and \tagHARD{} modes}
+
+Before unit tasks start, \code{quench} writes plain-English Gherkin scenarios for each user story and binds them to real step runners. Then it runs \code{damascus bdd-check}. That blocks a sneaky failure mode: unbound \file{.feature} files passing \code{pytest} silently with zero collected scenarios.
+
+For safeguard rules (\code{INV-NNN}), \code{quench} writes property-based tests (such as Hypothesis, \code{fast-check}, or \code{proptest}) alongside example tests.
+
+Three special task tags change how \code{quench} executes a task:
+
+\begin{itemize}
+  \item \textbf{\tagUX{} (browser UI):} Write a Playwright \file{.spec.ts} and run it in both Chromium and Firefox under red-amber-green.
+  \item \textbf{\tagLIVE{} (runtime boundary):} Run \code{damascus live-check} against the real CLI or ephemeral loopback server. Each surface needs one positive probe and one negative probe, so a stub returning \code{200 OK} always fails. Process groups clean up in a \code{finally:} block.
+  \item \textbf{\tagHARD{} (tricky tasks):} Pick one of three scientific modes:
+    \begin{enumerate}
+      \item \emph{Sample-and-select:} run 2--3 independent attempts and keep the simplest winner.
+      \item \emph{Bounded \code{autoresearch}:} run up to 5 hypothesis/evaluate/revert cycles via \code{labcoat}. Log results in \file{autoresearch-<T>.tsv}.
+      \item \emph{Opt-in formal check:} run \code{TLA+/TLC}, \code{Lean 4}, \code{Alloy}, or \code{Z3} when opted in.
+    \end{enumerate}
+\end{itemize}
+
+\beat{Beat 4 of 6}{Parallel \tagP{} tasks and hardening gates}
+
+Across tasks in one phase, \tagP{} tasks can run side by side---but only after a strict pre-flight check. If two tasks overlap or touch a shared hub, \code{quench} strips \tagP{}, logs feedback for \code{anvil}, and runs them one after the other.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=22mm, minimum height=9mm] (batch) {Phase batch\\{\tiny \tagP{} tasks}};
+    \node[damAmberBox, right=7mm of batch, minimum width=28mm, minimum height=9mm] (check) {Step 0 check\\{\tiny disjoint \& no hubs?}};
+    \node[damRedBox, below=7mm of check, minimum width=28mm] (strip) {Strip \tagP{}\\{\tiny run sequentially}};
+    \node[damBlueBox, right=12mm of check, yshift=7mm, minimum width=27mm] (wt1) {worktree: T002\\{\tiny red$\to$amber$\to$green}};
+    \node[damBlueBox, right=12mm of check, yshift=-7mm, minimum width=27mm] (wt2) {worktree: T003\\{\tiny red$\to$amber$\to$green}};
+    \node[damBox, right=12mm of check, xshift=39mm, minimum width=27mm, minimum height=12mm] (merge) {Merge ONE\\{\tiny re-run 3$\times$ suite}\\{\tiny + static gates}};
+    \node[damGreenBox, right=8mm of merge, minimum width=25mm, minimum height=9mm] (log) {Tick \file{tasks.md}\\{\tiny log on branch}};
+
+    \draw[damArr] (batch) -- (check);
+    \draw[damRedArr] (check) -- node[right=2pt, font=\sffamily\tiny\color{damRed}] {no} (strip);
+    \draw[damArr] (check.east) -- ++(5mm,0) node[above=1pt, font=\sffamily\tiny] {yes} |- (wt1.west);
+    \draw[damArr] (check.east) -- ++(5mm,0) |- (wt2.west);
+    \draw[damArr] (wt1.east) -- ++(5mm,0) |- ([yshift=2mm]merge.west);
+    \draw[damArr] (wt2.east) -- ++(5mm,0) |- ([yshift=-2mm]merge.west);
+    \draw[damGreenArr] (merge) -- (log);
+  \end{tikzpicture}%
+  }
+  \caption{Parallel \tagP{} execution in \code{quench}. Tasks build in isolated Git worktrees and merge onto the feature branch one at a time, never editing \file{tasks.md} or \file{quench-log.md} inside a worktree.}
+  \label{fig:parallel-worktrees}
+  \end{fullwidthblock}
+\end{figure}
+
+At green, a single passing test run is never enough. Every task passes these hardening gates before checking off:
+
+\begin{itemize}
+  \item \textbf{Stable-green (3$\times$):} run new and changed tests three times in random order. Any flicker goes back to Red. Never re-run a flaky test hoping it passes.
+  \item \textbf{Static gates:} type checker, linter, security scanner, and dependency audit configured by the host repo.
+  \item \textbf{Scoped mutation gate:} run \code{mutmut}, \code{Stryker}, or \code{cargo-mutants} on changed files only. A surviving mutant means a weak test---strengthen it via the Golden Rule or log an explicit waiver. Line coverage is reported, never gated.
+  \item \textbf{FR/INV traceability sweep:} confirm every \code{FR-NNN} and \code{INV-NNN} ID in \file{spec.md} appears in \file{tests/}. Zero \code{UNTESTED} IDs allowed.
+\end{itemize}
+
+\beat{Beat 5 of 6}{Walkthrough: \code{001-cart-discount-codes}}
+
+Two real moments from Mara's \file{quench-log.md} show why these gates pay off:
+
+\begin{table}[H]
+  \centering
+  \caption{Sample-and-select comparison from \code{T003} (\tagHARD{}) in \code{001-cart-discount-codes}.}
+  \label{tab:t003-select}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} L{14mm} L{20mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Attempt} & \textbf{\sffamily\small Tests} & \textbf{\sffamily\small Mutation} & \textbf{\sffamily\small Outcome and reason} \\
+    \midrule
+    A & 16/17 & --- & Used \code{ROUND\_HALF\_EVEN}; failed \code{2.5 -> 3} half-up rule. Rejected. \\
+    \textbf{B} & \textbf{17/17} & \textbf{0 survivors} & Integer math \code{(subtotal * value + 50) // 100}, 41 lines. \textbf{Selected.} \\
+    C & 17/17 & 1 survivor & Added dead \code{subtotal < 0} guard; mutant survived. Rejected. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Then in \code{T006}, the new concurrency test passed only \textbf{2 of 3} stable-green runs. One run leaked a unique-constraint error as HTTP 500 because \code{IntegrityError} was caught outside \code{session.begin()}. \code{quench} sent the task back to Red, moved the catch block inside the transaction, and verified 20/20 clean runs---without editing a single test.
+
+Finally, in \code{T004}, one mutant changed a \code{logger.info} text string. No requirement constrained log wording, and a separate test already proved secret codes never enter logs. That waiver was logged honestly in \file{quench-log.md} for human review at the gate.
+
+\beat{Beat 6 of 6}{At the gate and when things go sideways}
+
+\begin{gatebox}[Before typing y at the quench gate]
+\begin{itemize}
+  \item Every task in \file{tasks.md} is checked off with a red/amber/green log entry.
+  \item Traceability reports zero \code{UNTESTED} FR or INV IDs.
+  \item \code{live-qa:} is logged as \code{ok} (with report path) or explicitly \code{skipped}.
+  \item Read every \textbf{mutation waiver}, \textbf{freeze exception}, and \code{formal: tool not installed} line.
+  \item Do you agree with the \code{T004}-style waiver reasoning? If not, tighten the spec and test now.
+\end{itemize}
+\end{gatebox}
+
+\textbf{If an agent asks to ``skip tests just once'':} Refuse. Without \code{quench}, there is no test evidence. If you truly want a bypass recorded for audit, run \code{smithy --skip quench}.
+
+\begin{summarybox}[One-minute summary: quench]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Input} & A++ triplet and \file{review.md} from \code{temper} \\
+  \textbf{\sffamily Output} & Passing tests, code, live QA report (if tagged), and \file{quench-log.md} \\
+  \textbf{\sffamily Gate rule} & All tasks green, \code{test-lock verify} clean, 3$\times$ stable-green, 0 \code{UNTESTED} FR/INV \\
+  \textbf{\sffamily Next stage} & \code{hone} (Chapter~\ref{ch:hone}) \\
+\end{tabularx}
+\end{summarybox}

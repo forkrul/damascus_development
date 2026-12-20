@@ -1,0 +1,75 @@
+% =============================================================================
+% Appendix B — CLI and gate cheat sheet
+% =============================================================================
+\chapter{CLI and gate cheat sheet}
+\label{app:cli}
+
+From your repo root, run every command below through the installer (\code{install.sh <cmd>} inside \file{vendor/damascus/}). Inside Damascus itself, run \code{./install.sh}. All gate scripts use Python 3.9+ standard library only and support \code{--help}.
+
+\section{Installer flags (\chcode{install.sh})}
+
+\begin{tabularx}{\linewidth}{@{}L{40mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Command} & \textbf{\sffamily\small Action} \\
+  \midrule
+  \code{install.sh [--install]} & Link skills, agents, and KEEP superpowers skills into active harnesses. \\
+  \code{install.sh --all-harnesses} & Also create and populate \file{.agents/} and \file{.gemini/}. \\
+  \code{install.sh --verify} & Audit link health; exit \code{1} if any link needs repair. \\
+  \code{install.sh --dry-run} & Print planned actions without editing disk. \\
+  \code{install.sh --uninstall} & Remove only symlinks resolving into \file{vendor/damascus}. \\
+  \code{install.sh --print-root} & Print the canonical Damascus root path and exit. \\
+  \bottomrule
+\end{tabularx}
+
+\section{Mechanized gates and helpers}
+
+\begin{fullwidthblock}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{62mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Subcommand} & \textbf{\sffamily\small Common usage} & \textbf{\sffamily\small Exit \code{0} / \code{1} contract} \\
+  \midrule
+  \code{agent-run} & \code{--probe} or \code{--role critic-a --input-file bundle.md} [\code{--no-fallback}] [\code{--allow-remote}] & Runs local/CLI model and strips identity headers. Exit \code{3} if \code{--no-fallback} finds no model. \\
+  \code{test-lock} & \code{lock --task T001 [--path f]} \newline \code{verify [--allow-new]} \newline \code{unlock --reason "SCR-001"} & Freezes Amber test SHA-256 hashes; exits \code{1} on edit or deletion while locked. \\
+  \code{bdd-check} & \code{[--feature-dir tests/features]} & Exits \code{1} if any \file{.feature} lacks a scenario or executable runner binding. \\
+  \code{revert-proof} & \code{--cases cases.json --report-out out.json} [\code{--allow-shell}] [\code{--timeout 180}] & Reverts fix prod files in an isolated worktree; exits \code{0} only when guarding test turns \textbf{RED}. \\
+  \code{proof-coverage} & \code{--base-ref SHA --fix-ref HEAD --report out.json} [\code{--exempt-glob pat}] & Exits \code{1} if any changed production file lacks a RED revert-proof. \\
+  \code{live-check} & \code{--manifest live-checks.json --report-out live-qa-report.json} & Runs real-process/loopback probes; requires $\geq 1$ positive and $\geq 1$ negative probe per surface. \\
+  \code{hook-guard} & Wired as Claude Code \code{PreToolUse} hook on \code{Edit|Write} & Exits \code{2} to block edits to \file{vendor/damascus/}, \file{.damascus/locks/}, or locked test files. \\
+  \code{upgrade-consumers} & \code{--scan-dir ~/src --check} or \code{--repo path} [\code{--dry-run}] [\code{--json}] & Reports or re-links consumer repos against their own pinned submodule. \\
+  \code{eval} & \code{./install.sh eval} [\code{--live-llm --backend b}] [\code{--check-corpus}] & Contributor command scoring Damascus itself (\code{J\_damascus} $\geq 95$ required). \\
+  \bottomrule
+\end{tabularx}
+\end{fullwidthblock}
+
+\section{Optional \chcode{assay} CLI}
+
+Invoke via (also linked under \file{.agents/} and \file{.gemini/}):
+\begin{terminal}
+python3 .claude/skills/assay/scripts/assay_cli.py <subcmd>
+\end{terminal}
+
+\begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Subcommand} & \textbf{\sffamily\small Action} \\
+  \midrule
+  \code{pricing init} & Create editable \file{\textasciitilde/.config/damascus/pricing.json} (\code{0600}). \\
+  \code{sync --org ORG --logs} & Harvest GitHub PR timelines and local harness token telemetry into \file{costing.db}. \\
+  \code{estimate <path>} & Estimate a PRD or A++ spec triplet offline (add \code{--write-report} or \code{--if-configured}). \\
+  \code{churn [--repo-dir .]} & Report clean vs.\ rework rounds, waivers, stalls, and empirical stage token split. \\
+  \code{status} & Show calibration state and DB/config paths (\code{--format text|json}). \\
+  \bottomrule
+\end{tabularx}
+
+\section{Smithy flags}
+
+\begin{tabularx}{\linewidth}{@{}L{38mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Flag} & \textbf{\sffamily\small Effect} \\
+  \midrule
+  \code{smithy --resume} & Detect current stage from disk and continue. \\
+  \code{smithy --start-from <s>} & Start at stage \code{<s>}, logging \code{OVERRIDE:}. \\
+  \code{smithy --skip <s>} & Skip stage \code{<s>}, logging \code{BYPASS:}. \\
+  \code{smithy --auto-after-temper} & Run \code{quench} $\to$ \code{hone} unattended after A++ signoff. \\
+  \code{smithy --dry-run} & Print the next planned action with zero disk changes. \\
+  \bottomrule
+\end{tabularx}

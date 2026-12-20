@@ -1,0 +1,104 @@
+% =============================================================================
+% Chapter 9 — Working with smithy day to day
+% =============================================================================
+\chapter{Working with \chcode{smithy} day to day}
+\label{ch:smithy}
+
+\code{smithy} (alias \code{/spdd-pipeline}) is the pipeline's stateless orchestrator. It keeps zero memory between sessions. Every time you run it, it reads \file{.prd/} and \file{specs/NNN-<slug>/}, figures out which stage comes next, runs that stage, and stops at the gate.
+
+\section{The disk-driven state machine}
+
+Figure~\ref{fig:smithy-state} shows how \code{smithy} decides what to run from files on disk alone. That means you can edit an artifact manually, close your terminal, or switch machines, and \code{smithy --resume} still lands in the right spot.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5.5mm and 5.5mm]
+    \node[damBox, minimum width=22mm, minimum height=9mm] (s0) {No PRD\\{\tiny \file{.prd/NNN\_*.md}}};
+    \node[damBlueBox, right=6mm of s0, minimum width=21mm] (s1) {\textbf{forge}\\{\tiny 7 sections?}};
+    \node[damBlueBox, right=6mm of s1, minimum width=21mm] (s2) {\textbf{anvil}\\{\tiny triplet?}};
+    \node[damAmberBox, right=6mm of s2, minimum width=22mm] (s3) {\textbf{temper}\\{\tiny A++?}};
+    \node[damAmberBox, right=6mm of s3, minimum width=23mm] (s4) {\textbf{quench}\\{\tiny all green?}};
+    \node[damGreenBox, right=6mm of s4, minimum width=22mm] (s5) {\textbf{hone}\\{\tiny A++?}};
+    \node[damGreenBox, below=7mm of s5, minimum width=24mm] (fin) {\textbf{Finish}\\{\tiny \code{FINISH:} line}};
+    \node[damStage, left=8mm of fin, fill=damTableAlt, draw=damSteel, minimum width=26mm] (pr) {PR handoff\\{\tiny finishing-a-branch}};
+
+    \draw[damArr] (s0) -- (s1);
+    \draw[damArr] (s1) -- node[above, font=\sffamily\tiny] {gate} (s2);
+    \draw[damArr] (s2) -- node[above, font=\sffamily\tiny] {gate} (s3);
+    \draw[damArr] (s3) -- node[above, font=\sffamily\tiny] {gate} (s4);
+    \draw[damArr] (s4) -- node[above, font=\sffamily\tiny] {gate*} (s5);
+    \draw[damArr] (s5) -- node[right, font=\sffamily\tiny] {gate} (fin);
+    \draw[damGreenArr] (fin) -- (pr);
+
+    \node[damBox, below=7mm of s2, text width=102mm, align=left, font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts)
+      {\textbf{\color{damAmber}Six mandatory halts:} (1) stage exit (*except \code{--auto-after-temper} after clean \code{quench}) · (2) round cap (5 in \code{temper}, 3 in \code{hone}) · (3) mid-flight scope change · (4) spec ambiguity · (5) drift detector fired · (6) 3-strike \code{STALL:} circuit-breaker};
+  \end{tikzpicture}%
+  }
+  \caption{Smithy's stateless decision graph. Every transition reads disk artifacts only. \code{STALL:} stops runaway loops after three identical failures.}
+  \label{fig:smithy-state}
+  \end{fullwidthblock}
+\end{figure}
+
+One detail matters for \code{quench} completion: \code{smithy} checks \emph{both} that every box in \file{tasks.md} is ticked and that \file{quench-log.md} holds a green entry for each task. And \code{smithy} knows the Finish Step ran only when \file{smithy-log.md} ends with a \code{FINISH:} line.
+
+\section{The six mandatory halts}
+
+Between gates, \code{smithy} keeps moving. It halts only at these six moments:
+
+\begin{enumerate}
+  \item \textbf{Stage exit:} asks before starting the next stage (unless \code{--auto-after-temper} is active between clean \code{quench} and \code{hone}).
+  \item \textbf{Round cap reached:} stops after 5 rounds in \code{temper} or 3 in \code{hone}. Never auto-retries.
+  \item \textbf{Scope change mid-implementation:} stops when you say ``let's also add X'' mid-\code{quench}.
+  \item \textbf{Spec ambiguity:} stops to edit \file{spec.md}/\file{tasks.md} before editing tests or code.
+  \item \textbf{Drift detector fired:} stops if a pre-commit hook warns that \file{src/**} changed without \file{specs/**}.
+  \item \textbf{Stall circuit-breaker (3 strikes):} stops after three consecutive identical failing attempts, logs \code{STALL: <stage> <reason>}, and asks for your help.
+\end{enumerate}
+
+\section{Flags and escape hatches}
+
+\code{smithy} works on one feature (\code{NNN}) at a time. Run these flags when you need to resume, jump, or audit:
+
+\begin{table}[H]
+  \centering
+  \caption{Smithy flags and what gets recorded in \file{smithy-log.md}.}
+  \label{tab:smithy-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Flag} & \textbf{\sffamily\small What it does} & \textbf{\sffamily\small Log entry} \\
+    \midrule
+    \code{--resume} & Reads disk and continues at the current stage. & \code{RESUME: detected stage=<x>} \\
+    \code{--start-from <stage>} & Begins at that stage, treating earlier ones as done. & \code{OVERRIDE: started from <stage>} \\
+    \code{--skip <stage>} & Skips one stage and records the QA gap loudly. & \code{BYPASS: <stage> skipped ...} \\
+    \code{--auto-after-temper} & After \code{temper} A++ signoff, runs \code{quench} $\to$ \code{hone} unattended. & \code{AUTO: auto-after-temper enabled ...} \\
+    \code{--dry-run} & Prints the plan without editing any file. & \emph{(none)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Use \code{--auto-after-temper} only after locking A++]
+\code{--auto-after-temper} skips only the single pause between clean \code{quench} and \code{hone}. It never skips \code{forge}, \code{anvil}, or \code{temper} A++ signoff. All safety halts (Gates 2--6, including \code{STALL:}) stay active.
+\end{warnbox}
+
+\section{Mid-flight changes: SCR-NNN and M0 Micro-Temper}
+
+Real work uncovers small surprises during \code{quench} or \code{hone}. Instead of restarting a full 3-round \code{temper} cycle for a tiny clarification, Damascus gives you a narrow path called \textbf{M0 Micro-Temper}:
+
+\begin{enumerate}
+  \item Add a \textbf{Spec Change Record (\code{SCR-NNN})} at the bottom of \file{spec.md}. List \code{Trigger}, \code{Changed FR/SC/Task}, and \code{Blast Radius}.
+  \item Run one scoped \code{temper} round covering only \code{SCR-NNN} and the FRs/tasks it touches.
+  \item If all three critics return zero \code{BLOCKING} findings, ratify \code{SCR-NNN} and resume.
+  \item If any critic raises a \code{BLOCKING} finding (or core architecture shifts), run a full \code{temper} cycle.
+\end{enumerate}
+
+\mgnote{\code{smithy-log.md} is append-only. Any \code{BYPASS:}, \code{OVERRIDE:}, or \code{STALL:} stays visible in the feature trail so teammates see exactly where shortcuts happened.}
+
+\begin{summarybox}[Chapter 9 summary]
+\begin{itemize}
+  \item \code{smithy} reads disk state only; \code{smithy --resume} works across crashes and restarts.
+  \item It halts at six defined gates, including the 3-strike \code{STALL:} circuit-breaker.
+  \item Use \code{--skip} instead of silent shortcuts so \file{smithy-log.md} records the bypass.
+  \item Handle tiny mid-flight spec tweaks via \code{SCR-NNN} plus a 1-round M0 Micro-Temper.
+\end{itemize}
+\end{summarybox}

@@ -1,0 +1,129 @@
+% =============================================================================
+% Chapter 10 — Customizing Damascus for your team and hardware
+% =============================================================================
+\chapter{Customizing Damascus for your team}
+\label{ch:customizing}
+
+Never fork or edit \file{vendor/damascus/}. Every extension point lives inside your own repo under \file{.damascus/} (or in your personal XDG config folders for \code{assay}).
+
+\section{Stage addenda: rules for every feature}
+
+Put project rules in \file{.damascus/addenda/<stage>.md}. Keep each file short so it fits in local-model memory. Each stage reads its file before starting.
+
+\begin{table}[H]
+  \centering
+  \caption{Supported stage addenda under \file{.damascus/addenda/}.}
+  \label{tab:addenda}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small File} & \textbf{\sffamily\small Typical project-specific rules} \\
+    \midrule
+    \file{forge.md} & Extra domain questions added to the REASONS Canvas. \\
+    \file{anvil.md} & Decomposition rules (for example, every schema change names its rollback). \\
+    \file{temper.md} & Extra critic checks, formal-verification bounds, or a fourth lens \code{critic-d}. \\
+    \file{quench.md} & Extra test, build, or formal-check commands required at green. \\
+    \file{hone.md} & Extra security/compliance checks or a fourth lens \code{critic-d}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Addenda are plain Markdown. Keep them short so they stay inside local-model context budgets.
+
+\section{Experience ledger: lessons with a cue}
+
+Addenda apply to \emph{every} feature. \file{.damascus/experience.md} holds lessons that apply only when a future feature looks like a past one. During Finish, \code{smithy} appends at most one entry---and usually none.
+
+\begin{terminal}[title={Entry format in .damascus/experience.md}]
+## 001-cart-discount-codes -- Gate every owner-only route with a foreign-session test
+- Stage: anvil
+- Cue: plan.md has a Safeguard that limits a route or a resource to its owner
+- Lesson: give every task that adds such a route a gate clause that sends another customer's session and expects the refusal the Safeguard names
+- Evidence: code-review.md round 1, security#1 (DELETE shipped without require_cart_owner)
+- Confidence: medium
+\end{terminal}
+
+Three rules keep this ledger clean:
+\begin{itemize}
+  \item Every entry must have a Cue, a Lesson, and Evidence pointing into that feature's trail.
+  \item Keep ratings and round outcomes out of Cue and Lesson. Critics must stay blind to earlier rounds, and Evidence stays out of critic bundles.
+  \item Prune or merge stale entries once the file grows past roughly 25 items.
+\end{itemize}
+
+\section{Routing critics and models (\code{agent-run} + \code{models.conf})}
+
+By default, \code{temper} and \code{hone} run inside your session's own subagents. When you want model diversity---or want local open-weight models doing heavy review---use \code{damascus agent-run} and \file{.damascus/models.conf}.
+
+First, probe what your machine can reach:
+
+\begin{terminal}[title={Check reachable local servers, Ollama models, and agent CLIs}]
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+Then route roles in \file{.damascus/models.conf}. Environment variables like \code{DAMASCUS\_JUDGE\_MODEL} override the file:
+
+\begin{terminal}[title={Example .damascus/models.conf}]
+DEFAULT_BACKEND=local-openai
+DEFAULT_MODEL=<your-local-model>
+JUDGE_BACKEND=claude
+CRITIC_C_BACKEND=ollama
+CRITIC_C_MODEL=<an-ollama-model>
+\end{terminal}
+
+Supported backends are \code{local-openai} (llama.cpp, vLLM, SGLang, LM Studio, LocalAI), \code{ollama}, \code{claude}, \code{gemini}, \code{codex}, \code{opencode}, \code{llm}, \code{custom}, and \code{rule-auditor}. By default, \code{agent-run} strips model and provider names from critic replies so the judge rates findings blind.
+
+\begin{warnbox}[Security guardrails on \code{models.conf}]
+Because \file{.damascus/models.conf} lives inside the repo, \code{LOCAL\_OPENAI\_URL} is limited to loopback addresses (\code{127.0.0.1}, \code{localhost}, \code{::1}) unless you pass \code{--allow-remote}, and it never forwards \code{OPENAI\_API\_KEY} or \code{DAMASCUS\_API\_KEY}. Use environment variables for remote endpoints. Pass \code{--no-fallback} if you prefer exit \code{3} over the regex \code{rule-auditor} fallback.
+\end{warnbox}
+
+\section{Deterministic guardrails (\code{hook-guard})}
+
+Skill rules are plain text, so an agent can slip past them. Wire \code{damascus hook-guard} as a \code{PreToolUse} hook inside \file{.claude/settings.json} for a hard block. It exits \code{2} on any edit to \file{vendor/damascus/}, \file{.damascus/locks/}, or a locked test file.
+
+\begin{terminal}[title={Opt-in .claude/settings.json snippet for deterministic protection}]
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "./vendor/damascus/install.sh hook-guard",
+        "onFailure": "block"
+      }]
+    }]
+  },
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./secrets/**)"]
+  }
+}
+\end{terminal}
+
+\section{Optional cost and churn tracking (\code{assay})}
+
+\code{assay} (alias \code{prd-cost-estimate}) is an optional, per-user tool. It reads your past PR dates and local agent logs. Then it prints P25/P50/P80 time estimates and a three-lens cost table (API spend, seats, and local hardware).
+
+Your private data stays outside Git in \file{\textasciitilde/.config/damascus/pricing.json} and \file{\textasciitilde/.cache/damascus/costing.db} (\code{0600}). If you do not create those files, hooks stay quiet and write nothing.
+
+\begin{terminal}[title={Initializing and running assay offline}]
+# 1. Create your editable local rate card (0600)
+python3 .claude/skills/assay/scripts/assay_cli.py pricing init
+
+# 2. Sync historical PR timelines + local harness logs
+python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --months 18 --logs
+
+# 3. Estimate any PRD or A++ spec triplet offline
+python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+
+# 4. Inspect empirical rework vs. clean rounds and stage token splits
+python3 .claude/skills/assay/scripts/assay_cli.py churn --repo-dir . --format markdown
+\end{terminal}
+
+\mgnote{Sparse data never gets faked. With fewer than 3 token-verified PRs, \code{assay} degrades honestly to \code{timeline-only} or \code{uncalibrated} (\code{N/A}).}
+
+\begin{summarybox}[Chapter 10 summary]
+\begin{itemize}
+  \item Put always-on norms in \file{.damascus/addenda/<stage>.md}; put cue-triggered lessons in \file{.damascus/experience.md}.
+  \item Route critics and judge to local or alternate CLIs via \file{.damascus/models.conf} and \code{agent-run}.
+  \item Enable \code{hook-guard} for deterministic blocking of \file{vendor/damascus/} and Amber-locked tests.
+  \item Use \code{assay} locally for real timeline, cost, and churn data without committing private billing files.
+\end{itemize}
+\end{summarybox}

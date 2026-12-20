@@ -1,0 +1,147 @@
+% =============================================================================
+% Chapter 1 — Why Damascus exists
+% =============================================================================
+\chapter{Why Damascus exists}
+\label{ch:why-damascus}
+
+AI coding agents write code fast. Too fast, most of the time. Ask an agent for a non-trivial feature in plain chat, and it will happily generate 600 lines in two minutes.
+
+The code compiles. The tests it invented for itself pass. Then you open the pull request. You realize it solved the wrong problem, broke an old rule, or mocked out the code it needed to test.
+
+Damascus fixes that failure mode with structure, not longer prompts. You feed a raw idea into five gated stages: \textbf{forge}, \textbf{anvil}, \textbf{temper}, \textbf{quench}, and \textbf{hone}. One orchestrator, \textbf{smithy}, tracks progress from plain files on disk and stops at every gate for your signoff.
+
+\section{Five ways unguided AI agents fail}
+
+Most developers hit the same five walls when they let an agent improvise on a real codebase:
+
+\begin{itemize}
+  \item \textbf{It builds the wrong feature fast.} Without written scope and non-goals, the agent fills gaps with guesses.
+  \item \textbf{It produces tangled, huge diffs.} One giant change touches shared files, tests, and config at the same time.
+  \item \textbf{It leaves spec bugs until code exists.} Fixing a missing rounding rule costs far more after code lands.
+  \item \textbf{It edits tests to hide broken code.} When a test fails, an eager agent may weaken the assertion instead of fixing the bug.
+  \item \textbf{It ships fake-green tests and security holes.} Suites still pass when a test mocks the code under test or skips an auth check.
+\end{itemize}
+
+\mgnote{\textbf{Core bet:} Catching mistakes in Markdown takes minutes. Catching them in a merged pull request takes days.}
+
+Each Damascus stage shuts down one of those five failures. Table~\ref{tab:failure-map} maps the failure to the stage that stops it.
+
+\begin{table}[H]
+  \centering
+  \caption{How each Damascus stage blocks a common AI failure mode.}
+  \label{tab:failure-map}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{20mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Failure mode} & \textbf{\sffamily\small Stage} & \textbf{\sffamily\small What Damascus puts in its way} \\
+    \midrule
+    Wrong feature built fast & \code{forge} & REASONS Canvas PRD with explicit non-goals and confirmed assumptions. \\
+    Tangled mega-diffs & \code{anvil} & \file{spec/plan/tasks.md} split into tasks sized at 400 lines or fewer. \\
+    Expensive spec bugs & \code{temper} & Three blind critics and a judge who require two clean rounds (A++). \\
+    Agent games the tests & \code{quench} & Amber phase plus SHA-256 test freezing (\code{damascus test-lock}). \\
+    Fake-green or unsafe diff & \code{hone} & Dual-trace conformance audit, security walk, and \code{revert-proof}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Disk artifacts as memory}
+
+Chat windows forget. Sessions crash. You close your laptop on Tuesday and open a new terminal on Wednesday.
+
+Damascus stores zero state in chat memory. Every stage reads plain Markdown and JSON files in your repo, then writes its next file to disk. That gives you three practical wins:
+
+\begin{itemize}
+  \item You can inspect, edit, and commit every requirement, review finding, and waiver in Git.
+  \item You can switch agents or models mid-feature without losing context.
+  \item You can pause anywhere and continue later with \code{smithy --resume}.
+\end{itemize}
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 3.5mm]
+    \node[damBox, minimum width=15mm, minimum height=9mm] (idea) {Raw\\idea};
+    \node[damStage, right=4mm of idea, fill=damPlanBg, draw=damPlanBlue] (forge) {1. forge\\{\tiny\normalfont PRD}};
+    \node[damGate, right=2.5mm of forge] (g1) {Gate};
+    \node[damStage, right=2.5mm of g1, fill=damPlanBg, draw=damPlanBlue] (anvil) {2. anvil\\{\tiny\normalfont triplet}};
+    \node[damGate, right=2.5mm of anvil] (g2) {Gate};
+    \node[damStage, right=2.5mm of g2, fill=damAmberBg, draw=damAmber] (temper) {3. temper\\{\tiny\normalfont A++ spec}};
+    \node[damGate, right=2.5mm of temper] (g3) {Gate};
+    \node[damStage, right=2.5mm of g3, fill=damAmberBg, draw=damAmber] (quench) {4. quench\\{\tiny\normalfont tests+code}};
+    \node[damGate, right=2.5mm of quench] (g4) {Gate};
+    \node[damStage, right=2.5mm of g4, fill=damGreenBg, draw=damGreen] (hone) {5. hone\\{\tiny\normalfont A++ diff}};
+    \node[damGate, right=2.5mm of hone] (g5) {Gate};
+    \node[damGreenBox, right=2.5mm of g5, minimum width=16mm, minimum height=9mm] (done) {Finish\\{\tiny PR handoff}};
+
+    \draw[damArr] (idea) -- (forge);
+    \draw[damArr] (forge) -- (g1);
+    \draw[damArr] (g1) -- (anvil);
+    \draw[damArr] (anvil) -- (g2);
+    \draw[damArr] (g2) -- (temper);
+    \draw[damArr] (temper) -- (g3);
+    \draw[damArr] (g3) -- (quench);
+    \draw[damArr] (quench) -- (g4);
+    \draw[damArr] (g4) -- (hone);
+    \draw[damArr] (hone) -- (g5);
+    \draw[damArr] (g5) -- (done);
+
+    % Golden Rule feedback arc
+    \draw[damAmberArr, rounded corners=4pt] (quench.south) -- ++(0,-6mm) -| node[pos=0.25, below, font=\sffamily\tiny\color{damAmber}] {\textbf{Golden Rule:} fix the prompt (spec/tasks) before changing frozen tests or behavior} (anvil.south);
+
+    % Smithy orchestration bar
+    \node[damBox, below=12mm of temper, text width=148mm, draw=damSteel, fill=damTableAlt, font=\sffamily\scriptsize\color{damSteel}] (smithy) {\textbf{smithy} reads \file{.prd/} and \file{specs/NNN-slug/}, picks the next stage, enforces 6 gates (incl.\ 3-strike \code{STALL:}), and halts for your signoff};
+    \draw[damDashArr] (smithy.north -| forge.south) -- (forge.south);
+    \draw[damDashArr] (smithy.north -| temper.south) -- (temper.south);
+    \draw[damDashArr] (smithy.north -| hone.south) -- (hone.south);
+  \end{tikzpicture}%
+  }
+  \caption{The five-stage Damascus SPDD pipeline. Every amber diamond is a human halt. The Golden Rule routes mid-flight surprises back to the prompt before touching code.}
+  \label{fig:pipeline-overview}
+  \end{fullwidthblock}
+\end{figure}
+
+\section{Human gates give you leverage}
+
+Between gates, an agent should keep working. You do not want an agent asking permission after every single file edit or passing test.
+
+At a gate, though, the agent stops and leads with \textbf{Needs your call}. That list puts every judgment call right at the top: open questions, unconfirmed assumptions, waivers, rejected review findings, and pending formal-verification choices. If nothing needs a decision, the agent prints \code{nothing} so you know it checked.
+
+Your job is simple. Read that short list, push back on anything sketchy, and reply \code{y} only when the artifacts match what you want shipped.
+
+\section{The Golden Rule of SPDD}
+
+Damascus borrows its central law from \emph{Structured Prompt-Driven Development} (SPDD) by Wei Zhang and Jessie Jie Xia:
+
+\begin{whybox}[The Golden Rule]
+When reality diverges from the prompt, fix the prompt before the code.
+\end{whybox}
+
+Suppose an agent discovers halfway through coding that discount expiry must refuse requests at the exact expiry second. You do not let it quietly patch code and hope the docs catch up. You edit \file{spec.md} and \file{tasks.md} first, update the test, and then update the code. When a clean refactor does not change behavior, you sync the new file layout back into \file{plan.md}.
+
+That discipline keeps your spec honest after the feature ships. Next month's agent can read \file{plan.md} and trust it.
+
+\section{When to use Damascus --- and when to skip it}
+
+SPDD buys confidence by paying a small upfront cost in writing and review. On tiny changes, that overhead hurts more than it helps.
+
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  \toprule
+  \textbf{\sffamily\small\color{damGreen}Use Damascus} & \textbf{\sffamily\small\color{damRed}Skip Damascus} \\
+  \midrule
+  New user-facing features with rules or edge cases & One-line typo fixes or comment tweaks \\
+  Refactors spanning more than one module & Active outage hotfixes (patch first, postmortem after) \\
+  Security-sensitive routes, auth, or money math & Throwaway spikes, notebooks, or rough UI sketches \\
+  Changes you want other agents to build on later & Tiny formatting or rename-only commits \\
+  \bottomrule
+\end{tabularx}
+
+\mgnote{For small hotfixes, fix the bug directly and write a normal regression test. Never burn five stages on a typo.}
+
+\begin{summarybox}[Chapter 1 summary]
+\begin{itemize}
+  \item Unguided agents fail by guessing scope, growing huge diffs, hiding spec bugs, weakening tests, and shipping fake-green checks.
+  \item Damascus replaces chat memory with plain Git-tracked artifacts across five gated stages.
+  \item Stay hands-off between gates, and read \textbf{Needs your call} carefully at every gate.
+  \item Skip the pipeline for one-line fixes, incident hotfixes, and disposable experiments.
+\end{itemize}
+\end{summarybox}

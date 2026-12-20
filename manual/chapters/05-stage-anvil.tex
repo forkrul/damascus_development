@@ -1,0 +1,112 @@
+% =============================================================================
+% Chapter 5 — Phase 2: anvil (Spec triplet & task decomposition)
+% =============================================================================
+\chapter{Phase 2: \chcode{anvil} --- recon, spec, and task sizing}
+\label{ch:anvil}
+
+\begin{whybox}[Why this phase matters]
+A good PRD says \emph{what} you want. An unguided agent still stumbles when turning it into code. It invents file paths, edits shared hubs in parallel, and writes 900-line diffs nobody can review. \code{anvil} grounds the design in real \code{HEAD} code and cuts the work into small, reviewable tasks.
+\end{whybox}
+
+Start it with \code{/anvil} (alias \code{/speckit-decomposition}) or approve the \code{forge} gate inside \code{smithy}. It writes three files under \file{specs/NNN-<slug>/}: \file{spec.md}, \file{plan.md}, and \file{tasks.md}.
+
+\beat{Beat 1 of 6}{Your job vs.\ the agent's job}
+
+\begin{jobsplit}
+  Check that \code{Recon \& Baseline} reflects your real repo layout. & Inspect target files, interfaces, and shared hubs in \code{HEAD} before drafting. \\
+  Verify every task fits under about 400 changed lines. & Produce \file{spec.md}, then \file{plan.md}, then \file{tasks.md} in strict order. \\
+  Confirm \tagP{} tasks never touch the same file or shared hub. & Tag every FR as \tagDELTA{} or \tagINV{} and link every task via \code{Satisfies:} and \code{Gate:}. \\
+  Answer any PRD gap \code{anvil} uncovers right away. & Stop and fix the PRD first instead of hiding gaps in \file{spec.md}. \\
+\end{jobsplit}
+
+\beat{Beat 2 of 6}{Recon, order, and the three files}
+
+Before writing a line of spec, \code{anvil} runs \textbf{Recon \& Baseline}. It inspects the real modules at \code{HEAD} so paths and boundaries match reality. When the PRD states a speed or size target (like ``adds under 100\,ms p95''), \code{anvil} measures and records the baseline command right in \file{plan.md}.
+
+Next, it writes the three artifacts in strict order. Reverse order leaks assumptions downward:
+
+\begin{enumerate}
+  \item Write \file{spec.md} with user stories, FRs, INVs, and falsifiable SCs.
+  \item Write \file{plan.md} with the seven REASONS sections and ordered phases.
+  \item Write \file{tasks.md} with \code{T001+} tasks, file lists, and gates.
+\end{enumerate}
+
+Every brownfield FR in \file{spec.md} carries a tag: \tagDELTA{} for new behavior that must fail against \code{HEAD} at Amber, or \tagINV{} for existing behavior that must stay intact. Every SC names both a check and a one-line mutation or stub that would falsify it. Each task in \file{tasks.md} lists every file it touches, a \code{Satisfies:} line, and a concrete \code{Gate:} line.
+
+\mgnote{If GitHub \code{spec-kit} slash commands (\code{/speckit.specify}, \code{.plan}, \code{.tasks}) are installed, \code{anvil} uses them. Otherwise it falls back to \file{vendor/spec-kit/templates/} automatically.}
+
+\beat{Beat 3 of 6}{Task tags and the 400-line budget}
+
+Every task in \file{tasks.md} stays small enough for a reviewer---human or local model---to inspect cleanly. The ceiling is \textbf{about 400 changed lines} per task. Anything bigger gets split before \code{temper}.
+
+\begin{table}[H]
+  \centering
+  \caption{Task tags \code{anvil} assigns in \file{tasks.md} and what they trigger in \code{quench}.}
+  \label{tab:task-tags}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Tag} & \textbf{\sffamily\small Meaning and downstream effect} \\
+    \midrule
+    \tagP{} & Parallel-safe. Disjoint files, zero shared hubs, zero dependency on another unchecked task in the same phase. Runs in its own Git worktree. \\
+    \tagUX{} & Browser-facing change. Triggers Playwright E2E tests in Chromium and Firefox during \code{quench}. \\
+    \tagLIVE{} & Adds or edits a real runtime boundary (CLI, HTTP/RPC server, daemon, DB migration, container wiring). Triggers \code{damascus live-check}. \\
+    \tagREF{} & Modifies existing behavior-bearing code. Write characterization tests first to pin current behavior. \\
+    \tagINV{} & Must preserve existing behavior unchanged. Verify with golden-master tests locked before edits. \\
+    \tagHARD{} & Tricky logic, math, or perf target. Unlocks sample-and-select, bounded \code{autoresearch}, or opted-in formal model checks. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Shared hubs can never carry \tagP{}]
+Do not let \code{anvil} mark a task \tagP{} if it edits a shared hub such as a barrel/index file, router registry, shared schema, DB migration, lockfile, \file{conftest.py}, \file{install.sh}, or \file{CHANGELOG.md}. Isolate hub wiring into one sequential prep or join task instead.
+\end{warnbox}
+
+\beat{Beat 4 of 6}{Walkthrough: \code{001-cart-discount-codes}}
+
+\code{anvil} turned Mara's PRD into three user stories (US1 apply a code, US2 reject unknown/expired codes, US3 single use per customer), five FRs, two INVs, and six small tasks:
+
+\begin{terminal}[title={Excerpt from examples/cart-discounts/specs/001-cart-discount-codes/tasks.md}]
+## Phase 1: Foundation
+- [ ] T001 [US1] Add DiscountCode and Redemption models + Alembic migration
+  - Files: models.py, alembic/versions/20260310_discount_codes.py, tests/unit/test_models.py
+  - Satisfies: FR-001, FR-004, INV-002
+
+## Phase 2: Core
+- [ ] T002 [P] [US1] Repository: case-insensitive lookup + redemption helpers
+- [ ] T003 [P] [US1] [HARD] Pure pricing function: integer minor-unit math, clamp
+- [ ] T004 [US1] [LIVE] FastAPI router: POST/DELETE /cart/{cart_id}/discount
+- [ ] T005 [US2] Expiry check against injected UTC clock
+- [ ] T006 [US3] Checkout hook: record Redemption in checkout transaction
+\end{terminal}
+
+Look at how clean those boundaries are. \code{T002} and \code{T003} touch completely separate modules, so they run safely in parallel. \code{T004} mounts the real HTTP router, so it carries \tagLIVE{}. Every task later landed between 74 and 171 changed lines---well below 400.
+
+\beat{Beat 5 of 6}{At the gate: reading ``Needs your call''}
+
+\begin{gatebox}[Before typing y at the anvil gate]
+\begin{itemize}
+  \item Did \code{anvil} edit the PRD while decomposing? Review those Golden Rule changes first.
+  \item Does every \code{FR-NNN} and \code{INV-NNN} map to at least one task?
+  \item Are runtime-boundary tasks tagged \tagLIVE{} and browser tasks tagged \tagUX{}?
+  \item Does every \tagP{} task list disjoint files with zero shared hubs?
+  \item Is every task realistically under 400 changed lines?
+  \item Are \file{spec.md}, \file{plan.md}, and \file{tasks.md} staged or committed?
+\end{itemize}
+\end{gatebox}
+
+\beat{Beat 6 of 6}{When things go sideways}
+
+\begin{itemize}
+  \item \textbf{\code{anvil} refuses to start:} Usually a missing PRD section or an unresolved \code{[ASSUMED]} marker. Return to \code{forge}, finish it, and re-run.
+  \item \textbf{Code or pseudocode appears in \file{plan.md}:} Push back. Tell the agent to remove the code; specs describe behavior and boundaries, not implementation.
+  \item \textbf{A task sounds like ``build the whole backend'':} Ask \code{anvil} to split it into single-sentence tasks before moving to \code{temper}.
+\end{itemize}
+
+\begin{summarybox}[One-minute summary: anvil]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Input} & Complete \file{.prd/NNN\_<slug>.md} (no unconfirmed \code{[ASSUMED]} items) \\
+  \textbf{\sffamily Output} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} \\
+  \textbf{\sffamily Gate rule} & Full FR/INV mapping, honest tags, disjoint \tagP{} sets, $\leq 400$-line tasks \\
+  \textbf{\sffamily Next stage} & \code{temper} (Chapter~\ref{ch:temper}) \\
+\end{tabularx}
+\end{summarybox}

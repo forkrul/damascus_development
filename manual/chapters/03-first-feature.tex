@@ -1,0 +1,105 @@
+% =============================================================================
+% Chapter 3 — Your first feature in 15 minutes
+% =============================================================================
+\chapter{Your first feature in 15 minutes}
+\label{ch:first-feature}
+
+Before reading the deep rules for each stage, walk through one real run from start to finish. Damascus ships a complete worked example in \file{examples/cart-discounts/}. It follows Mara building feature \code{001-cart-discount-codes} for a FastAPI shop across three short work sessions.
+
+\section{The raw idea}
+
+Everything starts with Mara's exact words, pasted verbatim into the top of the PRD:
+
+\begin{terminal}[title={Raw idea recorded in .prd/001\_cart-discount-codes.md}]
+"we need discount codes on the cart -- percentage ones like SPRING20 and
+fixed ones like a fiver off. they should expire, and a customer should only
+get to use a code once. and it must never make the cart cheaper than free
+or, god forbid, more expensive."
+\end{terminal}
+
+That prompt sounds clear to a human, yet it hides six real bugs. How do percentages round? Does a code expire at the exact expiry second or one second later? What happens when a guest uses a code? Can two concurrent checkouts redeem the same code twice? Damascus will surface every one of those questions before merge.
+
+\section{Starting the pipeline with \code{smithy}}
+
+In your agent session, invoke \code{/smithy} (or ask the agent to run the \code{smithy} skill for this feature). Smithy scans \file{.prd/} and \file{specs/}, sees nothing exists yet, and starts \code{forge}.
+
+Here is the real \file{smithy-log.md} from Mara's run. Notice how the work crosses three calendar days and survives a mid-stage stop without losing a single detail:
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md}]
+2026-03-09 09:12  START: no .prd/001_*.md -> run forge
+2026-03-09 10:05  GATE: forge complete -- .prd/001_cart-discount-codes.md -- user: y (run anvil)
+2026-03-09 11:48  GATE: anvil complete -- specs/001-cart-discount-codes/{spec,plan,tasks}.md -- user: N (halt; "smithy --resume" to continue)
+2026-03-10 09:02  RESUME: detected stage=temper (triplet present, no review.md)
+2026-03-10 10:31  GATE: temper complete -- review.md A++ in 3 rounds -- user: y (run quench)
+2026-03-10 15:40  HALT: session ended mid-quench -- tasks.md T001-T004 checked, T005-T006 unchecked; resume with "smithy --resume"
+2026-03-11 08:15  RESUME: detected stage=quench (tasks.md has 2 unchecked items)
+2026-03-11 10:22  GATE: quench complete -- quench-log.md (6 tasks green, 57 tests, 0 UNTESTED FRs, CI #412) -- user: y (run hone)
+2026-03-11 12:30  GATE: hone complete -- code-review.md A++ in 3 rounds (1 blocking finding fixed via tasks.md -> test -> code) -- user: y (run finish step)
+2026-03-11 12:45  FINISH: docs updated · atlas skipped (atlas skill not available) · experience Gate every owner-only route with a foreign-session test
+2026-03-11 12:45  HANDOFF: superpowers:finishing-a-development-branch -- PR "feat(cart): discount codes (001)"
+\end{terminal}
+
+\mgnote{Notice line 6: Mara's session stopped after \code{T004}. Next morning, \code{smithy --resume} read \file{tasks.md} and picked up cleanly at \code{T005}.}
+
+\section{Reading a gate handoff}
+
+At the end of every stage, \code{smithy} prints the same compact handoff. Decisions sit at the top so you never miss a waiver buried inside a long summary.
+
+\begin{terminal}[title={What a typical gate handoff looks like}]
+[OK] Stage quench complete.
+  Needs your call: 1 mutation waiver (T004 log-string mutant, quench-log.md)
+  Changed: src/shop/discounts/*, alembic/versions/20260310_discount_codes.py, tests/*
+  Found: 6 tasks green, 57 tests passing, 0 UNTESTED FRs, CI #412 green
+  Next stage: hone -- run? (y/N)
+  To resume later: smithy --resume
+  To skip the next stage: smithy --skip hone
+\end{terminal}
+
+You can inspect \file{quench-log.md}, decide whether the log-string waiver makes sense, and answer \code{y} to start \code{hone}. Or answer \code{N} to stop for the day and resume later.
+
+\section{What each stage actually caught}
+
+Look at what would have shipped if Mara had skipped straight from chat prompt to code:
+
+\begin{table}[H]
+  \centering
+  \caption{Real defects caught by Damascus during \code{001-cart-discount-codes}.}
+  \label{tab:cart-catches}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{26mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Stage} & \textbf{\sffamily\small What happened} & \textbf{\sffamily\small Impact} \\
+    \midrule
+    \code{forge} & Locked non-goals and NFRs & Kept admin CRUD and stacked codes out of scope; banned floating-point math. \\
+    \code{anvil} & Split work into 6 tasks & Largest diff landed at 171 lines, well under the 400-line review budget. \\
+    \code{temper} & Round 1 found 3 gaps & Added half-up rounding, set expiry to \code{expires\_at <= now}, and pinned the checkout hook path. Rejected a YAGNI Redis cache. \\
+    \code{quench} & \code{T003} sample-and-select + \code{T006} flicker & Rejected wrong \code{ROUND\_HALF\_EVEN} math in \code{T003}. Caught a real transaction-scope race when \code{T006} passed only 2 of 3 runs. \\
+    \code{hone} & Round 1 security walk & Caught \code{DELETE /cart/\{id\}/discount} missing \code{require\_cart\_owner}. Fixed it with a foreign-session test and verified \code{revert-proof} went RED. \\
+    Finish & Wrote 1 experience note & Saved the foreign-session test lesson in \file{.damascus/experience.md} for future features. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Know the nine files you will see}
+
+A finished feature leaves a tidy folder trail that doubles as an audit log:
+
+\begin{itemize}
+  \item \file{.prd/001\_cart-discount-codes.md}: the approved REASONS PRD.
+  \item \file{specs/001-cart-discount-codes/spec.md}, \file{plan.md}, \file{tasks.md}: requirements, plan, and task list.
+  \item \file{review.md}: three rounds of \code{temper} ending in A++.
+  \item \file{quench-log.md}: red, amber, green, waivers, and gates for \code{T001}--\code{T006}.
+  \item \file{code-review.md}: three rounds of \code{hone} ending in A++.
+  \item \file{smithy-log.md}: timestamps, halts, resumes, and the final \code{FINISH:} line.
+  \item \file{.damascus/experience.md}: one reusable lesson earned by the run.
+\end{itemize}
+
+\mgnote{Every file is plain Markdown. A teammate reviewing your pull request can verify the entire chain of evidence in five minutes.}
+
+\begin{summarybox}[Chapter 3 summary]
+\begin{itemize}
+  \item Start a feature with \code{/smithy}; resume any paused feature with \code{smithy --resume}.
+  \item State lives on disk, so stopping across sessions costs nothing.
+  \item Real catches happen at different stages: scope in \code{forge}, boundaries in \code{temper}, races in \code{quench}, and auth bugs in \code{hone}.
+  \item Part~II walks through every stage in detail using this exact feature.
+\end{itemize}
+\end{summarybox}
