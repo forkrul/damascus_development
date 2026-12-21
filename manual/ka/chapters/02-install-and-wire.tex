@@ -1,0 +1,158 @@
+% =============================================================================
+% თავი 2 — Damascus-ის ინსტალაცია და რეპოზიტორიასთან მიბმა
+% =============================================================================
+\chapter{Damascus-ის ინსტალაცია და რეპოზიტორიასთან მიბმა}
+\label{ch:install-and-wire}
+
+Damascus ვრცელდება როგორც Git სუბმოდული და არა გლობალური პაკეტი. მას \file{vendor/damascus} საქაღალდეში კონკრეტულ რელიზ-ტეგზე აფიქსირებთ, შემდეგ კი \code{install.sh}-ით ფარდობით სიმბოლურ ბმულებს ათავსებთ თქვენი აგენტ-გარსის საქაღალდეებში.
+
+\begin{whybox}[რატომ უნდა დავაფიქსიროთ რელიზ-ტეგი?]
+Skill-ფაილები განსაზღვრავს, როგორ ფიქრობს, გეგმავს და ამოწმებს კოდს თქვენი აგენტი. თუ განახლებად ბრენჩს მიჰყვებით, გარე ცვლილებამ შეიძლება ერთ ღამეში შეცვალოს მიმოხილვის წესები. დააფიქსირეთ ტეგი (მაგალითად \code{v0.2.0}), რათა ყოველი განახლება იყოს გააზრებული კომიტი, რომლის გადახედვა და უკან დაბრუნებაც შეგიძლიათ.
+\end{whybox}
+
+\section{წინაპირობები}
+
+სუბმოდულის დამატებამდე შეამოწმეთ ოთხი საბაზისო პირობა:
+
+\begin{itemize}
+  \item \textbf{Git 2.13 ან უფრო ახალი} ჩადგმული სუბმოდულების მხარდასაჭერად.
+  \item \textbf{Bash 3.2 ან უფრო ახალი} (macOS-ის ჩაშენებული Bash პირდაპირ მუშაობს).
+  \item \textbf{Python 3.9 ან უფრო ახალი} \code{damascus} CLI კარიბჭეებისთვის (მხოლოდ სტანდარტული ბიბლიოთეკა, pip-ინსტალაციის გარეშე).
+  \item \textbf{სიმბოლური ბმულების (symlink) მხარდაჭერა} იმ ფაილურ სისტემაზე, სადაც რეპოზიტორია მდებარეობს.
+\end{itemize}
+
+\textbf{შენიშვნა Windows-ისთვის:} სრულფასოვანი POSIX სიმბოლური ბმულებისა და Bash 3.2+-ისთვის გამოიყენეთ \textbf{WSL2} (რეკომენდებულია). WSL2-ის გარეთ ჩართეთ Windows Developer Mode და კლონირებამდე ან \code{install.sh}-ის გაშვებამდე შეასრულეთ \code{git config core.symlinks true}.
+
+\code{quench}-ის ჩაშენებული აგენტები ნაგულისხმევად Python, pytest და FastAPI სტეკზე, ხოლო ბრაუზერის ამოცანებისთვის — Playwright-ზეა გათვლილი. თავად კონვეიერი ნებისმიერ ენაზე მუშაობს. ქვემოთ, ნაწილში~\ref{sec:non-python}, იხილავთ TypeScript + Playwright-ის მაგალითს, აგრეთვე Go და Rust ეკვივალენტებს.
+
+\section{ინსტალაცია ხუთი ბრძანებით}
+
+ეს ბრძანებები საკუთარი რეპოზიტორიის ძირეული საქაღალდიდან გაუშვით და არა Damascus-ის ცალკე კლონიდან.
+
+\begin{enumerate}
+  \item დაამატეთ Damascus სუბმოდულად \file{vendor/damascus} მისამართზე.
+  \item გადართეთ დაფიქსირებულ რელიზ-ტეგზე \code{v0.2.0}.
+  \item გაუშვით Damascus-ის ჩადგმული სუბმოდულების (\code{superpowers} და \code{spec-kit}) ინიციალიზაცია.
+  \item გაუშვით ინსტალერი ფარდობითი სიმბოლური ბმულების შესაქმნელად.
+  \item დაასტეიჯეთ და დააკომიტეთ \file{.gitmodules} და \file{vendor/damascus}.
+\end{enumerate}
+
+\begin{terminal}[title={Damascus v0.2.0-ის ინსტალაცია მომხმარებლის რეპოზიტორიაში}]
+git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
+git -C vendor/damascus checkout v0.2.0
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
+\end{terminal}
+
+\mgnote{მე-3 ნაბიჯში გამოიყენება \code{git -C vendor/damascus}, რადგან რეპოს ძირიდან გაშვებული ჩვეულებრივი \code{git submodule update} ტეგის ფიქსაციას ძველ კომიტზე აბრუნებს (იხ.\ ნაწილი~\ref{sec:upgrading}).}
+
+გუნდის საზიარო გარსის სიმბოლური ბმულების საქაღალდეები (მაგალითად \file{.claude/}) ყოველთვის დააკომიტეთ. რადგან \code{install.sh}-ის ყველა ბმული ფარდობითია, დაკომიტებული ბმულები სუფთად იმუშავებს თითოეული თანაგუნდელის კლონზე, home-დირექტორიის ხისტად გაწერილი მისამართების გარეშე.
+
+\section{მრავალგარსიანი მიბმა და გამართულობის შემოწმება}
+
+ნაგულისხმევად, \code{install.sh} skill-ებსა და აგენტებს \file{.claude/}-ში აბამს. თუ რეპოზიტორიაში უკვე არსებობს \file{.agents/} ან \file{.gemini/}, იგი მათაც ავსებს. ფლაგებით შეგიძლიათ წინასწარ ნახოთ, გააფართოვოთ, შეამოწმოთ ან წაშალოთ ბმულები:
+
+\begin{table}[H]
+  \centering
+  \caption{\code{install.sh}-ის ძირითადი ფლაგები გამართვისა და მოვლისთვის.}
+  \label{tab:install-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small ფლაგი} & \textbf{\sffamily\small რას აკეთებს} \\
+    \midrule
+    \code{--dry-run} & ბეჭდავს ბმულების ყველა დაგეგმილ ცვლილებას ფაილური სისტემის შეუცვლელად. \\
+    \code{--all-harnesses} & ქმნის და ავსებს \file{.agents/}-ს და \file{.gemini/}-ს \file{.claude/}-თან ერთად. \\
+    \code{--verify} & ამოწმებს ბმულების გამართულობას აქტიურ გარსებში; შეკეთების საჭიროებისას აბრუნებს \code{1}-ს. \\
+    \code{--uninstall} & შლის მხოლოდ იმ სიმბოლურ ბმულებს, რომლებიც \file{vendor/damascus}-ზე მიუთითებს. \\
+    \code{--print-root} & ბეჭდავს Damascus-ის კანონიკურ მისამართს და გამოდის. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[არასოდეს შეცვალოთ ფაილები \file{vendor/damascus/}-ის შიგნით]
+ეს საქაღალდე Damascus-ს ეკუთვნის. ლოკალური ცვლილებები არღვევს სუფთა განახლებას და შემოწმებების ჩავარდნას იწვევს. პროექტის სპეციფიკური წესები განათავსეთ \file{.damascus/addenda/<stage>.md}-ში, ხოლო გაკვეთილები — \file{.damascus/experience.md}-ში (თავი~\ref{ch:customizing}).
+\end{warnbox}
+
+ინსტალერი საკუთრებას უსაფრთხოდ აკონტროლებს. თუ სამიზნე მისამართზე იმავე სახელის ფაილი უკვე დევს, \code{install.sh} ამოწმებს, ვის ეკუთვნის იგი. თუ იგი \file{vendor/damascus}-ზე მიმავალი ბმული არ არის, ინსტალერი მას ხელუხლებლად ტოვებს და არანულოვანი კოდით გამოდის.
+
+\section{როგორ მუშაობს \code{damascus <cmd>}}
+
+ამ წიგნში ხშირად შეგხვდებათ ბრძანებები \code{damascus test-lock} ან \code{damascus revert-proof}. Damascus თქვენს \code{PATH}-ში გლობალურ ბინარს \emph{არ} აინსტალირებს. მომხმარებლის რეპოზიტორიაში \code{damascus <cmd>} ყოველთვის ნიშნავს:
+
+\begin{terminal}[title={Damascus CLI კარიბჭის გაშვება რეპოზიტორიის ძირიდან}]
+./vendor/damascus/install.sh <cmd> [flags...]
+
+# Example: check which local models and CLIs agent-run can reach
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+თავად Damascus-ის რეპოზიტორიაში იგივე ბრძანებაა \code{./install.sh <cmd>}. თითოეული დამხმარე სკრიპტი სუფთა Python 3.9+ სტანდარტული ბიბლიოთეკითაა დაწერილი და მხარს უჭერს \code{--help} ფლაგს.
+
+\section{Damascus-ის გამოყენება არა-Python სტეკებზე}
+\label{sec:non-python}
+
+კონვეიერი და ყველა \code{damascus} კარიბჭე ენისგან დამოუკიდებელია. Python-სა და FastAPI-ს მხოლოდ \code{quench}-ის ნაგულისხმევი აგენტის შაბლონები ეყრდნობა. სხვა სტეკზე \file{vendor/damascus/} ხელუხლებელი დატოვეთ და თქვენი შემოწმებები \file{.damascus/addenda/quench.md}-ში აღწერეთ:
+
+\begin{terminal}[title={.damascus/addenda/quench.md მაგალითი TypeScript + Playwright-ისთვის}]
+# Quench gates (TypeScript / Next.js stack)
+- Dispatch general test-writer and implementer subagents under the
+  red-amber-green contract (tests frozen at Amber via test-lock).
+- Static typecheck: `npx tsc --noEmit`
+- Unit / integration tests: `npm test` (run 3x random order at green)
+- `[UX]` browser tasks: `npx playwright test` (Chromium + Firefox)
+- Scoped mutation gate: `npx stryker run --mutate <changed-files>`
+\end{terminal}
+
+Go-ს გუნდები იყენებენ \code{go test -race}-ს და \code{golangci-lint}-ს. Rust-ის გუნდები იყენებენ \code{cargo test}-ს, \code{cargo clippy}-ს და \code{cargo-mutants}-ს.
+
+\section{დაამატეთ მარშრუტიზაციის ბლოკი \file{AGENTS.md}-ში}
+
+აგენტებს მოკლე მინიშნება სჭირდებათ იმის გასაგებად, როდის შევიდნენ კონვეიერში. დაამატეთ ეს ოთხი ხაზი რეპოზიტორიის \file{AGENTS.md}-ში (თუ Claude Code-ს იყენებთ, \file{CLAUDE.md}-ში ჩასვით \code{@AGENTS.md}):
+
+\begin{terminal}[title={რეკომენდებული მითითება რეპოზიტორიის AGENTS.md-ში}]
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
+\end{terminal}
+
+ეს მოკლე ბლოკი აგენტს უბიძგებს, არ იმარჩიელოს, მოთხოვნას PRD სჭირდება თუ პირდაპირი ჩასწორება.
+
+\section{რა იბმება: Superpowers-ის პოლიტიკა}
+
+Damascus ზოგადი საინჟინრო დისციპლინისთვის იყენებს \code{obra/\allowbreak superpowers}-ს (\code{v7.0.2}). ყველა გარე skill-ის მიბმა Damascus-ის გვერდით უსაფრთხო არ არის, რადგან რამდენიმე მათგანი კონვეიერის ეტაპს იმეორებს (კვეთს) ან „მოდი ავაშენოთ X“ მოთხოვნებს არასწორ გზაზე უშვებს.
+
+ცხრილი~\ref{tab:superpowers-policy} მარტივად ხსნის პოლიტიკის სამ კლასს.
+
+\begin{table}[H]
+  \centering
+  \caption{როგორ ამუშავებს Damascus გარე \code{obra/superpowers} skill-ებს.}
+  \label{tab:superpowers-policy}
+  \begin{tabularx}{\linewidth}{@{}L{26mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small კლასი} & \textbf{\sffamily\small skill-ები} & \textbf{\sffamily\small რატომ} \\
+    \midrule
+    \textbf{DENY} (7)\newline\emph{არ იბმება} &
+    \code{brainstorming}, \code{writing-plans}, \code{executing-plans}, \code{requesting-code-review}, \code{using-superpowers}, \code{subagent-driven-development}, \code{diagnosing-superpowers} &
+    იმეორებს Damascus-ის ეტაპს ან მოთხოვნებს კონვეიერის გვერდის ავლით ამისამართებს. მათ ნაცვლად გამოიყენეთ \code{forge}, \code{anvil}, \code{quench}, \code{hone} და \code{smithy}. \\
+    \textbf{CONDITIONAL} (1)\newline\emph{იბმება} &
+    \code{test-driven-development} &
+    იბმება ზოგადი TDD ჩვევებისთვის, მაგრამ \code{quench} მის red-green ციკლს red-amber-green-ითა და გაყინული ტესტებით ცვლის. \\
+    \textbf{KEEP} (7)\newline\emph{იბმება უცვლელად} &
+    \code{systematic-debugging}, \code{dispatching-parallel-agents}, \code{verification-before-completion}, \code{receiving-code-review}, \code{finishing-a-development-branch}, \code{using-git-worktrees}, \code{writing-skills} &
+    სუფთად ავსებს კონვეიერს მის კარიბჭეებთან კონკურენციის გარეშე. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{Damascus-ის CI ყველა გარე skill-ს ამ ცხრილთან ამოწმებს. ვერსიის განახლებისას ახალი superpowers skill შემოწმების გარეშე ვერ შემოიპარება.}
+
+\begin{summarybox}[თავი 2 — შეჯამება]
+\begin{itemize}
+  \item დააფიქსირეთ \file{vendor/damascus} რელიზ-ტეგზე (\code{v0.2.0}) და მის შიგნით გაუშვით ჩადგმული სუბმოდულების ინიციალიზაცია.
+  \item გაუშვით \code{./vendor/damascus/install.sh} (და \code{--verify} ბმულების აუდიტისთვის).
+  \item დაამატეთ ოთხხაზიანი მარშრუტიზაციის ბლოკი \file{AGENTS.md}-ში, რათა აგენტებმა \code{smithy} ავტომატურად გამოიძახონ.
+  \item საკუთარი წესები შეინახეთ \file{.damascus/}-ში; არასოდეს შეცვალოთ \file{vendor/damascus/}.
+\end{itemize}
+\end{summarybox}

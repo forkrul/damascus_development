@@ -1,0 +1,54 @@
+% =============================================================================
+% დანართი A — არტეფაქტების რუკა (მკაცრად 1 გვერდი)
+% =============================================================================
+\clearpage
+\newgeometry{top=13mm, bottom=13mm, left=14mm, right=14mm}
+\chapter{არტეფაქტების რუკა}
+\label{app:artifacts}
+\thispagestyle{plain}
+
+\vspace{-3mm}
+{\small Damascus-ის მდგომარეობის თითოეული ნაწილი ჩვეულებრივ ფაილებში ინახება. ცხრილი~\ref{tab:artifact-map} ჩამოთვლის ყველა მისამართს მომხმარებლის რეპოზიტორიაში.\par}
+
+\begin{table}[H]
+  \centering
+  \caption{Damascus-ის არტეფაქტების სრული რუკა მომხმარებლის რეპოზიტორიაში.}
+  \label{tab:artifact-map}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabularx}{\textwidth}{@{}L{62mm} L{23mm} L{29mm} L{16mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\scriptsize მისამართი} & \textbf{\sffamily\scriptsize შემქმნელი} & \textbf{\sffamily\scriptsize მკითხველი} & \textbf{\sffamily\scriptsize კომიტი?} & \textbf{\sffamily\scriptsize დანიშნულება} \\
+    \midrule
+    \ttfamily .prd/NNN\_<slug>.md & \code{forge} & \code{anvil}, \code{smithy} & კი & REASONS PRD და ნედლი იდეა. \\
+    \ttfamily specs/NNN/spec.md & \code{anvil} & \code{temper}, \code{quench}, \code{hone} & კი & ისტორიები, FR, INV, SC, \code{SCR-NNN}. \\
+    \ttfamily specs/NNN/plan.md & \code{anvil} & \code{temper}, \code{quench}, \code{hone} & კი & REASONS Canvas, საბაზისო ნიშნული, ფაზები. \\
+    \ttfamily specs/NNN/tasks.md & \code{anvil} & \code{temper}, \code{quench}, \code{smithy} & კი & \code{T001+} ამოცანები, ტეგები, კარიბჭეები. \\
+    \ttfamily specs/NNN/critic-bundle.md & \code{temper} & \code{temper-critic} & არჩ. & ბრმა რაუნდის პაკეტი (ქულის გარეშე). \\
+    \ttfamily specs/NNN/review.md & \code{temper} & \code{quench}, \code{smithy} & კი & სპეც-მიმოხილვის კვალი A++-ით. \\
+    \ttfamily specs/NNN/quench-log.md & \code{quench} & \code{hone}, \code{smithy} & კი & Red/amber/green ჟურნალი და გამონაკლ. \\
+    \ttfamily specs/NNN/live-checks.json & \code{quench} & \code{live-check} & კი & დადებ. + უარყ. ზონდები (\tagLIVE{}). \\
+    \ttfamily specs/NNN/live-qa-report.json & \code{live-check} & \code{hone} (\code{critic-a}) & კი & რეალური პროცესის ზონდის ანგარიში. \\
+    \ttfamily specs/NNN/autoresearch-<T>.tsv & \code{labcoat} & \code{quench}, ადამიანი & კი & \tagHARD{} მეტრიკების ჟურნალი. \\
+    \ttfamily specs/NNN/diff-bundle.md & \code{hone} & \code{hone-critic} & არჩ. & ბრმა ერთეულის diff პაკეტი. \\
+    \ttfamily specs/NNN/cases.json & \code{hone} & \code{revert-proof} & კი & ფიქს-კომიტი და დამცავი ტესტები. \\
+    \ttfamily specs/NNN/revert-proof-report.json & \code{revert-proof} & \code{proof-coverage} & კი & RED/GREEN/INCONCLUSIVE შედეგები. \\
+    \ttfamily specs/NNN/code-review.md & \code{hone} & \code{smithy}, ადამიანი & კი & diff-მიმოხილვის კვალი A++-ით. \\
+    \ttfamily specs/NNN/smithy-log.md & \code{smithy} & \code{smithy}, ადამიანი & კი & გაჩერებები, გაგრძელება, \code{FINISH:}. \\
+    \ttfamily specs/NNN/cost-estimate.md & \code{assay} & ადამიანი, \code{smithy} & არჩ. & P25/P50/P80 შეფასება (არჩევითი). \\
+    \ttfamily tests/features/<slug>.feature & \code{quench} & \code{bdd-check}, გამშვები & კი & მიბმული Gherkin სცენარები. \\
+    \ttfamily tests/e2e/<slug>.spec.ts & \code{quench} & Playwright & კი & ბრაუზერის E2E ტესტები (\tagUX{}). \\
+    \ttfamily .damascus/locks/amber-tests.sha256.json & \code{test-lock} & \code{test-lock}, \code{hook-guard} & არა & აქტიური Amber SHA-256 მანიფესტი. \\
+    \ttfamily .damascus/addenda/<stage>.md & ადამიანი & შესაბამისი ეტაპი & კი & მუდმივი წესები ან \code{critic-d}. \\
+    \ttfamily .damascus/experience.md & \code{smithy} & ყველა ეტაპი & კი & მინიშნებაზე მიბმული გაკვეთილები ($\leq 25$). \\
+    \ttfamily .damascus/models.conf & ადამიანი & \code{agent-run} & გუნდ.* & Loopback-უსაფრთხო როლების მარშრუტი. \\
+    \ttfamily \textasciitilde/.config/damascus/pricing.json & \code{assay} & \code{assay} & არასოდეს & ლოკალური ტარიფების ფაილი (\code{0600}). \\
+    \ttfamily \textasciitilde/.cache/damascus/costing.db & \code{assay} & \code{assay} & არასოდეს & ლოკალური PR/ტოკენ ბაზა (\code{0600}). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\vspace{-2mm}
+{\sffamily\scriptsize\color{damSlateMuted}შენიშვნა: \code{NNN} აღნიშნავს \code{NNN-<slug>}-ს \file{specs/}-ის ქვეშ. *გუნდ.\ = გუნდის გადაწყვეტილებით.\par}
+\restoregeometry

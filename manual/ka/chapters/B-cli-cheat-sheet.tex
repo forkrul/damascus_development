@@ -1,0 +1,75 @@
+% =============================================================================
+% დანართი B — CLI და კარიბჭეების სწრაფი ცნობარი
+% =============================================================================
+\chapter{CLI და კარიბჭეების სწრაფი ცნობარი}
+\label{app:cli}
+
+რეპოზიტორიის ძირიდან ქვემოთ მოცემული ყველა ბრძანება ინსტალერით გაუშვით (\code{install.sh <cmd>} \file{vendor/damascus/}-ის შიგნით). თავად Damascus-ში გაუშვით \code{./install.sh}. ყველა კარიბჭის სკრიპტი მხოლოდ Python 3.9+ სტანდარტულ ბიბლიოთეკას იყენებს და მხარს უჭერს \code{--help} ფლაგს.
+
+\section{ინსტალერის ფლაგები (\chcode{install.sh})}
+
+\begin{tabularx}{\linewidth}{@{}L{40mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small ბრძანება} & \textbf{\sffamily\small მოქმედება} \\
+  \midrule
+  \code{install.sh [--install]} & აბამს skill-ებს, აგენტებსა და KEEP superpowers skill-ებს აქტიურ გარსებში. \\
+  \code{install.sh --all-harnesses} & ასევე ქმნის და ავსებს \file{.agents/}-ს და \file{.gemini/}-ს. \\
+  \code{install.sh --verify} & ამოწმებს ბმულების გამართულობას; აბრუნებს \code{1}-ს, თუ შეკეთებაა საჭირო. \\
+  \code{install.sh --dry-run} & ბეჭდავს დაგეგმილ მოქმედებებს ფაილური სისტემის შეუცვლელად. \\
+  \code{install.sh --uninstall} & შლის მხოლოდ \file{vendor/damascus}-ზე მიმავალ სიმბოლურ ბმულებს. \\
+  \code{install.sh --print-root} & ბეჭდავს Damascus-ის კანონიკურ ძირეულ მისამართს და გამოდის. \\
+  \bottomrule
+\end{tabularx}
+
+\section{მექანიზებული კარიბჭეები და დამხმარეები}
+
+\begin{fullwidthblock}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{62mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small ქვებრძანება} & \textbf{\sffamily\small გავრცელებული გამოყენება} & \textbf{\sffamily\small გასვლის კოდი \code{0} / \code{1}} \\
+  \midrule
+  \code{agent-run} & \code{--probe} ან \code{--role critic-a --input-file bundle.md} [\code{--no-fallback}] [\code{--allow-remote}] & უშვებს ლოკალურ/CLI მოდელს და შლის იდენტობის სათაურებს. აბრუნებს \code{3}-ს, თუ \code{--no-fallback} მოდელს ვერ პოულობს. \\
+  \code{test-lock} & \code{lock --task T001 [--path f]} \newline \code{verify [--allow-new]} \newline \code{unlock --reason "SCR-001"} & ყინავს Amber ტესტების SHA-256 ჰეშებს; აბრუნებს \code{1}-ს გაყინული ტესტის შეცვლის ან წაშლისას. \\
+  \code{bdd-check} & \code{[--feature-dir tests/features]} & აბრუნებს \code{1}-ს, თუ რომელიმე \file{.feature}-ს აკლია სცენარი ან გამშვების მიბმა. \\
+  \code{revert-proof} & \code{--cases cases.json --report-out out.json} [\code{--allow-shell}] [\code{--timeout 180}] & აუქმებს ფიქსის პროდაქშენ ფაილებს იზოლირებულ სამუშაო ხეში; აბრუნებს \code{0}-ს მხოლოდ დამცავი ტესტის \textbf{RED} ჩავარდნაზე. \\
+  \code{proof-coverage} & \code{--base-ref SHA --fix-ref HEAD --report out.json} [\code{--exempt-glob pat}] & აბრუნებს \code{1}-ს, თუ რომელიმე შეცვლილ პროდაქშენ ფაილს RED revert-proof აკლია. \\
+  \code{live-check} & \code{--manifest live-checks.json --report-out live-qa-report.json} & უშვებს რეალური პროცესის/loopback ზონდებს; ითხოვს $\geq 1$ დადებით და $\geq 1$ უარყოფით ზონდს თითო ზედაპირზე. \\
+  \code{hook-guard} & მიბმულია Claude Code \code{PreToolUse} hook-ად \code{Edit|Write}-ზე & აბრუნებს \code{2}-ს, რომ დაბლოკოს \file{vendor/damascus/}, \file{.damascus/locks/} ან დაბლოკილი ტესტის რედაქტირება. \\
+  \code{upgrade-consumers} & \code{--scan-dir ~/src --check} ან \code{--repo path} [\code{--dry-run}] [\code{--json}] & ამოწმებს ან ხელახლა აბამს მომხმარებლის რეპოებს თავის დაფიქსირებულ სუბმოდულთან. \\
+  \code{eval} & \code{./install.sh eval} [\code{--live-llm --backend b}] [\code{--check-corpus}] & კონტრიბუტორის ბრძანება Damascus-ის შესაფასებლად (საჭიროა \code{J\_damascus} $\geq 95$). \\
+  \bottomrule
+\end{tabularx}
+\end{fullwidthblock}
+
+\section{არჩევითი \chcode{assay} CLI}
+
+გამოძახება (ასევე მიბმულია \file{.agents/}-სა და \file{.gemini/}-ში):
+\begin{terminal}
+python3 .claude/skills/assay/scripts/assay_cli.py <subcmd>
+\end{terminal}
+
+\begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small ქვებრძანება} & \textbf{\sffamily\small მოქმედება} \\
+  \midrule
+  \code{pricing init} & ქმნის რედაქტირებად \file{\textasciitilde/.config/damascus/pricing.json}-ს (\code{0600}). \\
+  \code{sync --org ORG --logs} & აგროვებს GitHub PR თარიღებსა და გარსის ლოკალურ ტოკენ-ტელემეტრიას \file{costing.db}-ში. \\
+  \code{estimate <path>} & აფასებს PRD-ს ან A++ სპეც-ტრიპლეტს ოფლაინში (დაამატეთ \code{--write-report} ან \code{--if-configured}). \\
+  \code{churn [--repo-dir .]} & ბეჭდავს სუფთა vs.\ გადაკეთების რაუნდებს, გამონაკლისებს, გაჭედვებს და ტოკენების ემპირიულ გაყოფას. \\
+  \code{status} & აჩვენებს კალიბრაციის მდგომარეობას და DB/კონფიგის მისამართებს (\code{--format text|json}). \\
+  \bottomrule
+\end{tabularx}
+
+\section{Smithy-ს ფლაგები}
+
+\begin{tabularx}{\linewidth}{@{}L{38mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small ფლაგი} & \textbf{\sffamily\small ეფექტი} \\
+  \midrule
+  \code{smithy --resume} & დისკიდან ადგენს მიმდინარე ეტაპს და აგრძელებს. \\
+  \code{smithy --start-from <s>} & იწყებს \code{<s>} ეტაპიდან და იწერს \code{OVERRIDE:}-ს. \\
+  \code{smithy --skip <s>} & გამოტოვებს \code{<s>} ეტაპს და იწერს \code{BYPASS:}-ს. \\
+  \code{smithy --auto-after-temper} & A++ დასტურის შემდეგ ავტომატურად (ჩარევის გარეშე) უშვებს \code{quench} $\to$ \code{hone}-ს. \\
+  \code{smithy --dry-run} & ბეჭდავს შემდეგ დაგეგმილ მოქმედებას ფაილური სისტემის შეუცვლელად. \\
+  \bottomrule
+\end{tabularx}

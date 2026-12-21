@@ -1,0 +1,110 @@
+% =============================================================================
+% თავი 9 — ყოველდღიური მუშაობა smithy-სთან
+% =============================================================================
+\chapter{ყოველდღიური მუშაობა \chcode{smithy}-სთან}
+\label{ch:smithy}
+
+\code{smithy} (ალიასი \code{/spdd-pipeline}) კონვეიერის უმდგომარეობო (stateless) ორკესტრატორია. სესიებს შორის იგი მეხსიერებაში არაფერს ინახავს. ყოველ გაშვებაზე კითხულობს \file{.prd/}-ს და \file{specs/NNN-<slug>/}-ს, ადგენს, რომელი ეტაპი მოდის შემდეგ, უშვებს მას და კარიბჭესთან ჩერდება.
+
+\section{დისკზე დაფუძნებული მდგომარეობის მანქანა}
+
+სურათი~\ref{fig:smithy-state} აჩვენებს, როგორ წყვეტს \code{smithy}, რა გაუშვას მხოლოდ დისკზე არსებული ფაილებით. ეს ნიშნავს, რომ შეგიძლიათ ხელით შეცვალოთ არტეფაქტი, დახუროთ ტერმინალი ან კომპიუტერი გამოიცვალოთ — \code{smithy --resume} მაინც სწორ ადგილზე დაჯდება.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=6mm and 7.5mm]
+    % Row 1: Five gated stages
+    \node[damBox, minimum width=22mm, minimum height=10mm] (s0) {PRD არაა\\{\tiny \file{.prd/NNN\_*.md}}};
+    \node[damBlueBox, right=7.5mm of s0, minimum width=21mm, minimum height=10mm] (s1) {\textbf{forge}\\{\tiny 7 ნაწილი?}};
+    \node[damBlueBox, right=7.5mm of s1, minimum width=21mm, minimum height=10mm] (s2) {\textbf{anvil}\\{\tiny ტრიპლეტი?}};
+    \node[damAmberBox, right=7.5mm of s2, minimum width=22mm, minimum height=10mm] (s3) {\textbf{temper}\\{\tiny A++?}};
+    \node[damAmberBox, right=7.5mm of s3, minimum width=23mm, minimum height=10mm] (s4) {\textbf{quench}\\{\tiny სულ მწვანე?}};
+    \node[damGreenBox, right=7.5mm of s4, minimum width=22mm, minimum height=10mm] (s5) {\textbf{hone}\\{\tiny A++?}};
+
+    % Row 2: Post-A++ Finish & PR handoff
+    \node[damGreenBox, below=8mm of s5, minimum width=22mm, minimum height=9.5mm] (fin) {\textbf{Finish}\\{\tiny \code{FINISH:} ხაზი}};
+    \node[damStage, left=10mm of fin, fill=damTableAlt, draw=damSteel, minimum width=29mm, minimum height=9.5mm] (pr) {PR გადაცემა\\{\tiny finishing-a-branch}};
+
+    \draw[damArr] (s0) -- (s1);
+    \draw[damArr] (s1) -- node[above=1.8pt, font=\sffamily\tiny] {კარიბჭე} (s2);
+    \draw[damArr] (s2) -- node[above=1.8pt, font=\sffamily\tiny] {კარიბჭე} (s3);
+    \draw[damArr] (s3) -- node[above=1.8pt, font=\sffamily\tiny] {კარიბჭე} (s4);
+    \draw[damArr] (s4) -- node[above=1.8pt, font=\sffamily\tiny] {კარიბჭე*} (s5);
+    \draw[damArr] (s5) -- node[right=2.5pt, font=\sffamily\tiny] {კარიბჭე} (fin);
+    \draw[damGreenArr] (fin) -- (pr);
+
+    % Row 3: Six mandatory halts banner placed cleanly BELOW Row 2
+    \coordinate (haltsMid) at ($(s0.west |- pr.south)!0.5!(s5.east |- pr.south) + (0,-7mm)$);
+    \node[damBox, anchor=north, text width=156mm, align=left, inner sep=4.5pt,
+      font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts) at (haltsMid)
+      {\textbf{\color{damAmber}ექვსი სავალდებულო გაჩერება:} (1) ეტაპიდან გასვლა (*გარდა \code{--auto-after-temper} სუფთა \code{quench}-ის შემდეგ) \enspace\textbullet\enspace (2) რაუნდების ლიმიტი (5 \code{temper}-ში, 3 \code{hone}-ში) \enspace\textbullet\enspace (3) მოცულობის ცვლილება \enspace\textbullet\enspace (4) სპეციფიკაციის ბუნდოვანება \enspace\textbullet\enspace (5) დრიფტის დეტექტორი \enspace\textbullet\enspace (6) 3-შეცდომიანი \code{STALL:} ავარიული გამომრთველი};
+  \end{tikzpicture}%
+  }
+  \caption{Smithy-ს უმდგომარეობო გადაწყვეტილების გრაფი. ყოველი გადასვლა მხოლოდ დისკის არტეფაქტებს კითხულობს. \code{STALL:} აჩერებს უსასრულო ციკლებს სამი იდენტური ჩავარდნის შემდეგ.}
+  \label{fig:smithy-state}
+  \end{fullwidthblock}
+\end{figure}
+
+\code{quench}-ის დასრულებისთვის ერთი დეტალია მნიშვნელოვანი: \code{smithy} ამოწმებს \emph{ორივეს} — რომ \file{tasks.md}-ის ყველა უჯრა მონიშნულია და რომ \file{quench-log.md} თითოეული ამოცანისთვის მწვანე ჩანაწერს შეიცავს. ხოლო Finish ნაბიჯს შესრულებულად მხოლოდ მაშინ თვლის, როცა \file{smithy-log.md} \code{FINISH:} ხაზით მთავრდება.
+
+\section{ექვსი სავალდებულო გაჩერება}
+
+კარიბჭეებს შორის \code{smithy} შეუჩერებლად მოძრაობს. იგი მხოლოდ ამ ექვს მომენტში ჩერდება:
+
+\begin{enumerate}
+  \item \textbf{ეტაპიდან გასვლა:} შემდეგი ეტაპის დაწყებამდე გეკითხებათ (თუ \code{--auto-after-temper} არაა აქტიური სუფთა \code{quench}-სა და \code{hone}-ს შორის).
+  \item \textbf{რაუნდების ლიმიტი:} ჩერდება 5 რაუნდის შემდეგ \code{temper}-ში ან 3-ის შემდეგ \code{hone}-ში. ავტომატურად არასოდეს იმეორებს.
+  \item \textbf{მოცულობის ცვლილება იმპლემენტაციისას:} ჩერდება, როცა \code{quench}-ის შუაში ამბობთ „მოდი X-იც დავამატოთ“.
+  \item \textbf{სპეციფიკაციის ბუნდოვანება:} ჩერდება, რათა ტესტების ან კოდის შეცვლამდე ჩასწორდეს \file{spec.md}/\file{tasks.md}.
+  \item \textbf{დრიფტის დეტექტორი:} ჩერდება, თუ pre-commit hook გაფრთხილებთ, რომ \file{src/**} შეიცვალა \file{specs/**}-ის გარეშე.
+  \item \textbf{გაჭედვის ავარიული გამომრთველი (3 მცდელობა):} ჩერდება ზედიზედ სამი იდენტური წარუმატებელი მცდელობის შემდეგ, იწერს \code{STALL: <stage> <reason>} ხაზს და დახმარებას გთხოვთ.
+\end{enumerate}
+
+\section{ფლაგები და სათადარიგო გასასვლელები}
+
+\code{smithy} ერთ ჯერზე ერთ ფუნქციაზე (\code{NNN}) მუშაობს. გამოიყენეთ ეს ფლაგები გასაგრძელებლად, გადასახტომად ან აუდიტისთვის:
+
+\begin{table}[H]
+  \centering
+  \caption{Smithy-ს ფლაგები და რა იწერება \file{smithy-log.md}-ში.}
+  \label{tab:smithy-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small ფლაგი} & \textbf{\sffamily\small რას აკეთებს} & \textbf{\sffamily\small ჩანაწერი ჟურნალში} \\
+    \midrule
+    \code{--resume} & კითხულობს დისკს და მიმდინარე ეტაპიდან აგრძელებს. & \code{RESUME: detected stage=<x>} \\
+    \code{--start-from <stage>} & იწყებს ამ ეტაპიდან; წინა ეტაპებს დასრულებულად თვლის. & \code{OVERRIDE: started from <stage>} \\
+    \code{--skip <stage>} & გამოტოვებს ერთ ეტაპს და QA გამოტოვებას ღიად აფიქსირებს ჟურნალში. & \code{BYPASS: <stage> skipped ...} \\
+    \code{--auto-after-temper} & \code{temper}-ის A++ დასტურის შემდეგ \code{quench} $\to$ \code{hone}-ს ავტომატურად (ადამიანის ჩარევის გარეშე) უშვებს. & \code{AUTO: auto-after-temper enabled ...} \\
+    \code{--dry-run} & ბეჭდავს გეგმას არცერთი ფაილის შეუცვლელად. & \emph{(არაფერი)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[\code{--auto-after-temper} გამოიყენეთ მხოლოდ A++-ის ჩაკეტვის შემდეგ]
+\code{--auto-after-temper} გამოტოვებს მხოლოდ ერთ პაუზას სუფთა \code{quench}-სა და \code{hone}-ს შორის. იგი არასოდეს გამოტოვებს \code{forge}-ს, \code{anvil}-ს ან \code{temper}-ის A++ დადასტურებას. უსაფრთხოების ყველა გაჩერება (კარიბჭეები 2--6, \code{STALL:}-ის ჩათვლით) აქტიური რჩება.
+\end{warnbox}
+
+\section{ცვლილებები შუა გზაზე: SCR-NNN და M0 Micro-Temper}
+
+რეალური მუშაობა \code{quench}-ის ან \code{hone}-ის დროს მცირე სიურპრიზებს ავლენს. პატარა დაზუსტებისთვის სრული 3-რაუნდიანი \code{temper}-ის თავიდან გაშვების ნაცვლად Damascus გთავაზობთ ვიწრო გზას — \textbf{M0 Micro-Temper}-ს:
+
+\begin{enumerate}
+  \item დაამატეთ \textbf{Spec Change Record (\code{SCR-NNN})} \file{spec.md}-ის ბოლოში. მიუთითეთ \code{Trigger}, \code{Changed FR/SC/Task} და \code{Blast Radius}.
+  \item გაუშვით ერთი შეზღუდული \code{temper} რაუნდი, რომელიც მხოლოდ \code{SCR-NNN}-სა და მის მიერ შეცვლილ FR-ებს/ამოცანებს ფარავს.
+  \item თუ არცერთმა კრიტიკოსმა \code{BLOCKING} აღმოჩენა არ დააბრუნა, დაამტკიცეთ \code{SCR-NNN} და გააგრძელეთ.
+  \item თუ რომელიმე კრიტიკოსმა \code{BLOCKING} აღმოჩენა წამოჭრა (ან ძირითადი არქიტექტურა იცვლება), გაუშვით სრული \code{temper} ციკლი.
+\end{enumerate}
+
+\mgnote{\file{smithy-log.md} მხოლოდ ბოლოში ჩაწერადი (append-only) ჟურნალია. ნებისმიერი \code{BYPASS:}, \code{OVERRIDE:} ან \code{STALL:} ხილული რჩება, რათა თანაგუნდელებმა ზუსტად დაინახონ, სად აირჩიეს შემოკლებული გზა.}
+
+\begin{summarybox}[თავი 9 — შეჯამება]
+\begin{itemize}
+  \item \code{smithy} მხოლოდ დისკის მდგომარეობას კითხულობს; \code{smithy --resume} მუშაობს ავარიებისა და გადატვირთვის შემდეგ.
+  \item იგი ექვს განსაზღვრულ კარიბჭეზე ჩერდება, მათ შორის 3-შეცდომიან \code{STALL:} გამომრთველზე.
+  \item ეტაპების ჩუმად გამოტოვების ნაცვლად გამოიყენეთ \code{--skip}, რათა \file{smithy-log.md}-მ გვერდის ავლა ჩაიწეროს.
+  \item მცირე შუალედური სპეც-შესწორებები მართეთ \code{SCR-NNN}-ით და 1-რაუნდიანი M0 Micro-Temper-ით.
+\end{itemize}
+\end{summarybox}

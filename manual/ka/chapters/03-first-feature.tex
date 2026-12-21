@@ -1,0 +1,109 @@
+% =============================================================================
+% თავი 3 — თქვენი პირველი ფუნქცია თავიდან ბოლომდე (15-წუთიანი საკითხავი)
+% =============================================================================
+\chapter{თქვენი პირველი ფუნქცია თავიდან ბოლომდე (15-წუთიანი საკითხავი)}
+\label{ch:first-feature}
+
+ამ თავის წაკითხვას დაახლოებით 15 წუთი სჭირდება. აქ ერთ რეალურ გაშვებას თავიდან ბოლომდე გავყვებით, რათა ცალკეულ ეტაპებში ჩაღრმავებამდე მთლიანი სურათი დაინახოთ. Damascus ამ პრაქტიკულ მაგალითს \file{examples/cart-discounts/} საქაღალდეში ავრცელებს.
+
+კითხვის დრო იმპლემენტაციის დროში არ აგერიოთ. მარამ \code{001-cart-discount-codes} ფუნქცია სამი კალენდარული დღის განმავლობაში ააშენა (\code{2026-03-09 09:12}-დან \code{2026-03-11 12:45}-მდე): 6 ამოცანით, 57 ტესტით და სულ 6 მიმოხილვის რაუნდით (3 \code{temper}-ში, 3 \code{hone}-ში).
+
+\mgnote{\textbf{კითხვა vs.\ გაშვება:} ახლა ამ მაგალითის გარჩევას 15 წუთი დაუთმეთ. რეალური 6-ამოცანიანი ფუნქცია რამდენიმე სესიაში სრულდება და \code{smithy --resume}-ით უსაფრთხოდ პაუზდება.}
+
+\section{ნედლი იდეა}
+
+ყველაფერი მარას ზუსტი სიტყვებით იწყება, რომლებიც უცვლელადაა ჩასმული PRD-ის თავში:
+
+\begin{terminal}[title={.prd/001\_cart-discount-codes.md-ში ჩაწერილი ნედლი იდეა}]
+"we need discount codes on the cart -- percentage ones like SPRING20 and
+fixed ones like a fiver off. they should expire, and a customer should only
+get to use a code once. and it must never make the cart cheaper than free
+or, god forbid, more expensive."
+\end{terminal}
+
+ადამიანისთვის ეს პრომპტი გასაგებად ჟღერს, მაგრამ მასში ექვსი რეალური ბაგი იმალება. როგორ მრგვალდება პროცენტები? კოდს ვადა ზუსტად მითითებულ წამზე გასდის თუ ერთი წამის შემდეგ? რა ხდება, როცა კოდს სტუმარი იყენებს? შეუძლია თუ არა ორ პარალელურ გადახდას ერთი და იმავე კოდის ორჯერ გამოყენება? Damascus თითოეულ ამ კითხვას შერწყმამდე გამოავლენს.
+
+\section{კონვეიერის დაწყება \code{smithy}-ით}
+
+აგენტის სესიაში გამოიძახეთ \code{/smithy} (ან სთხოვეთ აგენტს, ამ ფუნქციისთვის \code{smithy} skill გაუშვას). Smithy ამოწმებს \file{.prd/} და \file{specs/} საქაღალდეებს, ხედავს, რომ ჯერ არაფერია, და უშვებს \code{forge}-ს.
+
+ქვემოთ მოცემულია მარას გაშვების რეალური \file{smithy-log.md}. დააკვირდით, როგორ ნაწილდება სამუშაო სამ კალენდარულ დღეზე და როგორ უძლებს ეტაპის შუაგულში შეწყვეტას არცერთი დეტალის დაკარგვის გარეშე:
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md}]
+2026-03-09 09:12  START: no .prd/001_*.md -> run forge
+2026-03-09 10:05  GATE: forge complete -- .prd/001_cart-discount-codes.md -- user: y (run anvil)
+2026-03-09 11:48  GATE: anvil complete -- specs/001-cart-discount-codes/{spec,plan,tasks}.md -- user: N (halt; "smithy --resume" to continue)
+2026-03-10 09:02  RESUME: detected stage=temper (triplet present, no review.md)
+2026-03-10 10:31  GATE: temper complete -- review.md A++ in 3 rounds -- user: y (run quench)
+2026-03-10 15:40  HALT: session ended mid-quench -- tasks.md T001-T004 checked, T005-T006 unchecked; resume with "smithy --resume"
+2026-03-11 08:15  RESUME: detected stage=quench (tasks.md has 2 unchecked items)
+2026-03-11 10:22  GATE: quench complete -- quench-log.md (6 tasks green, 57 tests, 0 UNTESTED FRs, CI #412) -- user: y (run hone)
+2026-03-11 12:30  GATE: hone complete -- code-review.md A++ in 3 rounds (1 blocking finding fixed via tasks.md -> test -> code) -- user: y (run finish step)
+2026-03-11 12:45  FINISH: docs updated · atlas skipped (atlas skill not available) · experience Gate every owner-only route with a foreign-session test
+2026-03-11 12:45  HANDOFF: superpowers:finishing-a-development-branch -- PR "feat(cart): discount codes (001)"
+\end{terminal}
+
+\mgnote{დააკვირდით მე-6 ხაზს: მარას სესია \code{T004}-ის შემდეგ შეჩერდა. მეორე დილით \code{smithy --resume}-მა \file{tasks.md} წაიკითხა და ზუსტად \code{T005}-იდან გააგრძელა.}
+
+\section{კარიბჭის შემაჯამებელი შეტყობინების წაკითხვა}
+
+თითოეული ეტაპის ბოლოს \code{smithy} ერთსა და იმავე კომპაქტურ შეჯამებას ბეჭდავს. გადაწყვეტილებები თავშია მოთავსებული, რათა გრძელ ტექსტში ჩამალული გამონაკლისი არასოდეს გამოგრჩეთ.
+
+\begin{terminal}[title={როგორ გამოიყურება კარიბჭის ტიპური გადაცემა}]
+[OK] Stage quench complete.
+  Needs your call: 1 mutation waiver (T004 log-string mutant, quench-log.md)
+  Changed: src/shop/discounts/*, alembic/versions/20260310_discount_codes.py, tests/*
+  Found: 6 tasks green, 57 tests passing, 0 UNTESTED FRs, CI #412 green
+  Next stage: hone -- run? (y/N)
+  To resume later: smithy --resume
+  To skip the next stage: smithy --skip hone
+\end{terminal}
+
+შეგიძლიათ გახსნათ \file{quench-log.md}, შეაფასოთ, ლოგიკურია თუ არა ლოგის სტრიქონის გამონაკლისი, და \code{hone}-ის დასაწყებად \code{y}-ით უპასუხოთ — ან \code{N}-ით დღე დაასრულოთ და მოგვიანებით გააგრძელოთ.
+
+\section{რა დაიჭირა სინამდვილეში თითოეულმა ეტაპმა}
+
+შეხედეთ, რა გავიდოდა პროდაქშენში, მარა რომ პირდაპირ ჩატის პრომპტიდან კოდზე გადამხტარიყო:
+
+\begin{table}[H]
+  \centering
+  \caption{Damascus-ის მიერ \code{001-cart-discount-codes}-ში აღმოჩენილი რეალური დეფექტები.}
+  \label{tab:cart-catches}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small ეტაპი} & \textbf{\sffamily\small რა მოხდა} & \textbf{\sffamily\small შედეგი} \\
+    \midrule
+    \code{forge} & დააფიქსირა არამიზნები და NFR-ები & ადმინ-CRUD და კოდების დაჯამება ჩარჩოს გარეთ დატოვა; აკრძალა მცურავი წერტილის არითმეტიკა. \\
+    \code{anvil} & სამუშაო 6 ამოცანად დაყო & ყველაზე დიდი diff გამოვიდა 171 ხაზი — ბევრად ნაკლები 400-ხაზიან ბიუჯეტზე. \\
+    \code{temper} & 1-ლმა რაუნდმა 3 ხარვეზი იპოვა & დაამატა ნახევრის ზემოთ დამრგვალების წესი (round half up), ვადა დააყენა \code{expires\_at <= now}-ზე და მიუთითა checkout hook-ის გზა. უარყო YAGNI Redis ქეში. \\
+    \code{quench} & \code{T003} შერჩევა + \code{T006} არამდგრადი ტესტი & \code{T003}-ში უარყო მცდარი \code{ROUND\_HALF\_EVEN} არითმეტიკა. \code{T006}-ში, როცა 3 გაშვებიდან მხოლოდ 2-მა გაიარა, იპოვა ტრანზაქციების კონკურენციის რეალური ხარვეზი (race condition). \\
+    \code{hone} & 1-ლი რაუნდის უსაფრთხოების შემოწმება & აღმოაჩინა, რომ \code{DELETE /cart/\{id\}/discount}-ს აკლდა \code{require\_cart\_owner}. გაასწორა უცხო სესიის ტესტით და დაამტკიცა, რომ \code{revert-proof} გაწითლდა. \\
+    Finish & დაამატა გამოცდილების 1 ჩანაწერი & უცხო სესიის ტესტის გაკვეთილი \file{.damascus/experience.md}-ში შეინახა მომავალი ფუნქციებისთვის. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{გაიცანით ცხრა ფაილი, რომელსაც დაინახავთ}
+
+დასრულებული ფუნქცია ტოვებს აკურატულ კვალს, რომელიც აუდიტის ჟურნალის ფუნქციასაც ასრულებს:
+
+\begin{itemize}
+  \item \file{.prd/001\_cart-discount-codes.md}: დამტკიცებული REASONS PRD.
+  \item \file{specs/001-cart-discount-codes/spec.md}, \file{plan.md}, \file{tasks.md}: მოთხოვნები, გეგმა და ამოცანების სია.
+  \item \file{review.md}: \code{temper}-ის სამი რაუნდი, რომელიც A++-ით სრულდება.
+  \item \file{quench-log.md}: red, amber, green, გამონაკლისები და კარიბჭეები \code{T001}--\code{T006}-ისთვის.
+  \item \file{code-review.md}: \code{hone}-ის სამი რაუნდი, რომელიც A++-ით სრულდება.
+  \item \file{smithy-log.md}: დროის ნიშნულები, გაჩერებები, გაგრძელებები და საბოლოო \code{FINISH:} ხაზი.
+  \item \file{.damascus/experience.md}: გაშვებიდან მიღებული ერთი განმეორებადი გაკვეთილი.
+\end{itemize}
+
+\mgnote{თითოეული ფაილი ჩვეულებრივი Markdown-ია. თანაგუნდელს, რომელიც თქვენს PR-ს ამოწმებს, მთელი მტკიცებულებათა ჯაჭვის გადამოწმება ხუთ წუთში შეუძლია.}
+
+\begin{summarybox}[თავი 3 — შეჯამება]
+\begin{itemize}
+  \item ფუნქცია დაიწყეთ \code{/smithy}-ით; ნებისმიერი დაპაუზებული ფუნქცია გააგრძელეთ \code{smithy --resume}-ით.
+  \item მდგომარეობა დისკზე ინახება, ამიტომ სესიებს შორის გაჩერებისას არაფერი იკარგება.
+  \item რეალური დეფექტები სხვადასხვა ეტაპზე ვლინდება: მოცულობის აცდენა — \code{forge}-ში, ზღვრული ხარვეზები — \code{temper}-ში, კონკურენციის პირობები (race conditions) — \code{quench}-ში, ხოლო ავტორიზაციის ბაგები — \code{hone}-ში.
+  \item მეორე ნაწილი ამავე ფუნქციაზე დაყრდნობით თითოეულ ეტაპს დეტალურად განიხილავს.
+\end{itemize}
+\end{summarybox}

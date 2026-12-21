@@ -1,0 +1,92 @@
+% =============================================================================
+% თავი 11 — პრობლემების მოგვარება და განახლება
+% =============================================================================
+\chapter{პრობლემების მოგვარება და განახლება}
+\label{ch:troubleshooting}
+
+Damascus-ის გაჩერებათა უმეტესობა იმას ნიშნავს, რომ დამცავი მექანიზმი გამართულად მუშაობს. ცხრილი~\ref{tab:troubleshooting} დაგეხმარებათ, სიმპტომი ზუსტ მიზეზსა და გამოსავალს შეუსაბამოთ.
+
+\section{გავრცელებული გაჩერებები და მათი მოგვარება}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{29mm} L{33mm} L{49mm}@{}}
+  \caption{Damascus-ის გაშვებისას წარმოშობილი სიმპტომებისა და მათი მოგვარების ცნობარი.}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize სიმპტომი} & \textbf{\sffamily\footnotesize სავარაუდო მიზეზი} & \textbf{\sffamily\footnotesize ზუსტი გამოსავალი} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize სიმპტომი} & \textbf{\sffamily\footnotesize სავარაუდო მიზეზი} & \textbf{\sffamily\footnotesize ზუსტი გამოსავალი} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{STALL:} 3 მცდელობის შემდეგ & იდენტური ჩავარდნა სამჯერ განმეორდა diff-ის პროგრესის გარეშე. & წაიკითხეთ მიზეზი \file{smithy-log.md}-ში, გაასწორეთ ძირეული პრობლემა (ან სპეციფიკაცია) და გაუშვით \code{smithy --resume}. \\
+  \code{revert-proof} ბეჭდავს \code{INCONCLUSIVE} & ტესტი ჩავარდა იმპორტზე, სინტაქსზე ან შეგროვებაზე და არა მტკიცებაზე. & გაასწორეთ ტესტის გარემო ან \code{test\_cmd}, რომ ტესტი მტკიცებამდე მივიდეს, და ხელახლა გაუშვით \code{revert-proof}. \\
+  \code{revert-proof} ბეჭდავს \code{GREEN} & ფიქსის გაუქმების შემდეგაც ტესტი მაინც გადის. & გაამკაცრეთ მტკიცება ოქროს წესის გზით და ხელახლა გაუშვით. \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto}-მ მოდელი ვერ იპოვა ან დრო ამოიწურა. & რაუნდი არ ჩათვალოთ. გაასწორეთ სერვერი/CLI (\code{agent-run --probe}) ან გადაეცით \code{--no-fallback}. \\
+  \tagP{} მოიხსნა \code{quench}-ში & ამოცანები ფაილებს კვეთს ან საერთო კვანძს ეხება. & მიეცით \code{quench}-ს რიგრიგობით გაშვების საშუალება; შემდეგ ჯერზე საერთო მიბმა \code{anvil}-ში გამოყავით. \\
+  \code{test-lock verify} ვარდება & დაბლოკილი ტესტ-ფაილი იმპლემენტაციის დროს შეიცვალა. & დააბრუნეთ ცვლილება. ჯერ განაახლეთ \file{spec.md}/\file{tasks.md} და გაუშვით \code{test-lock unlock}. \\
+  \code{bdd-check} ვარდება & \file{.feature} ფაილს აკლია სცენარები ან მიბმული გამშვები. & მიაბით \code{scenarios("...")}-ით, \code{@scenario(...)}-ით, \code{loadFeature(...)}-ით ან \code{defineFeature(...)}-ით. \\
+  \code{hone} უარს ამბობს დაწყებაზე & სამუშაო ხე ბინძურია ან diff დაუკომიტებელია. & ჯერ დააკომიტეთ \code{quench}-ის მთელი კოდი და ტესტები; \code{hone} მხოლოდ კომიტებს ამოწმებს. \\
+  \code{install.sh} გამოდის კოდით \code{1} & უცხო (არა Damascus-ის) ფაილი ბმულის ადგილას ან ცარიელი ჩადგმული სუბმოდულები. & კონფლიქტის სანახავად გაუშვით \code{install.sh --verify}; გადაიტანეთ ფაილი ან გაუშვით ჩადგმული სუბმოდულების ინიციალიზაცია. \\
+\end{longtable}
+\endgroup
+
+\section{\file{vendor/damascus}-ის უსაფრთხო განახლება}
+\label{sec:upgrading}
+
+განაახლეთ გააზრებულად, დაფიქსირებული ტეგის გადატანით. სუბმოდულის განახლება ყოველთვის გაუშვით \file{vendor/damascus}-ის \emph{შიგნით}.
+
+\begin{enumerate}
+  \item ჩამოტვირთეთ რელიზ-ტეგები \file{vendor/damascus}-ის შიგნით.
+  \item გადართეთ ახალ რელიზ-ტეგზე (მაგალითად \code{vX.Y.Z}).
+  \item განაახლეთ Damascus-ის ჩადგმული სუბმოდულები \file{vendor/damascus}-ის შიგნით.
+  \item სიმბოლური ბმულების განახლებისა და გაწმენდისთვის რეპოს ძირიდან ხელახლა გაუშვით \code{install.sh}.
+  \item შეამოწმეთ ბმულების გამართულობა \code{--verify}-ით.
+  \item დააკომიტეთ განახლებული სუბმოდულის მაჩვენებელი და განახლებული გარსის ბმულები.
+\end{enumerate}
+
+\begin{terminal}[title={დაფიქსირებული Damascus სუბმოდულის განახლება}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[ნუ გაუშვებთ \code{git submodule update}-ს რეპოს ძირიდან]
+რეპოს ძირიდან გაშვებული ჩვეულებრივი \code{git submodule update} აბრუნებს \file{vendor/damascus}-ს ძველ კომიტზე და აუქმებს ტეგზე გადართვას. ყოველთვის გადაეცით \code{-C vendor/damascus}.
+\end{warnbox}
+
+განახლებამდე წაიკითხეთ \file{CHANGELOG.md}. 1.0 ვერსიამდე (სანამ Damascus 1.0-ს მიაღწევს), უკუთავსებადობის დამრღვევი ცვლილებები მინორულ ვერსიას ზრდის.
+
+\section{რამდენიმე მომხმარებლის რეპოს შემოწმება}
+
+თუ რამდენიმე რეპოზიტორიას უვლით, რომელიც Damascus-ს იყენებს, გაუშვით \code{upgrade-consumers} მათი ერთდროულად შესამოწმებლად ან ხელახლა მისაბმელად. იგი არასოდეს ცვლის დაფიქსირებულ ტეგს — ჯერ თითოეული რეპოს ტეგი გადაიტანეთ.
+
+\begin{terminal}[title={მომხმარებლის რეპოზიტორიების აუდიტი და ხელახალი მიბმა}]
+# Report harnesses, pinned commit, and writability without changing anything
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Re-link one repository and verify it
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+მხოლოდ წასაკითხი (read-only) კლონები და რეპოზიტორიები, რომლებშიც \file{vendor/damascus} არ არის, უსაფრთხოდ გამოიტოვება (\code{SKIPPED\_NO\_VENDOR}). წინასწარ სანახავად დაამატეთ \code{--dry-run}, ხოლო მანქანური შედეგისთვის — \code{--json}.
+
+\begin{summarybox}[თავი 11 — შეჯამება]
+\begin{itemize}
+  \item \code{STALL:}, \code{INCONCLUSIVE} და \code{test-lock} ჩავარდნები რეალურ სიგნალებად მიიღეთ და არა ტყუილუბრალო შეფერხებად.
+  \item \code{> rule-auditor fallback}-ის პასუხი არასოდეს ჩათვალოთ ანტაგონისტურ რაუნდად.
+  \item ჩადგმული სუბმოდულები ყოველთვის განაახლეთ \code{git -C vendor/damascus}-ით.
+  \item რეპოების ჯგუფის აუდიტისთვის გამოიყენეთ \code{upgrade-consumers --check}.
+\end{itemize}
+\end{summarybox}
