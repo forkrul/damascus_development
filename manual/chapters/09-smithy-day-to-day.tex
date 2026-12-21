@@ -14,26 +14,32 @@ Figure~\ref{fig:smithy-state} shows how \code{smithy} decides what to run from f
   \begin{fullwidthblock}
   \centering
   \resizebox{\linewidth}{!}{%
-  \begin{tikzpicture}[node distance=5.5mm and 5.5mm]
-    \node[damBox, minimum width=22mm, minimum height=9mm] (s0) {No PRD\\{\tiny \file{.prd/NNN\_*.md}}};
-    \node[damBlueBox, right=6mm of s0, minimum width=21mm] (s1) {\textbf{forge}\\{\tiny 7 sections?}};
-    \node[damBlueBox, right=6mm of s1, minimum width=21mm] (s2) {\textbf{anvil}\\{\tiny triplet?}};
-    \node[damAmberBox, right=6mm of s2, minimum width=22mm] (s3) {\textbf{temper}\\{\tiny A++?}};
-    \node[damAmberBox, right=6mm of s3, minimum width=23mm] (s4) {\textbf{quench}\\{\tiny all green?}};
-    \node[damGreenBox, right=6mm of s4, minimum width=22mm] (s5) {\textbf{hone}\\{\tiny A++?}};
-    \node[damGreenBox, below=7mm of s5, minimum width=24mm] (fin) {\textbf{Finish}\\{\tiny \code{FINISH:} line}};
-    \node[damStage, left=8mm of fin, fill=damTableAlt, draw=damSteel, minimum width=26mm] (pr) {PR handoff\\{\tiny finishing-a-branch}};
+  \begin{tikzpicture}[node distance=6mm and 5.5mm]
+    % Row 1: Five gated stages
+    \node[damBox, minimum width=22mm, minimum height=10mm] (s0) {No PRD\\{\tiny \file{.prd/NNN\_*.md}}};
+    \node[damBlueBox, right=5.5mm of s0, minimum width=21mm, minimum height=10mm] (s1) {\textbf{forge}\\{\tiny 7 sections?}};
+    \node[damBlueBox, right=5.5mm of s1, minimum width=21mm, minimum height=10mm] (s2) {\textbf{anvil}\\{\tiny triplet?}};
+    \node[damAmberBox, right=5.5mm of s2, minimum width=22mm, minimum height=10mm] (s3) {\textbf{temper}\\{\tiny A++?}};
+    \node[damAmberBox, right=5.5mm of s3, minimum width=23mm, minimum height=10mm] (s4) {\textbf{quench}\\{\tiny all green?}};
+    \node[damGreenBox, right=5.5mm of s4, minimum width=22mm, minimum height=10mm] (s5) {\textbf{hone}\\{\tiny A++?}};
+
+    % Row 2: Post-A++ Finish & PR handoff (ample vertical clearance)
+    \node[damGreenBox, below=8mm of s5, minimum width=22mm, minimum height=9.5mm] (fin) {\textbf{Finish}\\{\tiny \code{FINISH:} line}};
+    \node[damStage, left=10mm of fin, fill=damTableAlt, draw=damSteel, minimum width=28mm, minimum height=9.5mm] (pr) {PR handoff\\{\tiny finishing-a-branch}};
 
     \draw[damArr] (s0) -- (s1);
-    \draw[damArr] (s1) -- node[above, font=\sffamily\tiny] {gate} (s2);
-    \draw[damArr] (s2) -- node[above, font=\sffamily\tiny] {gate} (s3);
-    \draw[damArr] (s3) -- node[above, font=\sffamily\tiny] {gate} (s4);
-    \draw[damArr] (s4) -- node[above, font=\sffamily\tiny] {gate*} (s5);
-    \draw[damArr] (s5) -- node[right, font=\sffamily\tiny] {gate} (fin);
+    \draw[damArr] (s1) -- node[above=1pt, font=\sffamily\tiny] {gate} (s2);
+    \draw[damArr] (s2) -- node[above=1pt, font=\sffamily\tiny] {gate} (s3);
+    \draw[damArr] (s3) -- node[above=1pt, font=\sffamily\tiny] {gate} (s4);
+    \draw[damArr] (s4) -- node[above=1pt, font=\sffamily\tiny] {gate*} (s5);
+    \draw[damArr] (s5) -- node[right=2pt, font=\sffamily\tiny] {gate} (fin);
     \draw[damGreenArr] (fin) -- (pr);
 
-    \node[damBox, below=7mm of s2, text width=102mm, align=left, font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts)
-      {\textbf{\color{damAmber}Six mandatory halts:} (1) stage exit (*except \code{--auto-after-temper} after clean \code{quench}) · (2) round cap (5 in \code{temper}, 3 in \code{hone}) · (3) mid-flight scope change · (4) spec ambiguity · (5) drift detector fired · (6) 3-strike \code{STALL:} circuit-breaker};
+    % Row 3: Six mandatory halts banner placed cleanly BELOW Row 2
+    \coordinate (haltsMid) at ($(s0.west |- pr.south)!0.5!(s5.east |- pr.south) + (0,-7mm)$);
+    \node[damBox, anchor=north, text width=154mm, align=left, inner sep=4.5pt,
+      font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts) at (haltsMid)
+      {\textbf{\color{damAmber}Six mandatory halts:} (1) stage exit (*except \code{--auto-after-temper} after clean \code{quench}) \enspace\textbullet\enspace (2) round cap (5 in \code{temper}, 3 in \code{hone}) \enspace\textbullet\enspace (3) mid-flight scope change \enspace\textbullet\enspace (4) spec ambiguity \enspace\textbullet\enspace (5) drift detector fired \enspace\textbullet\enspace (6) 3-strike \code{STALL:} circuit-breaker};
   \end{tikzpicture}%
   }
   \caption{Smithy's stateless decision graph. Every transition reads disk artifacts only. \code{STALL:} stops runaway loops after three identical failures.}

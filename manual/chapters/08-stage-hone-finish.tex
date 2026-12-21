@@ -81,7 +81,7 @@ And two human-level rules apply whenever a fix moves a threshold (like a mask or
 \begin{itemize}
   \item \textbf{Round 1 (C):} \code{security\#1} caught a real bug. The route \code{DELETE /cart/\{id\}/discount} lacked the \code{require\_cart\_owner} check present on \code{POST}. Any signed-in shopper could clear another shopper's discount. Every existing test used the owner's session, so the green suite missed it.
   \item \textbf{The fix:} \code{tasks.md} \code{T004} gained a foreign-session gate clause first. \code{tdd-test-generator} unlocked the file under \code{AMBER-AMEND}, added the new test (\code{test\_fr005\_...}), watched it hit Amber (\code{expected 404, got 204}), and re-locked. Fix commit \code{7c2e41d} moved the check onto the router (+2/\ensuremath{-}1 lines). \code{revert-proof} returned \code{[PASS:RED]}, and \code{proof-coverage} hit 100\%. Owner got \code{204}/\code{200}; foreign session got \code{404}.
-  \item \textbf{Round 2 (A+):} One carried \code{UNCONFIRMED} check (timing side-channel between unknown and inactive codes) was timed across 1\,000 requests each: medians \textbf{2.1\,ms} and \textbf{2.1\,ms}. Killed. All three units included commit \code{7c2e41d} and passed clean round 1 of 2.
+  \item \textbf{Round 2 (A+):} One carried \code{UNCONFIRMED} check (code timing leak) was timed across 1\,000 requests each: medians \textbf{2.1\,ms} and \textbf{2.1\,ms}. Killed. All three units included \code{7c2e41d} and passed round 1 of 2.
   \item \textbf{Round 3 (A++):} Zero findings, zero nits. Every unit reached clean pass 2 of 2. Exit to Finish.
 \end{itemize}
 
@@ -92,7 +92,7 @@ Before handing off to \code{finishing-a-development-branch} (KEEP-listed) to ope
 \begin{enumerate}
   \item Sync \file{plan.md} to match any refactors, then update \file{README.md} (if user-facing) and \file{CHANGELOG.md} under \code{[Unreleased]}.
   \item Run the \code{atlas} skill scoped to feature \code{NNN}, if installed. Skip silently otherwise.
-  \item Append at most one evidence-backed lesson to \file{.damascus/experience.md}. Surface it under \textbf{Needs your call}.
+  \item Append at most one evidence-backed lesson to \file{.damascus/experience.md}, and list it under \textbf{Needs your call}.
   \item Append a \code{FINISH:} line to \file{smithy-log.md} so future \code{smithy --resume} calls know the feature is done.
 \end{enumerate}
 

@@ -137,11 +137,59 @@ SPDD buys confidence by paying a small upfront cost in writing and review. On ti
 
 \mgnote{For small hotfixes, fix the bug directly and write a normal regression test. Never burn five stages on a typo.}
 
+\section{From vibe coding to Damascus: your first-week on-ramp}
+\label{sec:on-ramp}
+
+You do not have to run all five gates on day one to feel the payoff. If you are coming from pure chat-and-patch coding, move up in steps. Table~\ref{tab:on-ramp} compares the three levels.
+
+\begin{table}[H]
+  \centering
+  \caption{Three ways to work with AI coding agents, from pure vibe coding to full SPDD.}
+  \label{tab:on-ramp}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{27mm} L{26mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize Mode} & \textbf{\sffamily\footnotesize Stages used} & \textbf{\sffamily\footnotesize What changes for you} \\
+    \midrule
+    \textbf{Pure vibe coding} & None (chat only) & Fast start, zero durable trail. The agent guesses scope and can weaken tests to hide failures. \\
+    \textbf{Minimum viable Damascus} (week 1) & \code{forge}, \code{anvil}, \code{quench} (skip others explicitly) & Scope, tasks, and Amber-frozen tests (\code{test-lock}) protect you right away. For low-risk internal work, skip review \emph{loudly} with \code{smithy --skip temper} or \code{--skip hone} so \file{smithy-log.md} records each \code{BYPASS:}. Never bend the Golden Rule. \\
+    \textbf{Full Damascus SPDD} & All 5 gated stages + Finish & Adds blind 3-critic loops in \code{temper} and \code{hone} plus \code{revert-proof} on every fix. Use this for auth, money math, shared APIs, and lasting code. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{whybox}[Time and token expectations]
+Structure trades a little upfront time for far less rework later. Table~\ref{tab:time-tokens} shows the real active durations from \code{001-cart-discount-codes} (\file{smithy-log.md}) alongside typical round counts. Multi-critic loops spend the most tokens per round because \code{temper} and \code{hone} dispatch three parallel critics plus one blind judge each round.
+\end{whybox}
+
+\begin{table}[H]
+  \centering
+  \caption{Observed active time in \code{001-cart-discount-codes} and where tokens go.}
+  \label{tab:time-tokens}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{20mm} L{22mm} L{20mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize Stage} & \textbf{\sffamily\footnotesize Logged span} & \textbf{\sffamily\footnotesize Rounds / size} & \textbf{\sffamily\footnotesize Token and cost note} \\
+    \midrule
+    \code{forge} & 53\,min & 1 PRD & Low token use; short Q\&A. \\
+    \code{anvil} & 1\,h 43\,min & 6 tasks & Moderate; reads real \code{HEAD} modules. \\
+    \code{temper} & 1\,h 29\,min & 3 (cap: 5) & Spikes per round (3 critics + judge). \\
+    \code{quench} & 7\,h 16\,min & 6 tasks, 57 tests & Bulk of build time (\code{assay} default split: 0.25 planning/\code{temper}, 0.75 \code{quench}). \\
+    \code{hone} & 2\,h 08\,min & 3 (cap: 3) & Spikes per round per $\leq 400$-line unit. \\
+    Finish & 15\,min & docs + lesson & Low; updates README, changelog, ledger. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{Want numbers from your own repos instead of this single example? See \code{assay} in Section~\ref{sec:assay} (Chapter~\ref{ch:customizing}).}
+
+Two ways keep cloud token bills predictable: route critics or implementers to local models in \file{.damascus/models.conf} (Chapter~\ref{ch:customizing}), and measure real P25/P50/P80 estimates offline with \code{assay} (Section~\ref{sec:assay}).
+
 \begin{summarybox}[Chapter 1 summary]
 \begin{itemize}
   \item Unguided agents fail by guessing scope, growing huge diffs, hiding spec bugs, weakening tests, and shipping fake-green checks.
-  \item Damascus replaces chat memory with plain Git-tracked artifacts across five gated stages.
-  \item Stay hands-off between gates, and read \textbf{Needs your call} carefully at every gate.
+  \item Damascus replaces chat memory with plain Git-tracked artifacts across five gated stages plus Finish.
+  \item Ease in during week one with \code{forge}, \code{anvil}, and \code{quench}, logging any skipped review with \code{smithy --skip}.
   \item Skip the pipeline for one-line fixes, incident hotfixes, and disposable experiments.
 \end{itemize}
 \end{summarybox}

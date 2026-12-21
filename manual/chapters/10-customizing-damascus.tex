@@ -97,7 +97,8 @@ Skill rules are plain text, so an agent can slip past them. Wire \code{damascus 
 }
 \end{terminal}
 
-\section{Optional cost and churn tracking (\code{assay})}
+\section{Optional cost and churn tracking (\chcode{assay})}
+\label{sec:assay}
 
 \code{assay} (alias \code{prd-cost-estimate}) is an optional, per-user tool. It reads your past PR dates and local agent logs. Then it prints P25/P50/P80 time estimates and a three-lens cost table (API spend, seats, and local hardware).
 
@@ -116,6 +117,48 @@ python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/
 # 4. Inspect empirical rework vs. clean rounds and stage token splits
 python3 .claude/skills/assay/scripts/assay_cli.py churn --repo-dir . --format markdown
 \end{terminal}
+
+Below are real-schema outputs from \code{assay\_cli.py} on \file{001-cart-discount-codes/}. When no synced history exists, \code{assay} prints \code{uncalibrated} instead of inventing numbers.
+
+\begin{terminal}[title={Real assay churn output on 001-cart-discount-codes (trail section)}]
+# Verification vs. Rework Churn Telemetry -- `examples/cart-discounts/specs/001-cart-discount-codes`
+
+- **Status:** `uncalibrated`
+- **Specs Scanned:** `1`
+
+## Trail Verification & Rework Churn
+- **Temper:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Hone:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Rework-Round Share:** `2/6` (`33.33%`)
+- **Quench:** `6` tasks, `1` back-to-red retries, `1` waivers, `1` freeze exceptions
+- **Smithy:** `0` `STALL:` events, `0` `BYPASS:` events, `0` `SCR-NNN` micro-tempers
+
+| Spec | Temper (clean/rework) | Hone (clean/rework) | Tasks | Retries | Waivers | Freeze Exc | Stalls | SCR | Rework Share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `001-cart-discount-codes` | 3 (2/1) | 3 (2/1) | 6 | 1 | 1 | 1 | 0 | 0 | 33.3% |
+\end{terminal}
+
+\begin{terminal}[title={Real assay estimate schema on 001-cart-discount-codes (uncalibrated cache)}]
+# Cost & Timeline Estimate -- `examples/cart-discounts/specs/001-cart-discount-codes/`
+
+- **Status:** `uncalibrated`
+- **Cohort Sizes:** `n_timeline = 0`, `n_tokens = 0`
+- **Display Currency:** `USD`
+
+## Complexity Vector
+- `source_type`: `triplet` | `has_triplet`: `1` | `spec_words`: `2360`
+- `fr_count`: `5` | `nfr_count`: `0` | `entity_count`: `3` | `operation_count`: `7`
+- `task_count`: `6` | `parallel_task_ratio`: `0.16666666666666666` | `ux_task_count`: `0` | `file_touch_count`: `14`
+
+## P25 / P50 / P80 Bands
+- **Wall-Clock (`h`):** N/A
+- **Token Bands:** N/A (uncalibrated / timeline-only)
+
+## 3-Lens Execution Comparison Matrix (Stage Split: 0.25 cloud / 0.75 quench)
+_Matrix unavailable (`uncalibrated`). Run `assay sync` to populate cache._
+\end{terminal}
+
+After you run \code{assay sync}, those P25/P50/P80 lines fill with measured hours (\code{h}) and token counts (\code{input}, \code{cached\_input}, \code{output}, \code{reasoning}). The matrix below then fills with API, subscription, and local-hardware costs (\code{kWh} and currency).
 
 \mgnote{Sparse data never gets faked. With fewer than 3 token-verified PRs, \code{assay} degrades honestly to \code{timeline-only} or \code{uncalibrated} (\code{N/A}).}
 

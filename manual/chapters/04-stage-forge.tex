@@ -66,8 +66,8 @@ The choice is written out clearly as \code{Formal verification: none} (or \code{
 Mara's raw quote mentioned ``percentage ones like \code{SPRING20} and fixed ones like a fiver off'' plus expiry and single use. Walking the REASONS Canvas turned that casual sentence into tight constraints:
 
 \begin{itemize}
-  \item \textbf{Requirements:} concrete example (\pounds 50.00 subtotal + \code{SPRING20} $\to$ \pounds 10.00 off, \pounds 40.00 total), non-goals (no admin CRUD UI, no stacked codes), and stable error codes (\code{code\_not\_found}, \code{code\_expired}, and \code{code\_already\_redeemed}).
-  \item \textbf{Entities:} \code{DiscountCode}, \code{Redemption} (unique on \code{(code\_id, customer\_id)}), and existing \code{Cart} gaining \code{discount\_code\_id}.
+  \item \textbf{Requirements:} concrete example (\pounds 50.00 subtotal + \code{SPRING20} $\to$ \pounds 10.00 off, \pounds 40.00 total), non-goals (no admin CRUD UI, no stacked codes), and stable error codes such as \code{code\_not\_found} and \code{code\_expired}.
+  \item \textbf{Entities:} \code{DiscountCode}, \code{Redemption} (unique on \code{code\_id} and \code{customer\_id}), and existing \code{Cart} gaining \code{discount\_code\_id}.
   \item \textbf{Approach:} pure integer minor-unit pricing clamped to \code{[0, subtotal]}; zero floats anywhere.
   \item \textbf{Safeguards:} \code{INV-001} (clamped discount), \code{INV-002} (unique redemption), and \code{NFR-2} (no listing endpoint, no disclosure of other shoppers' redemptions).
 \end{itemize}

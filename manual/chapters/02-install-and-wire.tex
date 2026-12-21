@@ -21,7 +21,9 @@ Check four basics before adding the submodule:
   \item \textbf{Symlink support} on the filesystem hosting your repo.
 \end{itemize}
 
-For \code{quench}'s shipped dispatch agents, Damascus assumes a Python, pytest, and FastAPI stack, plus Playwright for browser tasks. The pipeline itself works on any language. On TypeScript, Go, or Rust repos, \code{quench} dispatches general subagents under the same red-amber-green contract.
+\textbf{Windows note:} Use \textbf{WSL2} (recommended) for native POSIX symlinks and Bash 3.2+. Outside WSL2, turn on Windows Developer Mode and run \code{git config core.symlinks true} before cloning or running \code{install.sh}.
+
+For \code{quench}'s shipped dispatch agents, Damascus assumes a Python, pytest, and FastAPI stack, plus Playwright for browser tasks. The pipeline itself works on any language. See Section~\ref{sec:non-python} below for a TypeScript + Playwright example, and equivalents for Go and Rust.
 
 \section{Install in five commands}
 
@@ -43,7 +45,7 @@ git -C vendor/damascus submodule update --init --recursive
 git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
 \end{terminal}
 
-\mgnote{Notice step 3 runs \emph{inside} \file{vendor/damascus}. That fetches \code{obra/superpowers} (\code{v7.0.2}) and \code{github/spec-kit} (\code{v1.5.0}).}
+\mgnote{Step 3 uses \code{git -C vendor/damascus} because plain \code{git submodule update} from your root resets the pin back to its old commit (see Section~\ref{sec:upgrading}).}
 
 Always commit the harness symlink folders that your team shares (such as \file{.claude/}). Because every link created by \code{install.sh} is relative, committed links work cleanly on every teammate's clone without hardcoded home paths.
 
@@ -86,6 +88,23 @@ You will see commands like \code{damascus test-lock} or \code{damascus revert-pr
 \end{terminal}
 
 Inside Damascus itself, the same command is \code{./install.sh <cmd>}. Every helper script is pure Python 3.9+ standard library and accepts \code{--help}.
+
+\section{Using Damascus on non-Python stacks}
+\label{sec:non-python}
+
+The pipeline and every \code{damascus} gate are language-agnostic. Only \code{quench}'s default agent templates target Python and FastAPI. On another stack, keep \file{vendor/damascus/} untouched and declare your checks in \file{.damascus/addenda/quench.md}:
+
+\begin{terminal}[title={Example .damascus/addenda/quench.md for TypeScript + Playwright}]
+# Quench gates (TypeScript / Next.js stack)
+- Dispatch general test-writer and implementer subagents under the
+  red-amber-green contract (tests frozen at Amber via test-lock).
+- Static typecheck: `npx tsc --noEmit`
+- Unit / integration tests: `npm test` (run 3x random order at green)
+- `[UX]` browser tasks: `npx playwright test` (Chromium + Firefox)
+- Scoped mutation gate: `npx stryker run --mutate <changed-files>`
+\end{terminal}
+
+Go teams use \code{go test -race} and \code{golangci-lint}. Rust teams use \code{cargo test}, \code{cargo clippy}, and \code{cargo-mutants}.
 
 \section{Add a routing block to \file{AGENTS.md}}
 
