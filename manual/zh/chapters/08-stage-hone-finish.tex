@@ -1,0 +1,119 @@
+% =============================================================================
+% 第 8 章 — 第 5 阶段：hone 与 Finish 收尾
+% =============================================================================
+\chapter{第 5 阶段：\chcode{hone} 与 Finish 收尾}
+\label{ch:hone}
+
+\begin{whybox}[这一阶段为何重要]
+绿灯测试只能证明代码满足了测试里写到的检查，却抓不住漏掉的鉴权依赖、mock 掉了被测代码的测试，或者长会话尾声赶工修补时引入的 bug。\code{hone} 用同样的三名盲审员机制，直接审查已提交的 diff，而且要求用机械手段证明：只要把修复代码回退掉，对应的守护测试就一定会变红。
+\end{whybox}
+
+用 \code{/hone}（别名 \code{/code-review-loop}）启动它，或者在 \code{quench} 门禁处输入 \code{y}。它会生成 \file{specs/NNN-<slug>/code-review.md}。一旦 \code{hone} 拿到 \textbf{A++}，\code{smithy} 就会执行 Finish 收尾步骤，然后交接给你的 PR 流程。
+
+\beat{要点 1 / 6}{你的职责与智能体的职责}
+
+\begin{jobsplit}
+  查阅被驳回的意见、延后处理的 \code{NIT} 以及待决的 \code{UNCONFIRMED}。 & 将提交按不超过 400 行改动的粒度打包成审查单元。 \\
+  确认每个修复提交都通过了 \code{revert-proof} 和 \code{proof-coverage}。 & 对每个单元并行派发 3 名 \code{hone-critic} 与 1 名盲评 \code{review-judge}。 \\
+  审阅并签核追加到 \file{.damascus/experience.md} 的新经验。 & 必须让下一轮重新审查本轮的修复提交，然后才允许评为 A++。 \\
+\end{jobsplit}
+
+\beat{要点 2 / 6}{审查单元与三重视角}
+
+一旦改动超过 400 行左右，审查准确度就会断崖式下跌（在 8k--32k 上下文的本地模型上尤为明显）。\code{hone} 会按 \file{quench-log.md} 的顺序把相邻任务打包成约 400 行以内的审查单元；如果某项任务本身就超过 400 行，它会按提交拆开，并给 \code{anvil} 记一笔反馈。
+
+每个单元都会并行派发三名 \code{hone-critic}（80\% 专长视角 + 20\% 交叉正确性通读），它们只阅读已隐去历史评级的 \file{diff-bundle.md}：
+
+\begin{table}[H]
+  \centering
+  \caption{\code{hone} 的三种代码审查视角及强制举证要求。}
+  \label{tab:hone-lenses}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 审查视角} & \textbf{\sffamily\small 举证要求与触发 BLOCKING 的条件} \\
+    \midrule
+    \textbf{一致性}（\code{critic-a}） & 为每条 FR/INV 提供双路追踪：\emph{生产代码 \file{file:line}} + \emph{可证伪测试断言 \file{file:line}}。揪出只映射了一半的条目、假绿测试，或缺少 \file{live-qa-report.json} 的 \tagLIVE{} 任务。 \\
+    \textbf{安全性}（\code{critic-b}） & 对每个外部输入做从入口（source）到汇点（sink）的完整追踪：校验、鉴权、注入、密钥、报错泄露、新增依赖、隐藏的 Unicode 字符，以及越界改动 \file{AGENTS.md}、\file{.damascus/} 或 CI 配置。 \\
+    \textbf{简洁性}（\code{critic-c}） & 列出可删除或简化的具体项（死代码、多余封装、重复逻辑）；如果实在没有，也要写一份空清单并说明为何不能再删。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[假绿测试一律判定为 BLOCKING]
+\code{critic-a} 会把以下四类测试缺陷直接判为 BLOCKING，并附上复现步骤：
+\begin{itemize}
+  \item 把被测系统本身给 mock 掉了。
+  \item 没有断言或只有永真断言的测试（例如 \code{assert True}）。
+  \item 被跳过或被削弱的 \code{INV-NNN} 属性测试。
+  \item 只检查元素存在的 E2E 测试，或缺少 \file{live-qa-report.json} 的 \tagLIVE{} 任务。
+\end{itemize}
+\end{warnbox}
+
+\beat{要点 3 / 6}{证明每个修复确实有效：\code{revert-proof} 与 \code{proof-coverage}}
+
+评审期间临时补上的修复提交，往往是整个分支里风险最高的代码——它写于会话尾声、时间紧迫，而且偏偏出自刚才犯错的同一个智能体之手。在催生这条规则的那次 Damascus 实战中，第 3 轮的 6 条阻塞缺陷里有 4 条是前两轮修复引入的新回归（其中 3 条是凭据泄露），而且当时测试套件还是全绿的。
+
+两条机械规则彻底堵死了这种隐患：
+
+\begin{enumerate}
+  \item 针对 \file{cases.json} 清单运行 \code{damascus revert-proof}。
+  \item 针对所有改动的生产文件运行 \code{damascus proof-coverage}。
+\end{enumerate}
+
+对于每个用例，\code{revert-proof} 会把修复提交检出到一个临时 worktree 并确认测试通过，然后\textbf{只回退生产代码文件}。此时守护测试必须变成 \textbf{RED}——既不能继续是 \textbf{GREEN}，也不能是导入报错的 \textbf{INCONCLUSIVE}。随后 \code{proof-coverage} 会检查是否有任何改动的生产文件缺少经过验证的 RED 证明，只要缺一个就失败。
+
+\begin{terminal}[title={机械化验证一次 hone 修复提交}]
+damascus revert-proof --cases specs/001-x/cases.json \
+  --report-out specs/001-x/revert-proof-report.json
+
+damascus proof-coverage --base-ref <round-base-sha> --fix-ref HEAD \
+  --report specs/001-x/revert-proof-report.json
+\end{terminal}
+
+此外，每当修复动了阈值（比如掩码规则或权限校验），还必须遵守两条硬性规矩：\textbf{正反两个方向都要重新测量}，而且第 $N+1$ 轮必须重审第 $N$ 轮写下的修复提交。包含未经复审修复的轮次，永远不能算作干净轮次。
+
+\mgnote{修复时绝不准悄悄改动已锁定的测试。如果必须在琥珀锁定的测试文件里新增用例，请先遵循黄金法则：更新 \file{tasks.md}、运行 \code{test-lock unlock}、补测试，再重新加锁。}
+
+\beat{要点 4 / 6}{实战演练：\code{001-cart-discount-codes}}
+
+\code{hone} 把 Mara 的 6 项任务打包成了 3 个审查单元：\textbf{U1}（\code{T001}+\code{T002}，246 行）、\textbf{U2}（\code{T003}+\code{T004}+\code{T005}，393 行）和 \textbf{U3}（\code{T006}，127 行）。
+
+\begin{itemize}
+  \item \textbf{第 1 轮（C）：}\code{security\#1} 抓出了一个真漏洞。路由 \code{DELETE /cart/\{id\}/discount} 漏掉了 \code{POST} 路由已有的 \code{require\_cart\_owner} 校验，任何已登录用户都能清掉别人的折扣码。由于原有测试用的全是购物车属主自己的会话，全绿的测试套件对此毫无察觉。
+  \item \textbf{修复过程：}先给 \file{tasks.md} 的 \code{T004} 补上一条跨会话门禁条款。\code{tdd-test-generator} 以 \code{AMBER-AMEND} 为由解锁文件、新增测试（\code{test\_fr005\_...}）、亲自确认它进入琥珀阶段（\code{expected 404, got 204}），再重新加锁。修复提交 \code{7c2e41d} 把校验提到了路由层（+2/\ensuremath{-}1 行）。\code{revert-proof} 返回 \code{[PASS:RED]}，\code{proof-coverage} 达到 100\%。正反实测：属主请求返回 \code{204}/\code{200}，他人会话的请求返回 \code{404}。
+  \item \textbf{第 2 轮（A+）：}一条顺延的 \code{UNCONFIRMED} 疑点（折扣码是否存在计时侧信道）经两组各 1000 次请求实测，中位数均为 \textbf{2.1\,ms}，当场排除。全部三个单元（含修复提交 \code{7c2e41d}）完成了第一轮清零。
+  \item \textbf{第 3 轮（A++）：}零 \code{BLOCKING}、零 \code{NIT}。所有单元完成连续第二轮清零，放行至 Finish。
+\end{itemize}
+
+\beat{要点 5 / 6}{Finish 收尾步骤（A++ 之后）}
+
+在把分支交接给 \code{finishing-a-development-branch}（KEEP 列表技能）去开 PR 之前，\code{smithy} 会完成四项收尾工作：
+
+\begin{enumerate}
+  \item 把重构后的布局同步回 \file{plan.md}，并按需更新 \file{README.md}（若改动面向用户）及 \file{CHANGELOG.md} 的 \code{[Unreleased]} 段落。
+  \item 如果安装了 \code{atlas} 技能，按当前功能编号 \code{NNN} 运行；未安装则静默跳过。
+  \item 最多向 \file{.damascus/experience.md} 追加 1 条有实据支撑的经验，并列入\textbf{需要你拍板}清单。
+  \item 向 \file{smithy-log.md} 追加一行 \code{FINISH:}，让以后的 \code{smithy --resume} 知道这个功能已经彻底完工。
+\end{enumerate}
+
+\beat{要点 6 / 6}{过门禁与异常处理}
+
+\begin{gatebox}[在 hone 门禁输入 y 之前]
+\begin{itemize}
+  \item 是否每个审查单元都以 \textbf{A++} 收尾（连续两轮零 \code{BLOCKING}），且第 $N$ 轮修复已在第 $N+1$ 轮复审？
+  \item \code{damascus revert-proof} 是否全部验证为 RED，\code{proof-coverage} 是否 100\% 通过？
+  \item 核查所有被驳回的意见、延后的 \code{NIT}，以及新写入的 \file{.damascus/experience.md} 条目。
+  \item 确认没有未经授权的 \file{AGENTS.md} 或 \file{.damascus/} 改动混进 diff。
+\end{itemize}
+\end{gatebox}
+
+\textbf{轮次上限（3 轮）：}如果 \code{hone} 连审 3 轮仍拿不到 A++，它会停下来并上报。这通常意味着规格本身有缺口（退回 \code{temper}），或者某项任务拆得太大（退回 \code{anvil}）。
+
+\begin{summarybox}[一分钟速览：hone 与 Finish]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily 输入} & \code{quench} 产出的、测试全绿且已提交的 diff + \file{quench-log.md} \\
+  \textbf{\sffamily 输出} & \file{code-review.md}（A++）、回退验证报告、已同步文档与 \code{FINISH:} 行 \\
+  \textbf{\sffamily 门禁标准} & 每个 $\leq 400$ 行单元均达 A++、100\% \code{proof-coverage}、文档已同步 \\
+  \textbf{\sffamily 下一步} & 通过 \code{finishing-a-development-branch} 发起 PR（并跑本地 CI） \\
+\end{tabularx}
+\end{summarybox}

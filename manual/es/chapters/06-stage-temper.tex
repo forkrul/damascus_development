@@ -1,0 +1,127 @@
+% =============================================================================
+% Capítulo 6 — Fase 3: temper (Revisión adversaria de la especificación)
+% =============================================================================
+\chapter{Fase 3: \chcode{temper} --- detectar fallos de spec antes del código}
+\label{ch:temper}
+
+\begin{whybox}[Por qué importa esta fase]
+Corregir un requisito ambiguo en Markdown cuesta una frase. Corregir esa misma ambigüedad cuando ya existen código, migraciones y pruebas cuesta una hora de retrabajo. \code{temper} enfrenta a tres críticos adversarios con tu tríada de especificación y no deja empezar a programar hasta que dos rondas seguidas cierren con cero defectos bloqueantes.
+\end{whybox}
+
+Lánzala con \code{/temper} (alias \code{/adversarial-review-loop}) o aprobando la puerta de \code{anvil}. El bucle se ejecuta totalmente en local con los subagentes de tu sesión (\code{temper-critic} y \code{review-judge}). No necesita clave de API ni acceso a la red, aunque el Capítulo~\ref{ch:customizing} explica cómo enrutar críticos a otros modelos locales o en la nube si quieres.
+
+\beat{Paso 1 de 6}{Tu tarea frente a la del agente}
+
+\begin{jobsplit}
+  Vigila los hallazgos rechazados y las entradas \code{UNCONFIRMED} abiertas. & Construye un \file{critic-bundle.md} ciego, sin números de ronda ni notas previas. \\
+  Resuelve cualquier elección de verificación formal pendiente que señale \code{critic-b}. & Ejecuta 3 críticos en paralelo (80\% enfoque propio + 20\% barrido compartido) y 1 juez ciego. \\
+  Decide qué corregir en el PRD o la tríada si \code{temper} alcanza el tope de 5 rondas. & Aplica los arreglos \code{BLOCKING} válidos, añade la ronda a \file{review.md} y repite hasta lograr A++. \\
+\end{jobsplit}
+
+\beat{Paso 2 de 6}{Dentro de una ronda de revisión adversarial}
+
+Cada ronda sigue tres pasos: \textbf{Calentar}, \textbf{Dictaminar} y \textbf{Enfriar}. Conviene entender por qué Damascus borra el número de ronda y la nota previa antes de invocar a los críticos. Si un crítico ve «Ronda 3, nota anterior A+», se vuelve complaciente y aprueba sin apretar. Los críticos ciegos mantienen el rigor.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=24mm, minimum height=12mm] (bundle) {\textbf{critic-bundle.md}\\{\tiny tríada + diff previo}\\{\tiny (sin ronda ni nota)}};
+
+    \node[damBlueBox, right=8mm of bundle, yshift=11mm, minimum width=31mm] (ca) {\textbf{critic-a: Completitud}\\{\tiny vuelve a derivar Entidades y Ops}};
+    \node[damBlueBox, right=8mm of bundle, minimum width=31mm] (cb) {\textbf{critic-b: Viabilidad}\\{\tiny traza un flujo completo}};
+    \node[damBlueBox, right=8mm of bundle, yshift=-11mm, minimum width=31mm] (cc) {\textbf{critic-c: Testabilidad}\\{\tiny esqueletos + refutador}};
+
+    \node[damAmberBox, right=9mm of cb, minimum width=27mm, minimum height=18mm] (judge) {\textbf{review-judge}\\{\tiny (nuevo, ciego)}\\{\tiny deduplica · corta ruido}\\{\tiny mide solapamiento}\\{\tiny califica la ronda}};
+
+    \node[damBox, right=8mm of judge, minimum width=24mm, minimum height=12mm] (cool) {\textbf{Enfriar}\\{\tiny aplica BLOCKING}\\{\tiny anota \file{review.md}}};
+
+    \node[damGreenBox, below=9mm of cool, minimum width=29mm] (pass) {\textbf{A++ (salida)}\\{\tiny 2 rondas seguidas}\\{\tiny con 0 BLOCKING}};
+
+    \draw[damArr] (bundle.east) |- (ca.west);
+    \draw[damArr] (bundle.east) -- (cb.west);
+    \draw[damArr] (bundle.east) |- (cc.west);
+    \draw[damArr] (ca.east) -| (judge.north);
+    \draw[damArr] (cb.east) -- (judge.west);
+    \draw[damArr] (cc.east) -| (judge.south);
+    \draw[damArr] (judge.east) -- (cool.west);
+    \draw[damGreenArr] (cool.south) -- node[right, font=\sffamily\tiny\color{damGreen}] {limpia $\times 2$} (pass.north);
+    \draw[damAmberArr, rounded corners=4pt] (cool.north) -- ++(0,9mm) -| node[pos=0.25, above, font=\sffamily\tiny\color{damAmber}] {sin A++ y rondas $< 5$: siguiente ronda de inmediato (rotación en A+$\to$A++)} (bundle.north);
+  \end{tikzpicture}%
+  }
+  \caption{Una ronda de revisión adversarial en \code{temper}. Los críticos deben refutar la tríada y adjuntar artefactos que lo demuestren; el juez descarta las opiniones sin evidencia.}
+  \label{fig:adversarial-round}
+  \end{fullwidthblock}
+\end{figure}
+
+Cada crítico reparte su esfuerzo: 80\% en su propio enfoque y 20\% en un barrido compartido (correspondencia entre FR y tareas y contradicciones globales). Ese 20\% de solapamiento alimenta una válvula de seguridad estadística:
+
+\begin{itemize}
+  \item \textbf{Artefactos obligatorios:} cada crítico debe adjuntar evidencias verificables de su trabajo. \code{critic-a} vuelve a derivar Entidades y Operaciones. \code{critic-b} traza un flujo completo de datos. \code{critic-c} redacta esqueletos de prueba y un refutador para cada SC. Sin artefacto, el juez descarta el hallazgo.
+  \item \textbf{BLOCKING, NIT y UNCONFIRMED:} un hallazgo \code{BLOCKING} cita la pregunta exacta que el implementador tendría que hacerle al autor. Un \code{NIT} es puramente estético. Un \code{UNCONFIRMED} es una sospecha que el crítico aún no ha podido verificar; el juez la resuelve, la descarta, la arrastra a la siguiente ronda o la deja abierta para ti.
+  \item \textbf{El tope por solapamiento:} sea $D_B$ el número de hallazgos \code{BLOCKING} distintos tras deduplicar y $m_B$ los encontrados por dos o más críticos. Si $D_B \geq 4$ y $m_B / D_B < 25\%$, los críticos están encontrando fallos distintos, señal de que probablemente quedan más ocultos. El juez limita esa ronda a \textbf{B+}. Si $D_B = 0$, los detalles cosméticos disjuntos nunca activan el tope.
+\end{itemize}
+
+\mgnote{En la ronda de confirmación tras un \textbf{A+}, Damascus cambia el modelo de uno de los críticos o añade un enfoque agresivo («asume que la tríada oculta un fallo») sin revelar ninguna nota anterior.}
+
+\beat{Paso 3 de 6}{La escala de notas y por qué A++ exige dos pasadas}
+
+Una sola ronda limpia obtiene como máximo \textbf{A+}. ¿Por qué no parar ahí? Porque una única pasada limpia puede ser suerte. Conseguir \textbf{A++} exige dos rondas consecutivas con cero hallazgos \code{BLOCKING}, cero comprobaciones \code{UNCONFIRMED} arrastradas y ningún tope por solapamiento.
+
+\begin{table}[H]
+  \centering
+  \caption{La escala de calificación de \code{temper}.}
+  \label{tab:temper-ladder}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Nota} & \textbf{\sffamily\small Significado} \\
+    \midrule
+    \textbf{F / D} & Incoherente, contradictoria o incompleta en algo esencial de la intención. \\
+    \textbf{C / B} & Vaga o difícil de probar; el implementador tendría que adivinar. \\
+    \textbf{B+} & Sólida en conjunto, o limitada por el tope de solapamiento de hallazgos \code{BLOCKING} ($D_B \geq 4$, $m_B/D_B < 25\%$). \\
+    \textbf{A} & Clara y trazable, aunque con unos pocos huecos o hallazgos bloqueantes pendientes. \\
+    \textbf{A+} & Pasada limpia 1 de 2: cero hallazgos \code{BLOCKING} y SC no vacíos. \\
+    \textbf{A++} & Pasada limpia 2 de 2: puerta de salida abierta. Lista para \code{quench}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\beat{Paso 4 de 6}{Recorrido: \code{001-cart-discount-codes}}
+
+Esto es lo que \file{review.md} registró realmente en tres rondas para la funcionalidad de Mara:
+
+\begin{itemize}
+  \item \textbf{Ronda 1 (A):} tres hallazgos \code{BLOCKING} destaparon huecos reales. \code{FR-002} perdió la regla de redondeo \emph{half-up} del PRD (\code{151,5 $\to$ 152}). \code{FR-003} no aclaraba si un código con \code{expires\_at == now} estaba caducado o seguía vigente (se fijó \code{expires\_at <= now}). \code{T006} omitía la ruta del archivo del proceso de pago y la puerta contra doble canje. Un cuarto hallazgo —añadir una caché Redis— se \emph{rechazó} por YAGNI y se anotó con su motivo para que la ronda 2 no lo repitiera.
+  \item \textbf{Ronda 2 (A+):} cero hallazgos \code{BLOCKING}. El juez descartó dos \code{NIT} —un FR de limitación de peticiones (\emph{rate limiting}) y el cambio de nombre de una prueba— por quedar fuera de alcance o ser cosméticos. Pasada limpia 1 de 2.
+  \item \textbf{Ronda 3 (A++):} cero hallazgos \code{BLOCKING} y cero \code{NIT}. Los críticos probaron cuatro ángulos de ataque (carritos de invitado, cambios de subtotal, códigos borrados y porcentaje del 0\%) sin lograr romper la especificación. Salida hacia \code{quench}.
+\end{itemize}
+
+\beat{Paso 5 de 6}{En la puerta: cómo leer «Requiere tu decisión»}
+
+\begin{gatebox}[Antes de escribir \code{y} en la puerta de temper]
+\begin{itemize}
+  \item ¿Termina \file{review.md} en \textbf{A++} (dos rondas consecutivas con 0 \code{BLOCKING})?
+  \item Lee cada \textbf{hallazgo rechazado}. ¿Compartes la razón del autor para descartarlo?
+  \item Revisa cualquier \code{UNCONFIRMED} marcado como \textbf{abierto}. ¿Puedes comprobarlo tú mismo?
+  \item Si la spec implica concurrencia o protocolos sin \code{Formal verification:}, elige una opción ahora.
+  \item Si tienes \code{assay} configurado, echa un vistazo a la estimación P50 de tiempo y coste del traspaso.
+\end{itemize}
+\end{gatebox}
+
+\beat{Paso 6 de 6}{Cuando algo se tuerce}
+
+\begin{warnbox}[No sigas insistiendo más allá de la ronda 5]
+\code{temper} tiene un tope de \textbf{5 rondas}. Si no llega a A++ en la ronda 5, el problema casi nunca son los críticos, sino un PRD confuso o una especificación desmedida. Vuelve a \code{anvil} o \code{forge}, simplifica el diseño y reinicia \code{temper}.
+\end{warnbox}
+
+Si alguna vez ves \code{> rule-auditor fallback} en la salida de un crítico, detente. Significa que \code{damascus agent-run --backend auto} no encontró ningún modelo activo y ejecutó comprobaciones básicas por expresiones regulares. Repite la ronda con un subagente o un modelo real y solo entonces cuéntala.
+
+\begin{summarybox}[Resumen de un minuto: temper]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Entrada} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} (en Git) \\
+  \textbf{\sffamily Salida} & \file{review.md} acumulativo terminado en \textbf{A++} (máx. 5 rondas) \\
+  \textbf{\sffamily Criterio de puerta} & Dos rondas seguidas con 0 \code{BLOCKING}, sin \code{UNCONFIRMED} arrastrados ni tope B+ \\
+  \textbf{\sffamily Siguiente fase} & \code{quench} (Capítulo~\ref{ch:quench}) \\
+\end{tabularx}
+\end{summarybox}

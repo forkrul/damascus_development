@@ -1,0 +1,143 @@
+% =============================================================================
+% 前言：封面 + 版权与阅读约定 + 阅读导航
+% =============================================================================
+
+\newgeometry{margin=20mm}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{6mm}
+
+  % 顶部装饰线与版本栏
+  {\sffamily\footnotesize\bfseries\color{damPlanBlue}DAMASCUS\enspace\textbar\enspace 结构化提示词驱动开发（SPDD）}%
+  \hfill
+  {\sffamily\footnotesize\color{damSlateMuted}手册 v0.0.1}
+  \par\vspace{2mm}
+  {\color{damSteel}\hrule height 1.2pt}
+
+  \vspace*{16mm}
+
+  % 主标题
+  {\sffamily\bfseries\fontsize{34}{42}\selectfont\color{damInk}Damascus\\用户手册\par}
+  \vspace{6mm}
+  {\sffamily\Large\color{damSteel}面向开发者的实战指南：\\驾驭 AI 编程智能体，从想法稳步走到合并代码\par}
+
+  \vspace{8mm}
+  {\color{damAmber}\rule{42mm}{2pt}}
+  \vspace{12mm}
+
+  % 流水线总览图
+  \begin{center}
+    \includegraphics[width=0.98\textwidth]{assets/pipeline-map.png}
+  \end{center}
+  \vspace{2mm}
+  {\centering\sffamily\scriptsize\color{damSlateMuted}%
+  Damascus 的五大门禁阶段：\textbf{forge}、\textbf{anvil}、\textbf{temper}、\textbf{quench} 与 \textbf{hone}，由 \textbf{smithy} 统一调度。\par}
+
+  \vfill
+
+  % 底部元信息栏
+  {\color{damRule}\hrule height 0.6pt}
+  \vspace{4mm}
+  \begin{tabularx}{\textwidth}{@{}L{48mm} L{54mm} Y@{}}
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}目标读者}\newline
+    {\sffamily\small 驾驭 AI 智能体的开发者} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}贯穿实战示例}\newline
+    {\sffamily\small \code{examples/cart-discounts/}} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}对应源码基线}\newline
+    {\sffamily\small Damascus \code{v0.2.0}（\code{0cf10ee}）\newline 2026 年 12 月}
+  \end{tabularx}
+  \vspace{2mm}
+\end{titlepage}
+\restoregeometry
+
+% --- 关于本手册 --------------------------------------------------------------
+\thispagestyle{empty}
+\vspace*{12mm}
+{\sffamily\bfseries\large\color{damInk}关于本手册}\par
+\vspace{2mm}
+{\color{damRule}\hrule height 0.6pt}
+\vspace{4mm}
+
+本手册教你如何用 Damascus 驾驭 AI 编程智能体，而不是教你如何修改 Damascus 本身。如果你想给 Damascus 贡献代码，请查阅仓库里的贡献者指南（\file{AGENTS.md}）和 Sphinx 文档站点（\file{docs/}）。
+
+本手册版本为 \code{0.0.1}。手册中的每一条命令、参数、产物路径和示例都直接取自 Damascus \code{v0.2.0}（提交 \code{0cf10ee}）。贯穿第一部分和第二部分的实战示例，就是仓库自带的一条真实功能产物轨迹：\file{examples/cart-discounts/} 下的 \code{001-cart-discount-codes}。
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}排版约定}\par
+\vspace{2mm}
+\begin{tabularx}{\linewidth}{@{}L{36mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small 标记} & \textbf{\sffamily\small 含义} \\
+  \midrule
+  \code{smithy --resume} & 需要你输入的命令或参数。 \\
+  \file{specs/NNN-slug/} & 业务仓库内的文件或目录路径。 \\
+  \tagP{} \tagLIVE{} \tagHARD{} & \code{anvil} 写入 \file{tasks.md} 的任务标签。 \\
+  \textcolor{damPlanBlue}{\faCompass}\enspace 蓝色提示框 & 解释某个阶段为何存在，以及它挡住了哪类失误。 \\
+  \textcolor{damAmber}{\faClipboardCheck}\enspace 琥珀色提示框 & 你输入 \code{y} 放行之前的人工门禁检查清单。 \\
+  \textcolor{damRed}{\faExclamationTriangle}\enspace 红色提示框 & 需要立即停手的警告或常见踩坑点。 \\
+  \textcolor{damGreen}{\faCheckCircle}\enspace 绿色提示框 & 一分钟速览：输入、输出与下一步。 \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}阅读前的准备}\par
+\begin{itemize}
+  \item 熟悉 Git 分支、提交和子模块（submodule）的基本操作。
+  \item 手边有一个 AI 编程工具，例如 Claude Code、Gemini CLI 或 OpenCode。
+  \item 本地环境装有 Git 2.13+、Bash 3.2+ 和 Python 3.9+。
+\end{itemize}
+
+\vfill
+{\sffamily\scriptsize\color{damSlateMuted}%
+Damascus 采用 MIT 许可证发布。内置的第三方子模块（\code{obra/superpowers} \code{v7.0.2} 与 \code{github/spec-kit} \code{v1.5.0}）保留各自的上游许可证。\par}
+
+\clearpage
+
+% --- 如何阅读本手册（一页式导读） --------------------------------------------
+\chapter*{如何阅读本手册}
+\addcontentsline{toc}{chapter}{如何阅读本手册}
+
+第一天没必要把这本手册从头到尾读完。对照下表，直接跳到最符合你当前任务的章节即可。
+
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}L{30mm} L{23mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize 你的目标} & \textbf{\sffamily\footnotesize 建议阅读} & \textbf{\sffamily\footnotesize 你将学到什么} \\
+  \midrule
+  第一次接触 Damascus & 第 1--3 章 & 失控的智能体怎么翻车、如何安装 \code{vendor/damascus}，以及一个功能如何从想法一路走到 PR。 \\
+  正在跑一个真实需求 & 第 4--8 章 & 每个阶段做什么、为什么不能省，以及在门禁签核前要检查哪些项。 \\
+  中途调整与把控 & 第 9 章 & \code{smithy} 如何只靠磁盘文件维护状态、何时必须停下，以及如何处理中途改需求。 \\
+  为团队仓库做定制 & 第 10 章 & 如何添加阶段补充规则、把审查员路由到本地模型、启用 \code{hook-guard} 以及使用 \code{assay}。 \\
+  排查卡死与运行异常 & 第 11 章 & 停滞、\code{INCONCLUSIVE} 验证结果、锁校验失败的具体解法，以及如何安全升级。 \\
+  案头快速查询 & 附录 A--C & 所有产物路径、全部 CLI 参数，以及一页可打印的门禁签核卡。 \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2mm}
+\begin{whybox}[贯穿全书的唯一铁律]
+Damascus 遵循 \textbf{SPDD 黄金法则}：现实与提示词出现偏差时，先改提示词，再改代码。本手册里的每一道门禁，都是为了让你的书面意图、测试与代码始终口径一致。
+\end{whybox}
+
+\vspace{2mm}
+\begin{fullwidthblock}
+{\sffamily\bfseries\footnotesize\color{damSteel}一览：五大门禁阶段}\par
+\vspace{1mm}
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}L{11mm} L{18mm} L{42mm} L{42mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize 阶段} & \textbf{\sffamily\footnotesize 名称} & \textbf{\sffamily\footnotesize 核心产物} & \textbf{\sffamily\footnotesize 核心防线} & \textbf{\sffamily\footnotesize 人工门禁} \\
+  \midrule
+  1 & \code{forge} & \file{.prd/NNN\_slug.md} & 挡住模糊不清的需求范围 & 确认 7 个 REASONS 章节齐全 \\
+  2 & \code{anvil} & \file{spec/plan/tasks.md} & 阻止盘根错节的巨型改动 & 核查标签与 $\leq 400$ 行任务上限 \\
+  3 & \code{temper} & \file{review.md} & 在写代码前揪出规格缺陷 & 须连续两轮零阻塞（A++） \\
+  4 & \code{quench} & 测试、代码、\file{quench-log.md} & 在琥珀阶段冻结测试文件 & 审查豁免与真实环境 QA 记录 \\
+  5 & \code{hone} & \file{code-review.md} & 隔离验证每个修复确实有效 & 确认 A++ 与 Finish 收尾交接 \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+\end{fullwidthblock}

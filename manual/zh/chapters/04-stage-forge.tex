@@ -1,0 +1,107 @@
+% =============================================================================
+% 第 4 章 — 第 1 阶段：forge（REASONS 画布 PRD）
+% =============================================================================
+\chapter{第 1 阶段：\chcode{forge}——把想法磨成一份 PRD}
+\label{ch:forge}
+
+\begin{whybox}[这一阶段为何重要]
+没有约束的智能体会一头扎进架构设计和编码。想法还模糊不清时，速度越快，浪费的工时就越多。\code{forge} 会刻意把开头放慢五分钟，让你在任何规格文档或代码诞生之前，先锁死需求范围、非目标、核心实体和硬性安全底线。
+\end{whybox}
+
+你可以直接用 \code{/forge}（或别名 \code{/prd-authoring}）启动它；如果在 \file{.prd/} 下还找不到当前功能的 PRD，\code{smithy} 也会自动帮你唤起它。本阶段只产出一个文件：\file{.prd/NNN\_<feature-slug>.md}。
+
+\beat{要点 1 / 6}{你的职责与智能体的职责}
+
+\begin{jobsplit}
+  用你自己的话描述原始想法。 & 把你的原话一字不差地贴在 PRD 顶部。 \\
+  针对 REASONS 的每个章节回答简短的选择题（a/b/c/其他）。 & 快速扫描存量代码，把现有模块和规范摆到台面上。 \\
+  拍板确定\textbf{非目标}（\emph{明确不做}的事）。 & 把空泛的形容词翻译成可由工具检查的规范和可测试的 \code{INV-NNN} 守护规则。 \\
+  退出前确认或修正每一条 \code{[ASSUMED]} 标记。 & 拒绝把正式的 \code{FR-NNN} 规格或任务提前塞进 PRD。 \\
+\end{jobsplit}
+
+\mgnote{\textbf{原话铁律：}一旦让智能体“润色转述”，它的猜测就会混进第一行。把你的原话完整保留在 PRD 顶部。}
+
+\beat{要点 2 / 6}{REASONS 画布的七个章节}
+
+如果任何一个章节留空，\code{forge} 会拒绝退出。每个字母都对应一个下游阶段离不开的关键问题：
+
+\begin{table}[H]
+  \centering
+  \caption{\code{forge} 生成的七个 REASONS 画布章节。}
+  \label{tab:reasons-sections}
+  \begin{tabularx}{\linewidth}{@{}L{30mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 章节} & \textbf{\sffamily\small 应填写的内容} \\
+    \midrule
+    \textbf{R}equirements（需求） & 带具体数字的预期用户收益、明确的\textbf{非目标}（Non-Goals），以及非功能需求（性能、安全、可用性）。 \\
+    \textbf{E}ntities（实体） & 核心数据结构及其关键字段，标明哪些已经存在。 \\
+    \textbf{A}pproach（方案） & 两到四句话说明高层技术路线（不写代码）。 \\
+    \textbf{S}tructure（结构） & 拟议的模块或文件目录树，指明新代码放在哪里。 \\
+    \textbf{O}perations（操作） & 对外动作、方法或路由，及其输入与输出。 \\
+    \textbf{N}orms（规范） & 质量标准，并一一对应到执行它的具体工具配置（例如 \code{mypy --strict} 或 \code{ruff}）。 \\
+    \textbf{S}afeguards（守护） & 可测试的 \code{INV-NNN} 禁止项规则、失效模式、安全底线，以及是否启用形式化验证。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+审阅 PRD 时，请重点盯紧\textbf{规范}和\textbf{守护}两个章节。像“代码要写干净”这种口号，智能体一打开文件就会忘到九霄云外；但只要写明 \code{mypy --strict} 和禁用 \code{float} 的 lint 规则，\code{quench} 就有了一道真能执行的门禁。
+
+\textbf{守护}章节同理。“绝不能赔钱”只是个愿望；“任何折扣都不得抬高购物车总价或让总价小于零”（\code{INV-001}）则可以直接变成 \code{quench} 里的属性测试。
+
+\beat{要点 3 / 6}{选择是否启用形式化验证}
+
+一旦功能涉及状态机、并发、分布式协议、重试、幂等或金额不变量，\code{forge} 会请你在\textbf{守护}章节里明确选一项：
+
+\begin{itemize}
+  \item \code{none}（默认）：依赖属性测试与 \code{quench} 的常规门禁。
+  \item \code{TLA+/TLC}：验证有界状态转换与无死锁性质。
+  \item \code{Lean 4}：在不含任何 \code{sorry} 的前提下证明代数或财务不变量。
+  \item \code{Z3/Alloy}：验证有界约束或关系模型。
+\end{itemize}
+
+最终选择会白纸黑字写成 \code{Formal verification: none}（或 \code{<工具>} 及其目标不变量）。它既不会强塞给你，也不会在无人察觉时悄悄跳过。
+
+\beat{要点 4 / 6}{实战演练：\code{001-cart-discount-codes}}
+
+Mara 的原话只提了“像 \code{SPRING20} 这样的百分比折扣和减 5 英镑的固定折扣”，外加过期和单次使用。走完一遍 REASONS 画布后，这句随口的想法被收紧成了一组扎实的约束：
+
+\begin{itemize}
+  \item \textbf{需求（Requirements）：}写明具体算例（小计 \pounds50.00 + \code{SPRING20} $\to$ 减 \pounds10.00，实付 \pounds40.00）、明确非目标（不做管理后台 CRUD 页面、不支持叠加折扣），并定好稳定错误码（如 \code{code\_not\_found} 和 \code{code\_expired}）。
+  \item \textbf{实体（Entities）：}\code{DiscountCode}、\code{Redemption}（在 \code{code\_id} 与 \code{customer\_id} 上加唯一约束），以及在现有 \code{Cart} 上新增 \code{discount\_code\_id}。
+  \item \textbf{方案（Approach）：}全部以最小货币单位的整数计价，结果限定在 \code{[0, subtotal]} 区间内，全局禁用浮点数。
+  \item \textbf{守护（Safeguards）：}\code{INV-001}（折扣金额严格限定在合法区间内）、\code{INV-002}（兑换记录唯一），以及 \code{NFR-2}（不提供列表查询接口，不泄露其他顾客的兑换信息）。
+\end{itemize}
+
+留意一个小插曲：“百分比折扣如何舍入”这个问题，其实在 PRD 阶段就已经定下来了：四舍五入（half-up）。可到了 \code{anvil} 拆解时，这条规则却不小心被丢掉了。第~\ref{ch:temper}~章你会看到 \code{temper} 是如何把它揪出来的。
+
+\beat{要点 5 / 6}{过门禁：怎么看“需要你拍板”}
+
+\begin{gatebox}[在 forge 门禁输入 y 之前]
+\begin{itemize}
+  \item REASONS 的七个章节是否全部填满，且至少有一条明确的\textbf{非目标}？
+  \item 每一处 \code{[ASSUMED]} 标记是否都已由你确认或改写？
+  \item \textbf{规范}（Norms）里是否写明了真实工具名，而不是空洞形容词？
+  \item 每一条 \code{INV-NNN} 规则是否都能写成测试或断言？
+  \item 如果涉及并发、重试或金额计算，\code{Formal verification:} 是否已经填好？
+  \item PRD 文件是否已暂存或提交？
+\end{itemize}
+\end{gatebox}
+
+\textbf{危险信号：}如果智能体把两个独立想法硬塞进一份 PRD、提前起草了 \code{FR-001} 规格，或者留下了“你来决定”的占位符，请直接打回。
+
+\beat{要点 6 / 6}{遇到意外怎么办}
+
+\begin{itemize}
+  \item \textbf{智能体拒收过短的提示词：}只扔一个词会被直接拒收。请用一句完整的话说清“谁需要什么结果”。
+  \item \textbf{聊着聊着范围越滚越大：}把多出来的想法拆成第二份 PRD（\code{002\_...}）。一个功能对应一份 PRD。
+  \item \textbf{你随口说了句“你看着办”：}智能体会把自己的猜测标为 \code{[ASSUMED]}。在全部确认或替换之前，\code{anvil} 会拒绝启动。
+\end{itemize}
+
+\begin{summarybox}[一分钟速览：forge]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily 输入} & 用大白话写下的原始想法（如有 \file{.damascus/addenda/forge.md} 会一并读取） \\
+  \textbf{\sffamily 输出} & \file{.prd/NNN\_<slug>.md}，完整包含 7 个 REASONS 章节 \\
+  \textbf{\sffamily 门禁标准} & 无空章节、无未确认的 \code{[ASSUMED]}、文件已暂存或提交 \\
+  \textbf{\sffamily 下一阶段} & \code{anvil}（第~\ref{ch:anvil}~章） \\
+\end{tabularx}
+\end{summarybox}

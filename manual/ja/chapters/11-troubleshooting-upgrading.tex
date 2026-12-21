@@ -1,0 +1,92 @@
+% =============================================================================
+% Chapter 11 — Troubleshooting and upgrading
+% =============================================================================
+\chapter[トラブルシューティングとアップグレード]{トラブルシューティングと\texorpdfstring{\\}{}アップグレード}
+\label{ch:troubleshooting}
+
+Damascusが停止するのは、ほとんどの場合、仕組みが正しく機能している証拠です。表~\ref{tab:troubleshooting}から症状に一致する原因と対処法を引いてください。
+
+\section{よくある停止症状と対処法}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{28mm} L{33mm} L{50mm}@{}}
+  \caption{Damascus実行時の症状別トラブルシューティング一覧}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize 症状} & \textbf{\sffamily\footnotesize 主な原因} & \textbf{\sffamily\footnotesize 対処法} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize 症状} & \textbf{\sffamily\footnotesize 主な原因} & \textbf{\sffamily\footnotesize 対処法} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  3試行後に \code{STALL:} & 差分に進展がないまま、同じ失敗が3回連続した。 & \file{smithy-log.md} の理由を読み、根本原因（または仕様）を直してから \code{smithy --resume} を実行する。 \\
+  \code{revert-proof} が \code{INCONCLUSIVE} & テストがアサーションではなくインポート・構文・収集で落ちた。 & テストのセットアップや \code{test\_cmd} を直してアサーションまで到達させてから \code{revert-proof} を再実行する。 \\
+  \code{revert-proof} が \code{GREEN} & 修正をリバートしてもテストが通ってしまう。 & SPDDの鉄則に沿ってアサーションを強化し、再実行する。 \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto} がモデルを見つけられなかったか、タイムアウトした。 & そのラウンドは数えない。\code{agent-run --probe} で原因を特定してサーバーやCLIを直すか、\code{--no-fallback} を指定する。 \\
+  \code{quench} で \tagP{} が剥がれた & タスク同士が同じファイルや共有ハブを触っている。 & そのまま直列実行させ、次回 \code{anvil} でハブ登録処理を別タスクへ切り出す。 \\
+  \code{test-lock verify} 失敗 & 実装中に凍結済みテストが変更された。 & 編集を戻す。テストを変える必要があるなら、先に \file{spec.md}/\file{tasks.md} を更新してから \code{test-lock unlock} を実行する。 \\
+  \code{bdd-check} 失敗 & \file{.feature} にシナリオがないか、ランナーに紐付いていない。 & \code{scenarios("...")}・\code{@scenario(...)}・\code{loadFeature(...)}・\code{defineFeature(...)} のいずれかで紐付ける。 \\
+  \code{hone} が開始を拒否 & 作業ツリーに未コミットの変更がある。 & \code{quench} のコードとテストを先にコミットする。\code{hone} はコミット済み差分しか見ない。 \\
+  \code{install.sh} が終了コード \code{1} を返す & リンクの配置先にDamascus以外のファイルがある、またはネストされたサブモジュールが空。 & \code{install.sh --verify} で衝突箇所を特定し、ファイルを退避するかネストされたサブモジュールを初期化する。 \\
+\end{longtable}
+\endgroup
+
+\section{\file{vendor/damascus} を安全にアップグレードする}
+\label{sec:upgrading}
+
+固定タグを明示的に進めてアップグレードします。サブモジュール更新は必ず \file{vendor/damascus} の\emph{内側}で実行してください。
+
+\begin{enumerate}
+  \item \file{vendor/damascus} 内でリリースタグを取得します。
+  \item 新しいリリースタグ（例：\code{vX.Y.Z}）をチェックアウトします。
+  \item \file{vendor/damascus} 内でネストされたサブモジュールを更新します。
+  \item リポジトリルートで \code{install.sh} を再実行し、リンクを更新・整理します。
+  \item \code{--verify} でリンク健全性を検証します。
+  \item 進めたサブモジュールポインタと更新されたハーネスリンクをコミットします。
+\end{enumerate}
+
+\begin{terminal}[title={固定した Damascus サブモジュールのアップグレード手順}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[リポジトリルートで素の \code{git submodule update} を打たない]
+ルートディレクトリで素の \code{git submodule update} を実行すると、\file{vendor/damascus} がリポジトリに記録済みの古いコミットへ巻き戻り、タグ切り替えが取り消されます。必ず \code{-C vendor/damascus} を付けてください。
+\end{warnbox}
+
+更新前に \file{CHANGELOG.md} を確認してください。バージョン1.0未満の間は、破壊的変更があるとマイナーバージョンが上がります。
+
+\section{複数の利用側リポジトリを一括点検する}
+
+複数のリポジトリでDamascusを使っている場合は、\code{upgrade-consumers} でまとめて監査・再リンクできます。ただし \code{upgrade-consumers} は固定タグを進めないため、先に各リポジトリで固定タグを更新しておきます。
+
+\begin{terminal}[title={利用側リポジトリ群の監査と再リンク}]
+# Report harnesses, pinned commit, and writability without changing anything
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Re-link one repository and verify it
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+読み取り専用のチェックアウトや \file{vendor/damascus} のないリポジトリは安全にスキップされます（\code{SKIPPED\_NO\_VENDOR}）。事前確認には \code{--dry-run}、機械可読出力には \code{--json} を追加します。
+
+\begin{summarybox}[第11章のまとめ]
+\begin{itemize}
+  \item \code{STALL:}・\code{INCONCLUSIVE}・\code{test-lock} 失敗は、単なる妨げではなく本物のシグナルとして扱う。
+  \item \code{> rule-auditor fallback} の出力を敵対的レビューの1ラウンドとして数えない。
+  \item ネストされたサブモジュールの更新では常に \code{git -C vendor/damascus} を使う。
+  \item 複数リポジトリの点検には \code{upgrade-consumers --check} を活用する。
+\end{itemize}
+\end{summarybox}

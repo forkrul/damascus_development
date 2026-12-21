@@ -1,0 +1,107 @@
+% =============================================================================
+% Chapter 4 — Stage 1: forge (REASONS Canvas PRD)
+% =============================================================================
+\chapter{ステージ1：\chcode{forge} ―― アイデアをPRDに鍛える}
+\label{ch:forge}
+
+\begin{whybox}[このステージが重要な理由]
+放任されたエージェントは、いきなり設計とコードへ突っ走ります。アイデアがまだ曖昧な段階でのスピードは、無駄な手戻りを増やすだけです。\code{forge} は最初の数分間、あえてペースを落とし、仕様書やコードが生まれる前にスコープ・非ゴール・エンティティ・絶対条件を固めます。
+\end{whybox}
+
+\code{forge} は \code{/forge}（別名 \code{/prd-authoring}）で直接起動できるほか、\file{.prd/} に該当ファイルがない状態で \code{smithy} を実行すると自動的に始まります。成果物は \file{.prd/NNN\_<feature-slug>.md} の1ファイルだけです。
+
+\beat{ステップ 1 / 6}{人間の役割とエージェントの役割}
+
+\begin{jobsplit}
+  原案のアイデアを自分の言葉でそのまま伝える。 & その言葉を言い換えずに原文のままPRDの先頭に貼り付ける。 \\
+  REASONSの各項目について短い選択式質問（a/b/c/その他）に答える。 & 既存のモジュールや規約を即座に拾えるよう、簡易な既存コード調査を走らせる。 \\
+  明示的な\textbf{非ゴール}（作らないもの）を決める。 & 抽象的な形容詞を、ツールで検証できる規約（Norms）とテスト可能な不変条件（\code{INV-NNN}）に変換する。 \\
+  終了前にすべての \code{[ASSUMED]} 項目を確認・修正する。 & PRDの中に正式な \code{FR-NNN} 仕様やタスク一覧を混入させない。 \\
+\end{jobsplit}
+
+\mgnote{\textbf{原文保持ルール：}言い換えた瞬間にエージェントの推測が1行目へ混入します。PRD先頭には必ず元の言葉をそのまま残します。}
+
+\beat{ステップ 2 / 6}{REASONSの7項目}
+
+\code{forge} は空欄の項目があると終了しません。7つの頭文字はそれぞれ、後続ステージの前提となる問いに対応しています。
+
+\begin{table}[H]
+  \centering
+  \caption{\code{forge} が書き出すREASONSキャンバスの7項目}
+  \label{tab:reasons-sections}
+  \begin{tabularx}{\linewidth}{@{}L{30mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 項目} & \textbf{\sffamily\small 書く内容} \\
+    \midrule
+    \textbf{R}equirements & ユーザーにとっての成果（具体的な数値を含む）、明示的な\textbf{非ゴール}、NFR（性能・セキュリティ・使い勝手）。 \\
+    \textbf{E}ntities & 中核となるデータ構造と主要フィールド。既存のエンティティにはその旨を明記する。 \\
+    \textbf{A}pproach & 大まかな方針を2〜4文で記述する（コードは書かない）。 \\
+    \textbf{S}tructure & 新規コードを置くモジュール／ファイル構成案。 \\
+    \textbf{O}perations & 操作・メソッド・ルートと、それぞれの入出力。 \\
+    \textbf{N}orms & 品質基準と、それを強制する実ツールの設定（\code{mypy --strict} や \code{ruff} など）を対にして記述する。 \\
+    \textbf{S}afeguards & テスト可能な不変条件（\code{INV-NNN}、禁止ルールを含む）、故障モード、セキュリティ要件、および形式検証の要否。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+特に目を光らせたいのは\textbf{Norms}と\textbf{Safeguards}です。「きれいなコードを書く」といった文章だけの規約は、エージェントがファイルを開いた瞬間に霧散します。\code{mypy --strict} や \code{float} を禁止するリントルールのように、具体的なツールと設定を挙げておくと、\code{quench} がそのままゲートとして実行できます。
+
+Safeguardsも同じです。「お金を失わないこと」は願望に過ぎませんが、「割引によってカート合計が増加したり負数になったりしない（\code{INV-001}）」と定義すれば、\code{quench} のプロパティテストになります。
+
+\beat{ステップ 3 / 6}{形式検証を使うかどうかを決める}
+
+状態遷移、並行処理、分散プロトコル、リトライ、冪等性、金額の不変条件に触れる機能では、\code{forge} が\textbf{Safeguards}欄で次のどれかを選ばせます。
+
+\begin{itemize}
+  \item \code{none}（既定）：プロパティテストと \code{quench} の通常ゲートで検証する。
+  \item \code{TLA+/TLC}：有界な状態遷移と、デッドロックが起きないことを検査する。
+  \item \code{Lean 4}：代数・金融の不変条件を \code{sorry} ゼロで証明する。
+  \item \code{Z3/Alloy}：有界な制約モデルや関係モデルを検査する。
+\end{itemize}
+
+選んだ結果は \code{Formal verification: none}（またはツール名と対象不変条件）として明記されます。形式検証が強制されることもなければ、黙って飛ばされることもありません。
+
+\beat{ステップ 4 / 6}{実例：\code{001-cart-discount-codes}}
+
+Maraの原案は「SPRING20のような割引率指定と5ポンド引き、有効期限、1人1回」というラフな一文でした。REASONSキャンバスを通すことで、これが明確な制約に変わりました。
+
+\begin{itemize}
+  \item \textbf{Requirements：}具体例（小計 \pounds 50.00 ＋ \code{SPRING20} $\to$ 割引 \pounds 10.00、合計 \pounds 40.00）、非ゴール（管理画面CRUDなし、コード併用なし）、および \code{code\_not\_found} や \code{code\_expired} といった安定したエラーコード。
+  \item \textbf{Entities：}\code{DiscountCode}、\code{Redemption}（\code{code\_id} と \code{customer\_id} の組で一意）、および \code{discount\_code\_id} を追加した既存の \code{Cart}。
+  \item \textbf{Approach：}最小通貨単位の純粋な整数計算で \code{[0, subtotal]} にクランプ。浮動小数点数は一切使わない。
+  \item \textbf{Safeguards：}\code{INV-001}（割引額クランプ）、\code{INV-002}（利用履歴の一意性）、および \code{NFR-2}（一覧取得エンドポイントなし、他顧客の利用状況を開示しない）。
+\end{itemize}
+
+ただし1点だけ、割引率の端数処理（四捨五入）はPRDで決まっていたにもかかわらず、後続の \code{anvil} で抜け落ちてしまいました。これは第\ref{ch:temper}章で \code{temper} が検出します。
+
+\beat{ステップ 5 / 6}{ゲート確認：「判断が必要な項目」の読み方}
+
+\begin{gatebox}[forgeゲートで y を入力する前に]
+\begin{itemize}
+  \item REASONSの7項目がすべて埋まり、少なくとも1つの明示的な\textbf{非ゴール}があるか？
+  \item すべての \code{[ASSUMED]} マーカーを解消または承認したか？
+  \item \textbf{Norms} が曖昧な形容詞ではなく、実ツール名に結び付いているか？
+  \item すべての不変条件（\code{INV-NNN}）がテストやアサーションに落とせるか？
+  \item 並行処理・リトライ・金額計算に関わるなら、\code{Formal verification:} が記入されているか？
+  \item PRDファイルをステージングまたはコミット済みか？
+\end{itemize}
+\end{gatebox}
+
+\textbf{注意すべき赤信号：}1つのPRDに互いに無関係な2つのアイデアが混ざっていたり、先走って \code{FR-001} の仕様を書いていたり、「お任せ」のプレースホルダーが残っていたりしたら差し戻してください。
+
+\beat{ステップ 6 / 6}{うまくいかないとき}
+
+\begin{itemize}
+  \item \textbf{短すぎるプロンプトを拒否された：}1語だけの依頼は弾かれます。「誰がどんな結果を求めているか」を1文で伝えてください。
+  \item \textbf{会話の途中でスコープが膨らんだ：}追加アイデアは別PRD（\code{002\_...}）に切り出します。1機能＝1PRDが原則です。
+  \item \textbf{「お任せ」と答えてしまった：}エージェントは推測箇所に \code{[ASSUMED]} を付けます。すべて確認または修正するまで、\code{anvil} は開始を拒否します。
+\end{itemize}
+
+\begin{summarybox}[1分サマリー：forge]
+\begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+  \textbf{\sffamily 入力} & 平易な言葉で書いた原案（存在すれば \file{.damascus/addenda/forge.md} も読む） \\
+  \textbf{\sffamily 出力} & REASONSの7項目がすべて埋まった \file{.prd/NNN\_<slug>.md} \\
+  \textbf{\sffamily ゲート条件} & 空欄ゼロ、未確認 \code{[ASSUMED]} ゼロ、ステージング／コミット済み \\
+  \textbf{\sffamily 次ステージ} & \code{anvil}（第\ref{ch:anvil}章） \\
+\end{tabularx}
+\end{summarybox}

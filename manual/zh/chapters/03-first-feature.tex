@@ -1,0 +1,111 @@
+% =============================================================================
+% 第 3 章 — 15 分钟读懂你的第一个端到端功能
+% =============================================================================
+\chapter{端到端走完第一个功能（15 分钟速读）}
+\label{ch:first-feature}
+
+先别急着钻进细节。我们先跟着一条真实运行记录从头走到尾，让你在逐一了解各阶段之前，先看清全貌。Damascus 把这份实战示例随仓库打包在 \file{examples/cart-discounts/}。
+
+别把阅读时间和实际开发时间搞混了。Mara 做完 \code{001-cart-discount-codes} 这个功能，横跨了三个自然日（\code{2026-03-09 09:12} 至 \code{2026-03-11 12:45}），一共 6 项任务、57 个测试、6 轮评审（\code{temper} 3 轮，\code{hone} 3 轮）。
+
+\mgnote{\textbf{阅读与运行：}现在花 15 分钟看一遍轨迹即可。一个包含 6 项任务的真实功能往往要跨多个会话完成，期间靠 \code{smithy --resume} 安全续跑。}
+
+\section{原始想法}
+
+一切都从 Mara 的原话开始，一字不差地贴在 PRD 顶部：
+
+\begin{terminal}[title={.prd/001\_cart-discount-codes.md 中记录的原始想法}]
+"we need discount codes on the cart -- percentage ones like SPRING20 and
+fixed ones like a fiver off. they should expire, and a customer should only
+get to use a code once. and it must never make the cart cheaper than free
+or, god forbid, more expensive."
+\end{terminal}
+
+这句话大意是：“购物车需要支持折扣码——既有像 \code{SPRING20} 这样的百分比折扣，也有像减 5 英镑这样的固定金额折扣。折扣码要能过期，每位顾客只能用一次。而且绝对不能让总价变成负数，更不能越折越贵。”
+
+听着挺清楚，其实至少暗藏六处隐患，比如：百分比怎么舍入？到期那一秒整算过期还是算有效？游客用折扣码怎么算？两个并发结账请求会不会把同一个码兑换两次？Damascus 会在合并代码之前把这些问题一个个揪出来。
+
+\section{用 \code{smithy} 启动流水线}
+
+在智能体会话中输入 \code{/smithy}（或让智能体为当前需求调用 \code{smithy} 技能）。它会扫描 \file{.prd/} 和 \file{specs/}，发现还什么都没有，于是自动启动 \code{forge}。
+
+下面是 Mara 那次运行的真实 \file{smithy-log.md}。留意它如何横跨三天、挺过一次会话中断，而且丝毫没丢进度：
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md}]
+2026-03-09 09:12  START: no .prd/001_*.md -> run forge
+2026-03-09 10:05  GATE: forge complete -- .prd/001_cart-discount-codes.md -- user: y (run anvil)
+2026-03-09 11:48  GATE: anvil complete -- specs/001-cart-discount-codes/{spec,plan,tasks}.md -- user: N (halt; "smithy --resume" to continue)
+2026-03-10 09:02  RESUME: detected stage=temper (triplet present, no review.md)
+2026-03-10 10:31  GATE: temper complete -- review.md A++ in 3 rounds -- user: y (run quench)
+2026-03-10 15:40  HALT: session ended mid-quench -- tasks.md T001-T004 checked, T005-T006 unchecked; resume with "smithy --resume"
+2026-03-11 08:15  RESUME: detected stage=quench (tasks.md has 2 unchecked items)
+2026-03-11 10:22  GATE: quench complete -- quench-log.md (6 tasks green, 57 tests, 0 UNTESTED FRs, CI #412) -- user: y (run hone)
+2026-03-11 12:30  GATE: hone complete -- code-review.md A++ in 3 rounds (1 blocking finding fixed via tasks.md -> test -> code) -- user: y (run finish step)
+2026-03-11 12:45  FINISH: docs updated · atlas skipped (atlas skill not available) · experience Gate every owner-only route with a foreign-session test
+2026-03-11 12:45  HANDOFF: superpowers:finishing-a-development-branch -- PR "feat(cart): discount codes (001)"
+\end{terminal}
+
+\mgnote{留意第 6 行：Mara 的会话在完成 \code{T004} 后停掉了。第二天早上她运行 \code{smithy --resume}，\code{smithy} 读取 \file{tasks.md} 后便稳稳地从 \code{T005} 接着往下跑。}
+
+\section{如何看懂一次门禁交接}
+
+每个阶段结束时，\code{smithy} 都会输出同一套紧凑的交接摘要。需要拍板的决策永远置顶，免得某条豁免藏在长总结里被你漏掉。
+
+\begin{terminal}[title={一次典型的门禁交接输出}]
+[OK] Stage quench complete.
+  Needs your call: 1 mutation waiver (T004 log-string mutant, quench-log.md)
+  Changed: src/shop/discounts/*, alembic/versions/20260310_discount_codes.py, tests/*
+  Found: 6 tasks green, 57 tests passing, 0 UNTESTED FRs, CI #412 green
+  Next stage: hone -- run? (y/N)
+  To resume later: smithy --resume
+  To skip the next stage: smithy --skip hone
+\end{terminal}
+
+你可以先翻开 \file{quench-log.md}，判断针对日志文案变异体的那条豁免是否合理，再输入 \code{y} 启动 \code{hone}；或者输入 \code{N} 今天先收工，下次接着跑。
+
+\section{每个阶段到底抓出了什么真问题}
+
+如果 Mara 当时跳过流程、直接在对话框里写完代码，下面这些隐患就会跟着上线：
+
+\begin{table}[H]
+  \centering
+  \caption{Damascus 在 \code{001-cart-discount-codes} 中真实拦截的缺陷。}
+  \label{tab:cart-catches}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{26mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 阶段} & \textbf{\sffamily\small 发生了什么} & \textbf{\sffamily\small 实际影响} \\
+    \midrule
+    \code{forge} & 锁定非目标与非功能需求 & 把管理后台 CRUD 和叠加折扣挡在范围外，禁用浮点金额计算。 \\
+    \code{anvil} & 把工作拆成 6 项任务 & 最大的一份 diff 也只有 171 行，远低于 400 行的评审预算。 \\
+    \code{temper} & 第 1 轮查出 3 处缺口 & 补齐四舍五入（half-up）规则、把过期条件钉死为 \code{expires\_at <= now}、写明结账钩子路径；驳回过度设计的 Redis 缓存。 \\
+    \code{quench} & \code{T003} 采样择优 + \code{T006} 偶发抖动 & 在 \code{T003} 淘汰错误的 \code{ROUND\_HALF\_EVEN} 实现；\code{T006} 三次只过了两次，顺藤摸瓜揪出一个真实的事务作用域竞态 bug。 \\
+    \code{hone} & 第 1 轮安全链路审查 & 发现 \code{DELETE /cart/\{id\}/discount} 漏掉了 \code{require\_cart\_owner}。补上跨会话测试并完成修复后，用 \code{revert-proof} 验证回退修复时测试确实变红。 \\
+    Finish & 沉淀 1 条经验 & 把“所有属主路由必须配跨会话测试”写入 \file{.damascus/experience.md}，惠及后续功能。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{认识你要打交道的九份文件}
+
+一个跑完的功能会留下一套整洁的文件轨迹，它本身就是一份完整的审计日志：
+
+\begin{itemize}
+  \item \file{.prd/001\_cart-discount-codes.md}：经批准的 REASONS PRD。
+  \item \file{specs/001-cart-discount-codes/spec.md}、\file{plan.md}、\file{tasks.md}：需求规格、实施方案与任务清单。
+  \item \file{review.md}：\code{temper} 三轮评审记录，以 A++ 收尾。
+  \item \file{quench-log.md}：\code{T001}--\code{T006} 的红/琥珀/绿过程、豁免及门禁记录。
+  \item \file{code-review.md}：\code{hone} 三轮代码评审记录，以 A++ 收尾。
+  \item \file{smithy-log.md}：时间戳、停顿、续跑、跳过以及最终的 \code{FINISH:} 行。
+  \item \file{.damascus/experience.md}：本次运行提炼出的 1 条可复用经验。
+\end{itemize}
+
+\mgnote{全部都是普通 Markdown 文件。审查你 PR 的队友花五分钟就能核验整条证据链。}
+
+\begin{summarybox}[第 3 章要点]
+\begin{itemize}
+  \item 用 \code{/smithy} 启动一个功能的开发；任何中途停下来的任务都可以用 \code{smithy --resume} 续跑。
+  \item 状态都在磁盘上，跨会话暂停毫无损失。
+  \item 各阶段拦下的问题各不相同：\code{forge} 锁范围，\code{temper} 补边界，\code{quench} 抓竞态，\code{hone} 堵鉴权漏洞。
+  \item 第二部分会继续围绕这个真实功能，逐一拆解五个阶段。
+\end{itemize}
+\end{summarybox}

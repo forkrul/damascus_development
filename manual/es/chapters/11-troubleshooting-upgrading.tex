@@ -1,0 +1,92 @@
+% =============================================================================
+% Capítulo 11 — Resolución de problemas y actualización
+% =============================================================================
+\chapter{Resolución de problemas y actualización}
+\label{ch:troubleshooting}
+
+Casi siempre que Damascus se detiene, está haciendo exactamente lo que debe. Usa la Tabla~\ref{tab:troubleshooting} para relacionar cada síntoma con su causa probable y su solución.
+
+\section{Paradas habituales y soluciones}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{28mm} L{33mm} L{50mm}@{}}
+  \caption{Guía rápida de síntomas y soluciones en ejecuciones de Damascus.}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize Síntoma} & \textbf{\sffamily\footnotesize Causa probable} & \textbf{\sffamily\footnotesize Solución} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize Síntoma} & \textbf{\sffamily\footnotesize Causa probable} & \textbf{\sffamily\footnotesize Solución} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{STALL:} tras 3 intentos & El mismo fallo se repitió tres veces sin avance en el diff. & Lee el motivo en \file{smithy-log.md}, corrige la causa raíz (o la spec) y ejecuta \code{smithy --resume}. \\
+  \code{revert-proof} imprime \code{INCONCLUSIVE} & La prueba falló durante la importación, el análisis sintáctico o la recogida de pruebas, no en su aserción. & Repara la configuración de la prueba o \code{test\_cmd} para que llegue a la aserción y relanza \code{revert-proof}. \\
+  \code{revert-proof} imprime \code{GREEN} & La prueba sigue pasando con el arreglo revertido. & Refuerza la aserción siguiendo la Regla de Oro y vuelve a ejecutarlo. \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto} no encontró ningún modelo o agotó el tiempo de espera. & No cuentes la ronda. Arregla el servidor/CLI (\code{agent-run --probe}) o pasa \code{--no-fallback}. \\
+  Etiqueta \tagP{} retirada en \code{quench} & Las tareas se solapan en archivos o tocan un punto compartido. & Deja que \code{quench} las ejecute en serie; la próxima vez, aísla ese punto compartido en \code{anvil}. \\
+  Falla \code{test-lock verify} & Un archivo de prueba congelado cambió durante la implementación. & Revierte la edición. Actualiza primero \file{spec.md}/\file{tasks.md} y ejecuta \code{test-lock unlock}. \\
+  Falla \code{bdd-check} & Un archivo \file{.feature} carece de escenarios o de vinculación ejecutable. & Vincúlalo con \code{scenarios("...")}, \code{@scenario(...)}, \code{loadFeature(...)} o \code{defineFeature(...)}. \\
+  \code{hone} se niega a arrancar & El árbol de trabajo tiene cambios sin confirmar. & Confirma primero todo el código y las pruebas de \code{quench}; \code{hone} solo revisa commits. \\
+  \code{install.sh} termina con código \code{1} & Hay un archivo ajeno en una ruta de enlace o los submódulos anidados están vacíos. & Ejecuta \code{install.sh --verify} para localizar el conflicto; mueve tu archivo o inicializa los submódulos anidados. \\
+\end{longtable}
+\endgroup
+
+\section{Actualizar \file{vendor/damascus} con seguridad}
+\label{sec:upgrading}
+
+Actualiza de forma deliberada moviendo la etiqueta fijada. Ejecuta siempre la actualización de submódulos \emph{dentro} de \file{vendor/damascus}.
+
+\begin{enumerate}
+  \item Descarga las etiquetas de versión dentro de \file{vendor/damascus}.
+  \item Cambia a la nueva etiqueta (por ejemplo \code{vX.Y.Z}).
+  \item Actualiza los submódulos anidados dentro de \file{vendor/damascus}.
+  \item Vuelve a ejecutar \code{install.sh} desde la raíz de tu repo para actualizar y podar enlaces.
+  \item Comprueba el estado de los enlaces con \code{--verify}.
+  \item Confirma el nuevo puntero del submódulo y los enlaces actualizados.
+\end{enumerate}
+
+\begin{terminal}[title={Actualizar un submódulo fijado de Damascus}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[No ejecutes \code{git submodule update} desde la raíz]
+Lanzar un \code{git submodule update} simple desde la raíz devuelve \file{vendor/damascus} al commit antiguo guardado en tu repositorio y deshace el cambio de etiqueta. Pasa siempre \code{-C vendor/damascus}.
+\end{warnbox}
+
+Lee \file{CHANGELOG.md} antes de subir de versión. Mientras Damascus no llegue a la 1.0, los cambios incompatibles incrementan la versión menor.
+
+\section{Comprobar varios repositorios consumidores}
+
+Si mantienes varios repositorios con Damascus, ejecuta \code{upgrade-consumers} para auditarlos o volver a enlazarlos de una sola vez. El comando nunca mueve la etiqueta fijada de un repositorio: antes tienes que actualizar tú esa etiqueta en cada uno.
+
+\begin{terminal}[title={Auditar y volver a enlazar repositorios consumidores}]
+# Muestra entornos, commit fijado y permisos de escritura sin cambiar nada
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Vuelve a enlazar un repositorio y lo verifica
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+Los clones de solo lectura y los repos sin \file{vendor/damascus} se omiten sin más (\code{SKIPPED\_NO\_VENDOR}). Añade \code{--dry-run} para previsualizar o \code{--json} para obtener una salida legible por máquina.
+
+\begin{summarybox}[Resumen del capítulo 11]
+\begin{itemize}
+  \item Trata los avisos \code{STALL:} e \code{INCONCLUSIVE} y los fallos de \code{test-lock} como señales reales, no como molestias.
+  \item No cuentes nunca una salida \code{> rule-auditor fallback} como ronda de revisión válida.
+  \item Actualiza siempre los submódulos anidados con \code{git -C vendor/damascus}.
+  \item Usa \code{upgrade-consumers --check} para auditar a la vez varios repos con Damascus.
+\end{itemize}
+\end{summarybox}

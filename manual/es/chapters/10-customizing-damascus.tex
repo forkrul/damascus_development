@@ -1,0 +1,172 @@
+% =============================================================================
+% Capítulo 10 — Personalizar Damascus para tu equipo y hardware
+% =============================================================================
+\chapter{Personalizar Damascus para tu equipo}
+\label{ch:customizing}
+
+No bifurques ni edites nunca \file{vendor/damascus/}. Todos los puntos de extensión viven dentro de tu propio repositorio, en \file{.damascus/} (o en tus carpetas personales XDG para \code{assay}).
+
+\section{Anexos por fase: reglas para todas las funcionalidades}
+
+Coloca las reglas de tu proyecto en \file{.damascus/addenda/<stage>.md}. Mantén cada archivo breve para que quepa en el contexto de los modelos locales. Cada fase lee su anexo antes de arrancar.
+
+\begin{table}[H]
+  \centering
+  \caption{Anexos por fase admitidos en \file{.damascus/addenda/}.}
+  \label{tab:addenda}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Archivo} & \textbf{\sffamily\small Reglas típicas del proyecto} \\
+    \midrule
+    \file{forge.md} & Preguntas adicionales del dominio para el lienzo REASONS. \\
+    \file{anvil.md} & Reglas de descomposición (por ejemplo, todo cambio de esquema indica su reversión). \\
+    \file{temper.md} & Comprobaciones adicionales para los críticos, límites de verificación formal o un cuarto enfoque \code{critic-d}. \\
+    \file{quench.md} & Comandos adicionales de pruebas, compilación o verificación formal exigidos en Verde. \\
+    \file{hone.md} & Controles adicionales de seguridad/cumplimiento o una cuarta lente \code{critic-d}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Los anexos son Markdown plano.
+
+\section{Registro de experiencia: lecciones con disparador}
+
+Los anexos se aplican a \emph{todas} las funcionalidades. \file{.damascus/experience.md} guarda lecciones que solo se activan cuando una funcionalidad futura se parece a una anterior. Durante el Cierre, \code{smithy} añade como máximo una entrada —y casi siempre ninguna—.
+
+\begin{terminal}[title={Formato de entrada en .damascus/experience.md}]
+## 001-cart-discount-codes -- Gate every owner-only route with a foreign-session test
+- Stage: anvil
+- Cue: plan.md has a Safeguard that limits a route or a resource to its owner
+- Lesson: give every task that adds such a route a gate clause that sends another customer's session and expects the refusal the Safeguard names
+- Evidence: code-review.md round 1, security#1 (DELETE shipped without require_cart_owner)
+- Confidence: medium
+\end{terminal}
+
+Tres reglas mantienen limpio este registro:
+\begin{itemize}
+  \item Toda entrada debe incluir \code{Cue} (disparador), \code{Lesson} (lección) y \code{Evidence} (evidencia); esta última debe apuntar al historial de esa funcionalidad.
+  \item Deja las notas y los resultados de las rondas fuera de \code{Cue} y \code{Lesson}. Los críticos deben permanecer ciegos a rondas previas, y \code{Evidence} nunca entra en los paquetes enviados a los críticos.
+  \item Poda o fusiona entradas obsoletas cuando el archivo pase de unas 25.
+\end{itemize}
+
+\section{Enrutar críticos y modelos (\code{agent-run} + \code{models.conf})}
+
+Por defecto, \code{temper} y \code{hone} se ejecutan dentro de los subagentes de tu sesión. Cuando quieras diversidad de modelos —o encargar la revisión pesada a modelos locales de pesos abiertos— usa \code{damascus agent-run} y \file{.damascus/models.conf}.
+
+Primero, comprueba a qué tiene acceso tu máquina:
+
+\begin{terminal}[title={Comprobar servidores locales, modelos Ollama y CLI de agente}]
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+Después enruta cada rol en \file{.damascus/models.conf}. Las variables de entorno, como \code{DAMASCUS\_JUDGE\_MODEL}, tienen prioridad sobre el archivo:
+
+\begin{terminal}[title={Ejemplo de .damascus/models.conf}]
+DEFAULT_BACKEND=local-openai
+DEFAULT_MODEL=<your-local-model>
+JUDGE_BACKEND=claude
+CRITIC_C_BACKEND=ollama
+CRITIC_C_MODEL=<an-ollama-model>
+\end{terminal}
+
+Los \emph{backends} admitidos son \code{local-openai} (llama.cpp, vLLM, SGLang, LM Studio, LocalAI), \code{ollama}, \code{claude}, \code{gemini}, \code{codex}, \code{opencode}, \code{llm}, \code{custom} y \code{rule-auditor}. Por defecto, \code{agent-run} elimina los nombres de modelo y proveedor de las respuestas de los críticos para que el juez califique a ciegas.
+
+\begin{warnbox}[Protecciones de seguridad en \code{models.conf}]
+Como \file{.damascus/models.conf} vive dentro del repositorio, \code{LOCAL\_OPENAI\_URL} se restringe a direcciones de loopback (\code{127.0.0.1}, \code{localhost}, \code{::1}) salvo que pases \code{--allow-remote}, y \code{agent-run} nunca reenvía \code{OPENAI\_API\_KEY} ni \code{DAMASCUS\_API\_KEY}. Usa variables de entorno para servidores remotos. Pasa \code{--no-fallback} si prefieres que termine con código \code{3} antes que recurrir al respaldo \code{rule-auditor}, basado en expresiones regulares.
+\end{warnbox}
+
+\section{Protección determinista (\code{hook-guard})}
+
+Las reglas escritas en habilidades son texto plano, así que un agente puede saltárselas por descuido. Registra \code{damascus hook-guard} como hook \code{PreToolUse} dentro de \file{.claude/settings.json} para lograr un bloqueo infranqueable: devuelve el código \code{2} ante cualquier edición en \file{vendor/damascus/}, \file{.damascus/locks/} o un archivo de prueba congelado.
+
+\begin{terminal}[title={Fragmento opcional de .claude/settings.json para protección determinista}]
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "./vendor/damascus/install.sh hook-guard",
+        "onFailure": "block"
+      }]
+    }]
+  },
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./secrets/**)"]
+  }
+}
+\end{terminal}
+
+\section{Seguimiento opcional de coste y retrabajo (\chcode{assay})}
+\label{sec:assay}
+
+\code{assay} (alias \code{prd-cost-estimate}) es una herramienta opcional que se configura por usuario. Lee las fechas de tus PR anteriores y tus registros locales de agentes para mostrar estimaciones P25/P50/P80 y una tabla comparativa de costes según tres modalidades (gasto en API, suscripciones y hardware local).
+
+Tus datos privados se quedan fuera de Git en \file{\textasciitilde/.config/\allowbreak damascus/\allowbreak pricing.json} y \file{\textasciitilde/.cache/\allowbreak damascus/\allowbreak costing.db} (\code{0600}). Si no creas esos archivos, los hooks permanecen inactivos y no escriben nada.
+
+\begin{terminal}[title={Inicializar y ejecutar assay sin conexión}]
+# 1. Crea tu tabla local editable de tarifas (0600)
+python3 .claude/skills/assay/scripts/assay_cli.py pricing init
+
+# 2. Sincroniza el historial de PR y los registros locales de agentes
+python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --logs
+
+# 3. Estima cualquier PRD o una tríada A++ sin conexión
+python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+
+# 4. Inspecciona retrabajo frente a rondas limpias y reparto de tokens
+python3 .claude/skills/assay/scripts/assay_cli.py churn --repo-dir . --format markdown
+\end{terminal}
+
+A continuación tienes salidas reales de \code{assay\_cli.py} sobre \file{001-cart-discount-codes/}. Cuando todavía no hay historial sincronizado, \code{assay} imprime \code{uncalibrated} en lugar de inventar cifras.
+
+\begin{terminal}[title={Salida real de churn de assay en 001-cart-discount-codes}]
+# Verification vs. Rework Churn Telemetry -- `examples/cart-discounts/specs/001-cart-discount-codes`
+
+- **Status:** `uncalibrated`
+- **Specs Scanned:** `1`
+
+## Trail Verification & Rework Churn
+- **Temper:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Hone:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Rework-Round Share:** `2/6` (`33.33%`)
+- **Quench:** `6` tasks, `1` back-to-red retries, `1` waivers, `1` freeze exceptions
+- **Smithy:** `0` `STALL:` events, `0` `BYPASS:` events, `0` `SCR-NNN` micro-tempers
+
+| Spec | Temper (clean/rework) | Hone (clean/rework) | Tasks | Retries | Waivers | Freeze Exc | Stalls | SCR | Rework Share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `001-cart-discount-codes` | 3 (2/1) | 3 (2/1) | 6 | 1 | 1 | 1 | 0 | 0 | 33.3% |
+\end{terminal}
+
+\begin{terminal}[title={Esquema real de estimate de assay en 001-cart-discount-codes (sin calibrar)}]
+# Cost & Timeline Estimate -- `examples/cart-discounts/specs/001-cart-discount-codes/`
+
+- **Status:** `uncalibrated`
+- **Cohort Sizes:** `n_timeline = 0`, `n_tokens = 0`
+- **Display Currency:** `USD`
+
+## Complexity Vector
+- `source_type`: `triplet` | `has_triplet`: `1` | `spec_words`: `2360`
+- `fr_count`: `5` | `nfr_count`: `0` | `entity_count`: `3` | `operation_count`: `7`
+- `task_count`: `6` | `parallel_task_ratio`: `0.16666666666666666` | `ux_task_count`: `0` | `file_touch_count`: `14`
+
+## P25 / P50 / P80 Bands
+- **Wall-Clock (`h`):** N/A
+- **Token Bands:** N/A (uncalibrated / timeline-only)
+
+## 3-Lens Execution Comparison Matrix (Stage Split: 0.25 cloud / 0.75 quench)
+_Matrix unavailable (`uncalibrated`). Run `assay sync` to populate cache._
+\end{terminal}
+
+Tras ejecutar \code{assay sync}, esas bandas P25/P50/P80 se rellenan con horas reales (\code{h}) y recuentos de tokens (\code{input}, \code{cached\_input}, \code{output}, \code{reasoning}). La matriz muestra entonces costes de API, suscripción y hardware local (\code{kWh} y moneda).
+
+\mgnote{\code{assay} nunca inventa datos cuando escasean. Si hay menos de 3 PR con tokens verificados, lo indica claramente y pasa al modo \code{timeline-only} o \code{uncalibrated} (\code{N/A}).}
+
+\begin{summarybox}[Resumen del capítulo 10]
+\begin{itemize}
+  \item Guarda las normas permanentes en \file{.damascus/addenda/<stage>.md}; las lecciones con disparador van en \file{.damascus/experience.md}.
+  \item Enruta críticos y juez hacia modelos locales u otras CLI con \file{.damascus/models.conf} y \code{agent-run}.
+  \item Activa \code{hook-guard} para bloquear de forma determinista ediciones en \file{vendor/damascus/} y pruebas congeladas.
+  \item Usa \code{assay} en local para medir tiempo, coste y retrabajo reales sin subir archivos privados de facturación.
+\end{itemize}
+\end{summarybox}

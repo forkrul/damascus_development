@@ -1,0 +1,119 @@
+% =============================================================================
+% Chapter 8 — Stage 5: hone and the finish step
+% =============================================================================
+\chapter{ステージ5：\chcode{hone} とFinishステップ}
+\label{ch:hone}
+
+\begin{whybox}[このステージが重要な理由]
+緑のテストが証明するのは、「テストが見ている範囲で動いている」ことだけです。認可チェックの抜け、対象をモックしただけのテスト、長いセッションの終盤に急いで書いた修正のバグまでは防げません。\code{hone} は \code{temper} と同じブラインドな3批評家パネルにコミット済み差分をレビューさせ、すべての修正に「その修正を外すとテストが落ちる」という機械的な実証を要求します。
+\end{whybox}
+
+\code{hone} は \code{/hone}（別名 \code{/code-review-loop}）で起動できるほか、\code{quench} ゲートを承認すると自動的に始まります。成果物は \file{specs/NNN-<slug>/code-review.md} です。\code{hone} が \textbf{A++} に到達すると、\code{smithy} がFinishステップを実行してPR手順へ引き継ぎます。
+
+\beat{ステップ 1 / 6}{人間の役割とエージェントの役割}
+
+\begin{jobsplit}
+  却下された指摘、先送りされた \code{NIT}、未解決の \code{UNCONFIRMED} 注記を読む。 & コミットを400変更行以下のレビューユニットにまとめる。 \\
+  すべての修正で \code{revert-proof} と \code{proof-coverage} が通過したか確認する。 & ユニットごとに3名の \code{hone-critic} と1名のブラインド \code{review-judge} を並列実行する。 \\
+  \file{.damascus/experience.md} に追記された新規エントリを承認する。 & A++を出す前に、各ラウンドの修正コミットを次ラウンドで必ず再レビューする。 \\
+\end{jobsplit}
+
+\beat{ステップ 2 / 6}{レビューユニットと3つのコード視点}
+
+レビュー精度は約400変更行を超えると急激に落ちます（特に8k〜32kコンテキストのローカルモデルで顕著です）。\code{hone} は \file{quench-log.md} をもとに、連続するタスクを約400変更行以内のユニットへまとめます。単一タスク自体が400行を超えていればコミット単位に分割し、\code{anvil} 向けの改善フィードバックを残します。
+
+各ユニットには、ブラインドな \file{diff-bundle.md} だけを読む3名の \code{hone-critic} サブエージェント（専門視点80\%＋共通の正しさ精査20\%）が並列に投入されます。
+
+\begin{table}[H]
+  \centering
+  \caption{\code{hone} 批評家の3視点と必須の裏付け成果物}
+  \label{tab:hone-lenses}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 視点} & \textbf{\sffamily\small 必須成果物と BLOCKING 判定条件} \\
+    \midrule
+    \textbf{適合性}（\code{critic-a}） & 各FR/INVの双方向トレース（\emph{本番 \file{file:line}} ＋ \emph{反証テストのアサーション \file{file:line}}）。片側の欠落、見せかけの緑、\file{live-qa-report.json} がない \tagLIVE{} タスクを指摘。 \\
+    \textbf{セキュリティ}（\code{critic-b}） & 外部入力ごとの入口からシンクまでの追跡：検証・認証・インジェクション・秘密情報・エラー漏えい・新規依存・不可視Unicode・範囲外の \file{AGENTS.md}・\file{.damascus/}・CI設定変更。 \\
+    \textbf{簡潔さ}（\code{critic-c}） & 具体的な削除・簡素化リスト（デッドコード、不要なラッパー、重複）、または、削れるものがない場合はその理由を添えた空リスト。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[見せかけの緑のテストは常に BLOCKING]
+\code{critic-a} は再現手順付きで次の4種のテスト欠陥を弾きます。
+\begin{itemize}
+  \item テスト対象そのものをモックで置き換えている。
+  \item アサーションがない、または恒真（\code{assert True} など）である。
+  \item \code{INV-NNN} プロパティテストがスキップまたは弱体化されている。
+  \item 要素の存在確認だけのE2Eテスト、または \file{live-qa-report.json} を欠く \tagLIVE{} タスク。
+\end{itemize}
+\end{warnbox}
+
+\beat{ステップ 3 / 6}{全修正の実証：\code{revert-proof} と \code{proof-coverage}}
+
+レビュー中に書かれる修正は、ブランチ内で最も危険なコードになりがちです。作業終盤に、焦った状態で、元のバグを書いたのと同じエージェントが書くからです。このルールのきっかけになったDamascus自身の実行では、ラウンド3の \code{BLOCKING} 指摘6件のうち4件は、ラウンド1・2の修正が持ち込んだリグレッションで、そのうち3件は認証情報の漏えいでした。それでもテストスイートは緑のままでした。
+
+次の2つの機械的なルールで、この種の再発を防ぎます。
+
+\begin{enumerate}
+  \item \file{cases.json} マニフェストに対して \code{damascus revert-proof} を実行する。
+  \item 変更された本番ファイルのすべてに対して \code{damascus proof-coverage} を実行する。
+\end{enumerate}
+
+\code{revert-proof} は各ケースについて、使い捨てワークツリー上で、修正済みの状態ならテストが通ることを確かめます。次に\emph{本番ファイルだけ}をリバートします。このとき防御テストは \textbf{GREEN} でも \textbf{INCONCLUSIVE}（インポートエラーなど）でもなく、\textbf{RED} にならなければなりません。\code{proof-coverage} は、REDの実証がない本番ファイルが1つでもあれば失敗します。
+
+\begin{terminal}[title={hone の修正コミットを機械的に実証する}]
+damascus revert-proof --cases specs/001-x/cases.json \
+  --report-out specs/001-x/revert-proof-report.json
+
+damascus proof-coverage --base-ref <round-base-sha> --fix-ref HEAD \
+  --report specs/001-x/revert-proof-report.json
+\end{terminal}
+
+このほか、人間が守るべき原則が2つあります。修正がしきい値（マスクや権限チェックなど）を動かしたら、\textbf{許可される側と拒否される側の両方を再計測すること}、そしてラウンド $N$ の修正コミットは必ずラウンド $N+1$ で再レビューすることです。未レビューの修正を含むラウンドはクリーン扱いしません。
+
+\mgnote{修正の際に、凍結済みテストを黙って編集してはいけません。Amberで凍結中のファイルへテストを追加するなら、SPDDの鉄則に従い \file{tasks.md} を先に更新し、\code{test-lock unlock} $\to$ 追加 $\to$ 再凍結の順で進めます。}
+
+\beat{ステップ 4 / 6}{実例：\code{001-cart-discount-codes}}
+
+\code{hone} はMaraの6タスクを3ユニットにまとめました。\textbf{U1}（\code{T001}+\code{T002}、246行）、\textbf{U2}（\code{T003}+\code{T004}+\code{T005}、393行）、\textbf{U3}（\code{T006}、127行）です。
+
+\begin{itemize}
+  \item \textbf{ラウンド1（C）：}\code{security\#1} が本物のバグを検出しました。\code{DELETE /cart/\{id\}/discount} に、\code{POST} 側にあった \code{require\_cart\_owner} チェックが抜けており、ログイン済みなら誰でも他人の割引を消せる状態でした。既存のテストが所有者のセッションしか使っていなかったため、テストスイートは緑のままで、この穴は見逃されていました。
+  \item \textbf{修正：}まず \file{tasks.md} の \code{T004} に他ユーザーセッションを検証するゲート条件を追加しました。\code{tdd-test-generator} が \code{AMBER-AMEND} でファイルの凍結を解除し、新規テスト（\code{test\_fr005\_...}）を追加してAmber（\code{expected 404, got 204}）を確認してから再凍結しました。修正コミット \code{7c2e41d} がチェックをルーターへ移し（+2/\ensuremath{-}1行）、\code{revert-proof} は \code{[PASS:RED]}、\code{proof-coverage} は100\%を記録しました。修正後のレスポンスは、所有者なら \code{204}／\code{200}、他ユーザーなら \code{404} です。
+  \item \textbf{ラウンド2（A+）：}持ち越した \code{UNCONFIRMED} 項目（コード照合のタイミングリーク）を有効・無効コードそれぞれ1,000リクエストで計測したところ、中央値はどちらも\textbf{2.1\,ms}で差がなかったため却下しました。全3ユニットに \code{7c2e41d} を含めた状態で、クリーン1回目（1/2）を通過しました。
+  \item \textbf{ラウンド3（A++）：}\code{BLOCKING} 指摘も \code{NIT} もゼロで、全ユニットがクリーン2回目（2/2）に到達し、Finishへ進みました。
+\end{itemize}
+
+\beat{ステップ 5 / 6}{Finishステップ（A++到達後）}
+
+PR作成用の \code{finishing-a-development-branch}（KEEP対象）へ引き継ぐ前に、\code{smithy} は次の4つの仕上げ作業を行います。
+
+\begin{enumerate}
+  \item リファクタリング結果を \file{plan.md} に同期し、必要に応じて \file{README.md} と \file{CHANGELOG.md}（\code{[Unreleased]} 配下）を更新する。
+  \item \code{atlas} スキルが入っていれば、機能 \code{NNN} 向けに実行する（未導入なら何も出力せずにスキップ）。
+  \item 証拠付きの知見を最大1件 \file{.damascus/experience.md} に追記し、\textbf{「判断が必要な項目」}に表示する。
+  \item 以降の \code{smithy --resume} が完了済みと認識できるよう、\file{smithy-log.md} に \code{FINISH:} 行を追記する。
+\end{enumerate}
+
+\beat{ステップ 6 / 6}{ゲート確認とうまくいかないとき}
+
+\begin{gatebox}[honeゲートで y を入力する前に]
+\begin{itemize}
+  \item 400行以下の全ユニットが \textbf{A++}（2回連続 \code{BLOCKING} ゼロ）で終わり、ラウンド $N$ の修正がラウンド $N+1$ で再レビューされているか？
+  \item すべての修正について \code{damascus revert-proof} で RED を確認でき、\code{proof-coverage} が100\%になっているか？
+  \item 却下された指摘、先送りされた \code{NIT}、新規の \file{.damascus/experience.md} エントリを確認したか？
+  \item 依頼していない \file{AGENTS.md} や \file{.damascus/} の編集が紛れ込んでいないか？
+\end{itemize}
+\end{gatebox}
+
+\textbf{ラウンド上限（3回）：}3ラウンドでA++に届かない場合、\code{hone} は停止してエスカレーションします。多くの場合、仕様不足（\code{temper} へ戻る）かタスク過大（\code{anvil} へ戻る）のサインです。
+
+\begin{summarybox}[1分サマリー：hone と Finish]
+\begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+  \textbf{\sffamily 入力} & \code{quench} 完了済みのコミット済み差分と \file{quench-log.md} \\
+  \textbf{\sffamily 出力} & \file{code-review.md}（A++）、revert-proofレポート、更新済み文書、\code{FINISH:} 行 \\
+  \textbf{\sffamily ゲート条件} & 400行以下の全ユニットがA++、\code{proof-coverage} 100\%、文書同期済み \\
+  \textbf{\sffamily 次の手順} & \code{finishing-a-development-branch} でPRを作成（＋ローカルCI） \\
+\end{tabularx}
+\end{summarybox}

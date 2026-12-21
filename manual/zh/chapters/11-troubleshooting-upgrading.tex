@@ -1,0 +1,92 @@
+% =============================================================================
+% 第 11 章 — 故障排查与安全升级
+% =============================================================================
+\chapter{故障排查与安全升级}
+\label{ch:troubleshooting}
+
+大多数时候，Damascus 停下来恰恰是在尽职尽责。对照表~\ref{tab:troubleshooting}，根据你看到的现象，找出真实原因和对应解法。
+
+\section{常见停顿与解法}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{28mm} L{34mm} L{49mm}@{}}
+  \caption{Damascus 运行故障现象与解法速查表。}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize 现象} & \textbf{\sffamily\footnotesize 常见原因} & \textbf{\sffamily\footnotesize 解决办法} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize 现象} & \textbf{\sffamily\footnotesize 常见原因} & \textbf{\sffamily\footnotesize 解决办法} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{STALL:}（连续 3 次） & 同样的失败重复三次，diff 毫无进展。 & 查看 \file{smithy-log.md} 里的原因，修复根因（或修正规格），然后运行 \code{smithy --resume}。 \\
+  \code{revert-proof} 输出 \code{INCONCLUSIVE} & 测试死在导入、语法或用例收集阶段，没跑到断言。 & 修好测试环境或 \code{test\_cmd}，让测试真正跑到断言，再重跑 \code{revert-proof}。 \\
+  \code{revert-proof} 输出 \code{GREEN} & 回退修复代码后，测试居然还是绿的。 & 按黄金法则收紧断言后重新验证。 \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto} 没找到可用模型或超时。 & 这一轮不要算数。先用 \code{agent-run --probe} 修好服务/CLI，或加上 \code{--no-fallback}。 \\
+  \code{quench} 中 \tagP{} 被摘除 & 任务间文件重叠，或碰到了共享枢纽文件。 & 顺其自然让 \code{quench} 串行跑完；下次在 \code{anvil} 阶段把枢纽接线单独拆出。 \\
+  \code{test-lock verify} 失败 & 实现期间改到了已锁定的测试文件。 & 回退这次修改。先改 \file{spec.md}/\file{tasks.md}，再运行 \code{test-lock unlock}。 \\
+  \code{bdd-check} 失败 & \file{.feature} 文件缺少场景，或没绑定可执行步骤。 & 使用 \code{scenarios("...")}、\code{@scenario(...)}、\code{loadFeature(...)} 或 \code{defineFeature(...)} 完成绑定。 \\
+  \code{hone} 拒绝启动 & 工作区不干净，或改动还没有提交。 & 先提交 \code{quench} 的所有代码与测试；\code{hone} 只审查已提交内容。 \\
+  \code{install.sh} 退出码 \code{1} & 目标路径存在非 Damascus 文件，或嵌套子模块未初始化。 & 运行 \code{install.sh --verify} 定位冲突；移走冲突文件，或初始化嵌套子模块。 \\
+\end{longtable}
+\endgroup
+
+\section{安全升级 \file{vendor/damascus}}
+\label{sec:upgrading}
+
+升级必须是有意为之的操作：手动把子模块切换到新的发布标签。更新嵌套子模块时，务必在 \file{vendor/damascus} \emph{内部}执行。
+
+\begin{enumerate}
+  \item 在 \file{vendor/damascus} 内拉取最新标签。
+  \item 检出新的发布标签（例如 \code{vX.Y.Z}）。
+  \item 在 \file{vendor/damascus} 内更新嵌套子模块。
+  \item 回到业务仓库根目录重跑 \code{install.sh}，刷新并清理符号链接。
+  \item 用 \code{--verify} 检查链接健康状态。
+  \item 提交更新后的子模块指针及有变动的宿主链接。
+\end{enumerate}
+
+\begin{terminal}[title={升级固定的 Damascus 子模块}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[不要在仓库根目录直接跑 \code{git submodule update}]
+在根目录直接运行不带 \code{-C} 的 \code{git submodule update}，会把 \file{vendor/damascus} 重置回仓库里记录的旧提交，等于撤销了你刚刚检出的新标签。务必加上 \code{-C vendor/damascus}。
+\end{warnbox}
+
+升级前先翻一眼 \file{CHANGELOG.md}。在 Damascus 发布 1.0 之前，破坏性变更会体现在次版本号上。
+
+\section{批量检查多个业务仓库}
+
+如果你同时维护着好几个接入 Damascus 的仓库，可以用 \code{upgrade-consumers} 一次性巡检或重新链接。它绝不会替你改动任何仓库的固定标签——记得先手动升级各仓库的版本指针。
+
+\begin{terminal}[title={巡检并重新链接多个业务仓库}]
+# 只读报告宿主目录、固定提交与可写性，不做任何改动
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# 重新链接单个仓库并校验结果
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+只读检出目录以及不含 \file{vendor/damascus} 的仓库会被安全跳过，\allowbreak{}状态记为 \code{SKIPPED\_NO\_VENDOR}。加 \code{--dry-run} 可先预览，加 \code{--json} 可输出机器可读的结果。
+
+\begin{summarybox}[第 11 章要点]
+\begin{itemize}
+  \item 把 \code{STALL:}、\code{INCONCLUSIVE} 和 \code{test-lock} 失败当作真信号，别嫌烦绕过去。
+  \item 绝不要把 \code{> rule-auditor fallback} 的输出算作一轮对抗式评审。
+  \item 更新嵌套子模块永远带上 \code{git -C vendor/damascus}。
+  \item 维护多仓库时，用 \code{upgrade-consumers --check} 一键巡检。
+\end{itemize}
+\end{summarybox}

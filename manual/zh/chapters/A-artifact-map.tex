@@ -1,0 +1,54 @@
+% =============================================================================
+% 附录 A — 产物文件地图
+% =============================================================================
+\chapter{产物文件地图}
+\label{app:artifacts}
+
+Damascus 的所有状态都保存在纯文本文件里。表~\ref{tab:artifact-map} 列出了你在业务仓库中会遇到的每一条路径。
+
+\begingroup
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.14}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{56mm} L{20mm} L{25mm} L{14mm} L{43mm}@{}}
+  \caption{业务仓库内 Damascus 产物的完整地图。}
+  \label{tab:artifact-map} \\
+  \toprule
+  \textbf{\sffamily\footnotesize 路径} & \textbf{\sffamily\footnotesize 写入方} & \textbf{\sffamily\footnotesize 读取方} & \textbf{\sffamily\footnotesize 提交？} & \textbf{\sffamily\footnotesize 用途} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize 路径} & \textbf{\sffamily\footnotesize 写入方} & \textbf{\sffamily\footnotesize 读取方} & \textbf{\sffamily\footnotesize 提交？} & \textbf{\sffamily\footnotesize 用途} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \scriptsize\ttfamily .prd/NNN\_<slug>.md & \footnotesize\code{forge} & \footnotesize\code{anvil}、\code{smithy} & \footnotesize 是 & \footnotesize REASONS PRD 与原始想法。 \\
+  \scriptsize\ttfamily specs/NNN/spec.md & \footnotesize\code{anvil} & \footnotesize\code{temper}、\code{quench}、\code{hone} & \footnotesize 是 & \footnotesize 用户故事、FR、INV、SC 与 \code{SCR-NNN}。 \\
+  \scriptsize\ttfamily specs/NNN/plan.md & \footnotesize\code{anvil} & \footnotesize\code{temper}、\code{quench}、\code{hone} & \footnotesize 是 & \footnotesize REASONS 画布、基线与执行阶段。 \\
+  \scriptsize\ttfamily specs/NNN/tasks.md & \footnotesize\code{anvil} & \footnotesize\code{temper}、\code{quench}、\code{smithy} & \footnotesize 是 & \footnotesize \code{T001+} 任务、标签、文件列表与门禁。 \\
+  \scriptsize\ttfamily specs/NNN/critic-bundle.md & \footnotesize\code{temper} & \footnotesize\code{temper-critic} & \footnotesize 可选 & \footnotesize 盲审包（隐去历史评级）。 \\
+  \scriptsize\ttfamily specs/NNN/review.md & \footnotesize\code{temper} & \footnotesize\code{quench}、\code{smithy} & \footnotesize 是 & \footnotesize 规格评审轨迹，以 A++ 收尾。 \\
+  \scriptsize\ttfamily specs/NNN/quench-log.md & \footnotesize\code{quench} & \footnotesize\code{hone}、\code{smithy} & \footnotesize 是 & \footnotesize 红/琥珀/绿日志与豁免记录。 \\
+  \scriptsize\ttfamily specs/NNN/live-checks.json & \footnotesize\code{quench} & \footnotesize\code{live-check} & \footnotesize 是 & \footnotesize 正负探针清单（\tagLIVE{}）。 \\
+  \scriptsize\ttfamily specs/NNN/live-qa-report.json & \footnotesize\code{live-check} & \footnotesize\code{hone}（\code{critic-a}） & \footnotesize 是 & \footnotesize 真实进程探针报告。 \\
+  \scriptsize\ttfamily specs/NNN/autoresearch-<T>.tsv & \footnotesize\code{labcoat} & \footnotesize\code{quench}、人 & \footnotesize 是 & \footnotesize \tagHARD{} 棘轮指标日志。 \\
+  \scriptsize\ttfamily specs/NNN/diff-bundle.md & \footnotesize\code{hone} & \footnotesize\code{hone-critic} & \footnotesize 可选 & \footnotesize 盲审单元 diff 包。 \\
+  \scriptsize\ttfamily specs/NNN/cases.json & \footnotesize\code{hone} & \footnotesize\code{revert-proof} & \footnotesize 是 & \footnotesize 修复提交与守护测试用例。 \\
+  \scriptsize\ttfamily specs/NNN/revert-proof-report.json & \footnotesize\code{revert-proof} & \footnotesize\code{proof-coverage} & \footnotesize 是 & \footnotesize RED/GREEN/INCONCLUSIVE 结果。 \\
+  \scriptsize\ttfamily specs/NNN/code-review.md & \footnotesize\code{hone} & \footnotesize\code{smithy}、人 & \footnotesize 是 & \footnotesize 代码评审轨迹，以 A++ 收尾。 \\
+  \scriptsize\ttfamily specs/NNN/smithy-log.md & \footnotesize\code{smithy} & \footnotesize\code{smithy}、人 & \footnotesize 是 & \footnotesize 停顿、续跑、跳过与 \code{FINISH:} 行。 \\
+  \scriptsize\ttfamily specs/NNN/cost-estimate.md & \footnotesize\code{assay} & \footnotesize 人、\code{smithy} & \footnotesize 可选 & \footnotesize P25/P50/P80 估算报告。 \\
+  \scriptsize\ttfamily tests/features/<slug>.feature & \footnotesize\code{quench} & \footnotesize\code{bdd-check}、测试运行器 & \footnotesize 是 & \footnotesize 已绑定的 Gherkin 场景。 \\
+  \scriptsize\ttfamily tests/e2e/<slug>.spec.ts & \footnotesize\code{quench} & \footnotesize Playwright & \footnotesize 是 & \footnotesize 浏览器 E2E 测试（\tagUX{}）。 \\
+  \scriptsize\ttfamily .damascus/locks/amber-tests.sha256.json & \footnotesize\code{test-lock} & \footnotesize\code{test-lock}、\code{hook-guard} & \footnotesize 否 & \footnotesize 当前有效的琥珀 SHA-256 清单。 \\
+  \scriptsize\ttfamily .damascus/addenda/<stage>.md & \footnotesize 人 & \footnotesize 对应阶段 & \footnotesize 是 & \footnotesize 常驻规则或 \code{critic-d} 视角。 \\
+  \scriptsize\ttfamily .damascus/experience.md & \footnotesize\code{smithy} & \footnotesize 全部阶段 & \footnotesize 是 & \footnotesize 按线索触发的经验（$\leq 25$ 条）。 \\
+  \scriptsize\ttfamily .damascus/models.conf & \footnotesize 人 & \footnotesize\code{agent-run} & \footnotesize 是（团队共享） & \footnotesize 角色路由配置（默认仅允许回环地址）。 \\
+  \scriptsize\ttfamily \textasciitilde/.config/damascus/pricing.json & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize 永不 & \footnotesize 本地费率卡（\code{0600}）。 \\
+  \scriptsize\ttfamily \textasciitilde/.cache/damascus/costing.db & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize 永不 & \footnotesize 本地 PR/Token 数据库（\code{0600}）。 \\
+\end{longtable}
+\endgroup
+{\sffamily\scriptsize\color{damSlateMuted}注：表中 \code{NNN} 代表 \file{specs/} 下的 \code{NNN-<slug>} 目录。\par}

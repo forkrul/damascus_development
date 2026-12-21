@@ -1,0 +1,158 @@
+% =============================================================================
+% Capítulo 2 — Instalación y conexión de Damascus en tu repositorio
+% =============================================================================
+\chapter{Instalación e integración de Damascus en tu repositorio}
+\label{ch:install-and-wire}
+
+Damascus se distribuye como un submódulo de Git, no como un paquete global. Lo añades en \file{vendor/damascus}, lo fijas a una etiqueta de versión y ejecutas \code{install.sh} para crear enlaces simbólicos relativos en las carpetas de tu entorno de agente.
+
+\begin{whybox}[¿Por qué fijar una etiqueta de versión?]
+Los archivos de habilidades (\emph{skills}) moldean cómo piensa, planifica y revisa código tu agente. Si sigues una rama móvil, un cambio externo puede alterar tus reglas de revisión de la noche a la mañana. Fija una etiqueta como \code{v0.2.0} para que las actualizaciones sean siempre commits deliberados que puedas revisar y revertir.
+\end{whybox}
+
+\section{Requisitos previos}
+
+Comprueba cuatro puntos básicos antes de añadir el submódulo:
+
+\begin{itemize}
+  \item \textbf{Git 2.13 o superior}, para poder usar submódulos anidados.
+  \item \textbf{Bash 3.2 o superior} (el Bash incluido de serie en macOS funciona sin cambios).
+  \item \textbf{Python 3.9 o superior} para las puertas CLI de \code{damascus} (solo biblioteca estándar, sin instalar paquetes con pip).
+  \item \textbf{Un sistema de archivos compatible con enlaces simbólicos} donde viva tu repositorio.
+\end{itemize}
+
+\textbf{Nota para Windows:} usa \textbf{WSL2} (recomendado) para contar con enlaces simbólicos POSIX nativos y Bash 3.2+. Fuera de WSL2, activa el modo de desarrollador de Windows y ejecuta \code{git config core.symlinks true} antes de clonar o lanzar \code{install.sh}.
+
+Para los agentes que lanza \code{quench}, Damascus presupone por defecto una pila Python, pytest y FastAPI, además de Playwright para tareas de navegador. El flujo en sí funciona con cualquier lenguaje. Consulta la Sección~\ref{sec:non-python} más abajo para ver un ejemplo con TypeScript + Playwright y equivalentes para Go y Rust.
+
+\section{Instalación en cinco comandos}
+
+Ejecuta estos comandos desde la raíz de tu propio repositorio. No los lances dentro de un clon independiente de Damascus.
+
+\begin{enumerate}
+  \item Añade Damascus como submódulo en \file{vendor/damascus}.
+  \item Cambia a la etiqueta de versión fijada \code{v0.2.0}.
+  \item Inicializa los submódulos anidados de Damascus (\code{superpowers} y \code{spec-kit}).
+  \item Ejecuta el instalador para crear enlaces simbólicos relativos.
+  \item Prepara y confirma \file{.gitmodules} y \file{vendor/damascus}.
+\end{enumerate}
+
+\begin{terminal}[title={Instalar Damascus v0.2.0 en un repositorio consumidor}]
+git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
+git -C vendor/damascus checkout v0.2.0
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
+\end{terminal}
+
+\mgnote{El paso 3 usa \code{git -C vendor/damascus} porque un \code{git submodule update} simple desde la raíz devuelve el submódulo a su commit anterior (consulta la Sección~\ref{sec:upgrading}).}
+
+Confirma siempre en Git las carpetas de enlaces simbólicos que comparta tu equipo (por ejemplo \file{.claude/}). Como cada enlace que crea \code{install.sh} es relativo, los enlaces confirmados funcionan en el clon de cualquier compañero sin rutas absolutas fijas.
+
+\section{Enlazado multientorno y verificación del estado}
+
+Por defecto, \code{install.sh} enlaza habilidades y agentes en \file{.claude/}. Si \file{.agents/} o \file{.gemini/} ya existen en tu repositorio, también crea enlaces en esas carpetas. Usa estas opciones para previsualizar, ampliar, auditar o retirar enlaces:
+
+\begin{table}[H]
+  \centering
+  \caption{Opciones habituales de \code{install.sh} para instalación y mantenimiento.}
+  \label{tab:install-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Opción} & \textbf{\sffamily\small Qué hace} \\
+    \midrule
+    \code{--dry-run} & Muestra cada cambio de enlace previsto sin tocar el disco. \\
+    \code{--all-harnesses} & Crea \file{.agents/} y \file{.gemini/} y enlaza también en esas carpetas, además de en \file{.claude/}. \\
+    \code{--verify} & Revisa el estado de los enlaces activos; termina con código \code{1} si hace falta reparar alguno. \\
+    \code{--uninstall} & Elimina únicamente los enlaces simbólicos que apuntan dentro de \file{vendor/damascus}. \\
+    \code{--print-root} & Muestra la ruta canónica de Damascus y termina. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[No edites nunca archivos dentro de \file{vendor/damascus/}]
+Esa carpeta pertenece a Damascus. Las ediciones locales rompen las actualizaciones limpias y hacen fallar la verificación. Coloca las normas propias del proyecto en \file{.damascus/addenda/<stage>.md} y las lecciones aprendidas en \file{.damascus/experience.md} (Capítulo~\ref{ch:customizing}).
+\end{warnbox}
+
+El instalador no pisa archivos ajenos. Si en una ruta de destino ya hay un archivo con el mismo nombre que no apunta dentro de \file{vendor/damascus}, \code{install.sh} no lo toca y termina con un código distinto de cero.
+
+\section{Cómo funciona \code{damascus <cmd>}}
+
+A lo largo de este libro verás comandos como \code{damascus test-lock} o \code{damascus revert-proof}. Damascus \emph{no} instala ningún binario global en tu \code{PATH}. Dentro de un repositorio consumidor, \code{damascus <cmd>} siempre equivale a:
+
+\begin{terminal}[title={Ejecutar una puerta CLI de Damascus desde la raíz de tu repo}]
+./vendor/damascus/install.sh <cmd> [opciones...]
+
+# Ejemplo: comprobar a qué modelos locales y CLI puede acceder agent-run
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+Dentro del propio repositorio de Damascus, el mismo comando es \code{./install.sh <cmd>}. Todos los scripts auxiliares usan únicamente la biblioteca estándar de Python 3.9+ y aceptan \code{--help}.
+
+\section{Uso de Damascus fuera de Python}
+\label{sec:non-python}
+
+Tanto el flujo como cada puerta de \code{damascus} son independientes del lenguaje. Solo las plantillas de agente predeterminadas de \code{quench} están pensadas para Python y FastAPI. En otra pila tecnológica, deja \file{vendor/damascus/} intacto y declara tus comprobaciones en \file{.damascus/\allowbreak addenda/\allowbreak quench.md}:
+
+\begin{terminal}[title={Ejemplo de .damascus/addenda/quench.md para TypeScript + Playwright}]
+# Puertas de quench (pila TypeScript / Next.js)
+- Lanza subagentes generales de pruebas e implementación siguiendo el
+  contrato rojo-ámbar-verde (pruebas congeladas en Ámbar con test-lock).
+- Comprobación estática de tipos: `npx tsc --noEmit`
+- Pruebas unitarias y de integración: `npm test` (3× en orden aleatorio, en verde)
+- Tareas de navegador `[UX]`: `npx playwright test` (Chromium + Firefox)
+- Puerta acotada de mutación: `npx stryker run --mutate <archivos-cambiados>`
+\end{terminal}
+
+Los equipos de Go usan \code{go test -race} y \code{golangci-lint}. Los de Rust usan \code{cargo test}, \code{cargo clippy} y \code{cargo-mutants}.
+
+\section{Añade un bloque de enrutado en \file{AGENTS.md}}
+
+Los agentes necesitan una pista breve que les diga cuándo entrar en el flujo. Añade estas líneas al archivo \file{AGENTS.md} de tu repositorio (y pon \code{@AGENTS.md} en \file{CLAUDE.md} si usas Claude Code):
+
+\begin{terminal}[title={Bloque recomendado para el AGENTS.md de tu repositorio}]
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
+\end{terminal}
+
+Ese bloque corto evita que el agente tenga que adivinar si una petición merece un PRD o una edición directa.
+
+\section{Qué se enlaza: la política sobre Superpowers}
+
+Damascus incluye \code{obra/superpowers} en la versión \code{7.0.2} para aportar disciplina general de ingeniería. No todas las habilidades originales son seguras junto a Damascus, porque varias se solapan con una fase del flujo o desvían las peticiones del tipo «construyamos X».
+
+La Tabla~\ref{tab:superpowers-policy} resume las tres categorías de la política.
+
+\begin{table}[H]
+  \centering
+  \caption{Cómo gestiona Damascus las habilidades de \code{obra/superpowers}.}
+  \label{tab:superpowers-policy}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Categoría} & \textbf{\sffamily\small Habilidades} & \textbf{\sffamily\small Motivo} \\
+    \midrule
+    \textbf{DENY} (7)\newline\emph{no enlazadas} &
+    \code{brainstorming}, \code{writing-plans}, \code{executing-plans}, \code{requesting-code-review}, \code{using-superpowers}, \code{subagent-driven-development}, \code{diagnosing-superpowers} &
+    Se solapan con una fase de Damascus o redirigen a otra habilidad que se solapa. Usa en su lugar \code{forge}, \code{anvil}, \code{quench}, \code{hone} y \code{smithy}. \\
+    \textbf{CONDITIONAL} (1)\newline\emph{enlazada} &
+    \code{test-driven-development} &
+    Se enlaza por los hábitos generales de TDD, pero \code{quench} sustituye su ciclo rojo-verde por rojo-ámbar-verde con pruebas congeladas. \\
+    \textbf{KEEP} (7)\newline\emph{enlazadas tal cual} &
+    \code{systematic-debugging}, \code{dispatching-parallel-agents}, \code{verification-before-completion}, \code{receiving-code-review}, \code{finishing-a-development-branch}, \code{using-git-worktrees}, \code{writing-skills} &
+    Complementan el flujo sin interferir con sus puertas. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{La CI de Damascus coteja cada habilidad externa con esta tabla. Ninguna habilidad nueva de superpowers puede colarse sin revisar en una actualización.}
+
+\begin{summarybox}[Resumen del capítulo 2]
+\begin{itemize}
+  \item Fija \file{vendor/damascus} a una etiqueta de versión (\code{v0.2.0}) e inicializa sus submódulos anidados.
+  \item Ejecuta \code{./vendor/damascus/install.sh} (y \code{--verify} para auditar el estado de los enlaces).
+  \item Añade el bloque corto de enrutado a \file{AGENTS.md} para que los agentes invoquen \code{smithy} automáticamente.
+  \item Guarda tus propias reglas en \file{.damascus/}; no edites nunca \file{vendor/damascus/}.
+\end{itemize}
+\end{summarybox}

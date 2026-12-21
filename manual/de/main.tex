@@ -1,0 +1,53 @@
+% =============================================================================
+% Damascus Benutzerhandbuch (DE) — main.tex
+% Build via: bash manual/de/build_pdf.sh  (uses forkrul/tex_docker:local)
+% =============================================================================
+\documentclass[
+  a4paper,
+  10.5pt,
+  oneside,
+  openany,
+  chapterprefix=false,
+  headings=normal
+]{scrbook}
+
+\input{preamble}
+
+\begin{document}
+
+% --- Titelei -----------------------------------------------------------------
+\frontmatter
+\input{chapters/00-frontmatter}
+
+\cleardoublepage
+\tableofcontents
+\clearpage
+
+% --- Hauptteil ---------------------------------------------------------------
+\mainmatter
+
+\part{Denkmodell und erster Durchlauf}
+\input{chapters/01-why-damascus}
+\input{chapters/02-install-and-wire}
+\input{chapters/03-first-feature}
+
+\part{Die fünf Phasen steuern}
+\input{chapters/04-stage-forge}
+\input{chapters/05-stage-anvil}
+\input{chapters/06-stage-temper}
+\input{chapters/07-stage-quench}
+\input{chapters/08-stage-hone-finish}
+
+\part{Steuern, Anpassen und Fehlerbehebung}
+\input{chapters/09-smithy-day-to-day}
+\input{chapters/10-customizing-damascus}
+\input{chapters/11-troubleshooting-upgrading}
+
+% --- Anhänge (Kurzreferenz) --------------------------------------------------
+\appendix
+\part{Kurzreferenz}
+\input{chapters/A-artifact-map}
+\input{chapters/B-cli-cheat-sheet}
+\input{chapters/C-gate-signoff-card}
+
+\end{document}

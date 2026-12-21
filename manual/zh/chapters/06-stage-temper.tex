@@ -1,0 +1,127 @@
+% =============================================================================
+% 第 6 章 — 第 3 阶段：temper（对抗式规格评审）
+% =============================================================================
+\chapter{第 3 阶段：\chcode{temper}——在写代码前把规格漏洞揪出来}
+\label{ch:temper}
+
+\begin{whybox}[这一阶段为何重要]
+在 Markdown 里修一条含糊的需求，只要改一句话。等代码、数据库迁移和测试都写好了再去改同一个含糊之处，往往要返工整整一个小时。\code{temper} 会派三名对抗式审查员对你的规格三件套反复“挑刺”，直到连续两轮查不出任何阻塞缺陷，才准许动工写代码。
+\end{whybox}
+
+用 \code{/temper}（别名 \code{/adversarial-review-loop}）启动它，或者在 \code{anvil} 门禁处输入 \code{y}。整个闭环默认完全在本地运行，调用你当前会话的子智能体（\code{temper-critic} 与 \code{review-judge}），不需要 API Key，也不用联网。如果想把审查员路由到其他本地或云端模型，可以参考第~\ref{ch:customizing}~章。
+
+\beat{要点 1 / 6}{你的职责与智能体的职责}
+
+\begin{jobsplit}
+  重点留意被驳回的意见以及仍悬而未决的 \code{UNCONFIRMED} 项。 & 生成一份盲审包 \file{critic-bundle.md}，抹掉所有轮次号和历史评级。 \\
+  如果 \code{critic-b} 指出形式化验证选项尚未记录，请给出你的选择。 & 并行派发 3 名审查员（80\% 专长视角 + 20\% 交叉通读）和 1 名盲评裁判。 \\
+  如果达到 5 轮上限仍未通过，拍板上游修正方案。 & 落实所有站得住脚的 \code{BLOCKING} 意见所要求的修改，追加写入 \file{review.md}，循环直到 A++。 \\
+\end{jobsplit}
+
+\beat{要点 2 / 6}{拆解一轮对抗式评审}
+
+每一轮都包含三步：\textbf{加热（Heat）}、\textbf{裁决（Adjudicate）} 和 \textbf{冷却（Cool）}。Damascus 之所以要把轮次号和上轮评级删掉再发给审查员，是因为一旦审查员看到“第 3 轮，上轮 A+”，就会客客气气地放水盖章。只有盲审才能让审查保持锋利。
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=22mm, minimum height=12mm] (bundle) {\textbf{critic-bundle.md}\\{\tiny 三件套 + 上轮 diff}\\{\tiny （隐去轮次与评级）}};
+
+    \node[damBlueBox, right=8mm of bundle, yshift=11mm, minimum width=30mm] (ca) {\textbf{critic-a：完备性}\\{\tiny 重新推导实体与操作}};
+    \node[damBlueBox, right=8mm of bundle, minimum width=30mm] (cb) {\textbf{critic-b：可行性}\\{\tiny 完整追踪一条数据流}};
+    \node[damBlueBox, right=8mm of bundle, yshift=-11mm, minimum width=30mm] (cc) {\textbf{critic-c：可测性}\\{\tiny 测试骨架 + 空洞性检查}};
+
+    \node[damAmberBox, right=9mm of cb, minimum width=26mm, minimum height=18mm] (judge) {\textbf{review-judge}\\{\tiny （全新盲评）}\\{\tiny 去重 · 剔除注水意见}\\{\tiny 重合度封顶}\\{\tiny 给出本轮评级}};
+
+    \node[damBox, right=8mm of judge, minimum width=24mm, minimum height=12mm] (cool) {\textbf{冷却（Cool）}\\{\tiny 落实 BLOCKING}\\{\tiny 追加 \file{review.md}}};
+
+    \node[damGreenBox, below=9mm of cool, minimum width=28mm] (pass) {\textbf{A++（放行）}\\{\tiny 连续 2 轮}\\{\tiny 0 条 BLOCKING}};
+
+    \draw[damArr] (bundle.east) |- (ca.west);
+    \draw[damArr] (bundle.east) -- (cb.west);
+    \draw[damArr] (bundle.east) |- (cc.west);
+    \draw[damArr] (ca.east) -| (judge.north);
+    \draw[damArr] (cb.east) -- (judge.west);
+    \draw[damArr] (cc.east) -| (judge.south);
+    \draw[damArr] (judge.east) -- (cool.west);
+    \draw[damGreenArr] (cool.south) -- node[right, font=\sffamily\tiny\color{damGreen}] {连续 2 轮清零} (pass.north);
+    \draw[damAmberArr, rounded corners=4pt] (cool.north) -- ++(0,9mm) -| node[pos=0.25, above, font=\sffamily\tiny\color{damAmber}] {未达 A++ 且轮次 $< 5$：立即开下一轮（A+$\to$A++ 时轮换视角）} (bundle.north);
+  \end{tikzpicture}%
+  }
+  \caption{\code{temper} 的单轮对抗式评审流程。审查员必须对规格提出有据可查的质疑；没有证据支撑的空话会被裁判直接丢弃。}
+  \label{fig:adversarial-round}
+  \end{fullwidthblock}
+\end{figure}
+
+每位审查员的精力都按 80/20 分配：80\% 死磕自己的专长视角，20\% 通读共同关注面（FR 到任务的映射，以及顶层的自相矛盾之处）。这 20\% 的重叠部分正是“重合度封顶规则”的统计依据。裁判按以下三条规则裁决：
+
+\begin{itemize}
+  \item \textbf{强制举证：}空口无凭，一律不算。\code{critic-a} 必须重新推导实体与操作；\code{critic-b} 必须追踪一条完整数据流；\code{critic-c} 必须给每条 SC 写出测试骨架和证伪方式。拿不出证据的意见，裁判会直接作废。
+  \item \textbf{\code{BLOCKING}、\code{NIT} 与 \code{UNCONFIRMED}：}\code{BLOCKING} 意见会直接点出“实现者不得不停下来追问作者的那句话”；\code{NIT} 只是细枝末节；\code{UNCONFIRMED} 则是审查员暂时无法核实的疑点，裁判会将其坐实、驳回、顺延到下一轮，或标为待决项留给你拍板。
+  \item \textbf{重合度封顶规则：}设去重后的独立 \code{BLOCKING} 意见数为 $D_B$，其中被两名及以上审查员同时命中的条数为 $m_B$。若 $D_B \geq 4$ 且 $m_B / D_B < 25\%$，说明三人各查各的、几乎没有交集——文档里大概率还藏着更多隐患。裁判会把该轮评级封顶为 \textbf{B+}。如果 $D_B = 0$，零散的 \code{NIT} 绝不会触发封顶。
+\end{itemize}
+
+\mgnote{在 \textbf{A+} 之后的确认轮里，Damascus 会轮换审查模型，或切入红队视角（“假设三件套里一定还藏着缺陷”），同时照样隐去历史评级。}
+
+\beat{要点 3 / 6}{评级阶梯：为什么 A++ 必须连过两轮}
+
+单轮干净最多拿 \textbf{A+}。为什么不直接放行？因为一轮风平浪静可能是运气好。\textbf{A++} 要求连续两轮同时满足：零条 \code{BLOCKING} 意见、零条顺延的 \code{UNCONFIRMED}，且未触发重合度封顶。
+
+\begin{table}[H]
+  \centering
+  \caption{\code{temper} 评级阶梯。}
+  \label{tab:temper-ladder}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 评级} & \textbf{\sffamily\small 含义} \\
+    \midrule
+    \textbf{F / D} & 逻辑混乱、自相矛盾，或缺失核心意图。 \\
+    \textbf{C / B} & 描述含糊或不可测试，实现者仍需靠猜。 \\
+    \textbf{B+} & 整体扎实，但可能因重合度信号被封顶（$D_B \geq 4$ 且 $m_B/D_B < 25\%$）。 \\
+    \textbf{A} & 清晰且映射完整，仅剩少量缺口或阻塞项。 \\
+    \textbf{A+} & 首个干净轮次：零 \code{BLOCKING}，SC 非空洞。 \\
+    \textbf{A++} & 连续第二个干净轮次：出口门禁解锁，可以进入 \code{quench}。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\beat{要点 4 / 6}{实战演练：\code{001-cart-discount-codes}}
+
+下面是 Mara 这个功能在 \file{review.md} 里三轮评审的真实经过：
+
+\begin{itemize}
+  \item \textbf{第 1 轮（A）：}三条 \code{BLOCKING} 抓住了真缺口：\code{FR-002} 弄丢了 PRD 里的四舍五入规则（\code{151.5 -> 152}）；\code{FR-003} 没写清 \code{expires\_at == now} 算过期还是有效（修正为 \code{expires\_at <= now}）；\code{T006} 漏写了结账文件路径和防重复兑换门禁。另外有一条“加个 Redis 缓存”的建议被作者以 YAGNI 为由\emph{驳回}并记录在案，防止第 2 轮重复提出。
+  \item \textbf{第 2 轮（A+）：}零 \code{BLOCKING}。另有两条小意见（新增限流 FR、重命名测试），裁判判定为超出范围或纯属风格问题，直接剔除。这是连续两轮清零中的第一轮。
+  \item \textbf{第 3 轮（A++）：}零 \code{BLOCKING}、零 \code{NIT}。审查员尝试从四个角度进攻（游客购物车、小计金额变动、已删除的折扣码、百分比为 0），都没能击穿规格。正式放行至 \code{quench}。
+\end{itemize}
+
+\beat{要点 5 / 6}{过门禁：怎么看“需要你拍板”}
+
+\begin{gatebox}[在 temper 门禁输入 y 之前]
+\begin{itemize}
+  \item \file{review.md} 是否以 \textbf{A++} 收尾（连续两轮零 \code{BLOCKING}）？
+  \item 逐条读一遍\textbf{被驳回的意见}，你是否认同作者拒绝它们的理由？
+  \item 检查标记为\textbf{待决}的 \code{UNCONFIRMED} 项，你能不能自己快速核实？
+  \item 如果规格涉及并发或协议，但还没填写 \code{Formal verification:}，现在拍板定下来。
+  \item 如果配置了可选的 \code{assay}，顺手瞄一眼随交接附带的 P50 工期与成本估算。
+\end{itemize}
+\end{gatebox}
+
+\beat{要点 6 / 6}{遇到意外怎么办}
+
+\begin{warnbox}[不要在第 5 轮之后继续硬磕]
+\code{temper} 的上限是 \textbf{5 轮}。如果连审 5 轮还拿不到 A++，问题几乎从来不在审查员，而在 PRD 没写清或规格铺得太大。请退回 \code{anvil} 或 \code{forge}，把核心设计做减法，再重开 \code{temper}。
+\end{warnbox}
+
+如果审查输出里出现了 \code{> rule-auditor fallback}，请立刻停下。这说明 \code{damascus agent-run --backend auto} 没找到可用模型，退化成了简单的正则检查。重新派发给真正的子智能体或模型之前，这一轮绝不能算数。
+
+\begin{summarybox}[一分钟速览：temper]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily 输入} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md}（已暂存/提交） \\
+  \textbf{\sffamily 输出} & 只追加写入的 \file{review.md}，以 \textbf{A++} 收尾（最多 5 轮） \\
+  \textbf{\sffamily 门禁标准} & 连续 2 轮零 \code{BLOCKING}、无顺延 \code{UNCONFIRMED}、未触发 B+ 封顶 \\
+  \textbf{\sffamily 下一阶段} & \code{quench}（第~\ref{ch:quench}~章） \\
+\end{tabularx}
+\end{summarybox}

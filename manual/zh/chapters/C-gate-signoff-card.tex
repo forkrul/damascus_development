@@ -1,0 +1,88 @@
+% =============================================================================
+% 附录 C — 一页可打印门禁签核卡（严格控制在 1 页内）
+% =============================================================================
+\clearpage
+\newgeometry{top=9mm, bottom=9mm, left=12mm, right=12mm}
+\chapter*{一页门禁签核卡}
+\addcontentsline{toc}{chapter}{附录 C：一页门禁签核卡}
+\markboth{门禁签核卡}{门禁签核卡}
+\thispagestyle{plain}
+
+\vspace{-6mm}
+{\sffamily\scriptsize\color{damSlateMuted}在任何 Damascus 门禁前准备输入 \code{y/N} 时，把这一页摊在手边。所有待决事项都会优先列在\textbf{需要你拍板}（\code{Needs your call}）之下。\par}
+\vspace{1mm}
+
+\begin{tcolorbox}[damboxbase, colback=damPlanBg, colframe=damPlanBlue, coltitle=damPlanBlue,
+  title={SPDD 黄金法则}, before skip=1pt, after skip=2pt, top=1mm, bottom=1mm, fontupper=\scriptsize]
+\textbf{现实与提示词出现偏差时，先改提示词，再改代码。}
+改动冻结测试或行为前，先更新 \file{spec.md}/\file{tasks.md}；纯重构结果同步回 \file{plan.md}。
+\end{tcolorbox}
+
+\newcommand{\chk}{{\color{damSteel}\tiny\faSquare[regular]}\hspace{1pt}}
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.04}
+\renewcommand{\baselinestretch}{1.05}\selectfont
+\begin{tabularx}{\textwidth}{@{}L{18mm} L{29mm} Y@{}}
+  \toprule
+  \textbf{\sffamily 阶段} & \textbf{\sffamily 关键产物} & \textbf{\sffamily 输入 \code{y} 前逐项核查} \\
+  \midrule
+  \textbf{1. \code{forge}} & \file{.prd/NNN\_slug.md} &
+  \chk 原话一字不差贴在顶部 \enspace \chk 7 个 REASONS 章节齐全 \enspace \chk 列有明确非目标 \enspace \chk 规范（Norms）绑定真实工具 \enspace \chk 每条 \code{INV-NNN} 可测试 \enspace \chk 涉及并发/金额已填 \code{Formal verification:} \enspace \chk 无未确认 \code{[ASSUMED]} \enspace \chk 已暂存/提交 \\
+  \midrule
+  \textbf{2. \code{anvil}} & \file{spec.md}、\file{plan.md}、\file{tasks.md} &
+  \chk \code{Recon \& Baseline} 已核实 \code{HEAD} \enspace \chk 每条 FR 已标 \tagDELTA{}/\tagINV{} \enspace \chk 每条 SC 含证伪方式 \enspace \chk 每条 FR/INV 至少映射 1 项任务 \enspace \chk 单任务 $\leq 400$ 行 \enspace \chk \tagP{} 文件互不重叠、无共享枢纽 \enspace \chk 已标 \tagLIVE{}/\tagUX{}/\tagHARD{} \enspace \chk 已暂存/提交 \\
+  \midrule
+  \textbf{3. \code{temper}} & \file{review.md} &
+  \chk 以 \textbf{A++} 收尾（连续 2 轮零 \code{BLOCKING}） \enspace \chk 未触发 B+ 重合度封顶 \enspace \chk 审查员看不到轮次与评级 \enspace \chk 未将 \code{rule-auditor fallback} 计入轮次 \enspace \chk 已阅全部驳回意见 \enspace \chk 已查待决 \code{UNCONFIRMED} \enspace \chk 已拍板形式化验证选择 \\
+  \midrule
+  \textbf{4. \code{quench}} & \file{quench-log.md}、\newline 测试 + 代码 &
+  \chk 每项任务均已勾选并附红/琥珀/绿日志 \enspace \chk \code{bdd-check} 通过 \enspace \chk \code{test-lock verify} 通过 \enspace \chk 3$\times$ 稳定绿 \enspace \chk 静态门禁与局部变异测试已通过或已豁免 \enspace \chk 0 个 \code{UNTESTED} FR/INV \enspace \chk \code{live-qa:} 为 \code{ok} 或 \code{skipped} \enspace \chk 已审全部豁免与 \code{formal:} 提示 \\
+  \midrule
+  \textbf{5. \code{hone}} & \file{code-review.md}、\newline\file{revert-proof-report.json} &
+  \chk 每个 $\leq 400$ 行单元均达 \textbf{A++} \enspace \chk 第 $N$ 轮修复已在第 $N+1$ 轮复审 \enspace \chk 附双路追踪（\code{prod+test}） \enspace \chk 无假绿测试 \enspace \chk \code{revert-proof} 全 RED 且 \code{proof-coverage} 100\% \enspace \chk 正反双向已重测 \enspace \chk 无越界 \file{AGENTS.md}/\file{.damascus/} 改动 \\
+  \midrule
+  \textbf{Finish} & \file{smithy-log.md}、\newline\file{experience.md} &
+  \chk \file{plan.md} 已同步 \enspace \chk \file{README.md} 与 \file{CHANGELOG.md} 已更新 \enspace \chk \code{atlas} 已跑或已跳过 \enspace \chk 已审新写入的 \file{experience.md} 条目（如有） \enspace \chk 已记录 \code{FINISH:} 行 \enspace \chk 已交接至 PR 流程 \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{1.5mm}
+\begin{tcolorbox}[damboxbase, colback=damAmberBg, colframe=damAmber, coltitle=damAmber,
+  title={smithy 必须停下的六种情形}, before skip=1pt, after skip=1.8pt, top=1mm, bottom=1mm, fontupper=\scriptsize]
+\renewcommand{\baselinestretch}{1.04}\selectfont
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  1. 阶段退出（\code{--auto-after-temper} 仅跳过 \code{quench}$\to$\code{hone}） &
+  4. \code{quench} 途中浮现规格歧义 \\
+  2. 达到轮次上限（\code{temper} 5 轮，\code{hone} 3 轮） &
+  5. 漂移检测器告警（改了 \file{src/**} 却没改 \file{specs/**}） \\
+  3. 中途变更范围（“顺便把 X 也加上”） &
+  6. 连续 3 次相同失败触发 \code{STALL:} 熔断器 \\
+\end{tabularx}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damRedBg, colframe=damRed, coltitle=damRed,
+  title={务必牢记的四条“别这样做”}, before skip=1pt, after skip=1.8pt, top=1mm, bottom=1mm, fontupper=\scriptsize]
+\renewcommand{\baselinestretch}{1.04}\selectfont
+\begin{itemize}[leftmargin=4mm, itemsep=0.3pt, topsep=0.3pt]
+  \item \textbf{别在 A 或 A+ 时合并。}务必等到 A++（连续两轮零阻塞通过）。
+  \item \textbf{别为了跑通而改琥珀锁定的测试。}修代码，或先改 \file{spec.md}/\file{tasks.md} 再 \code{test-lock unlock}。
+  \item \textbf{别靠重跑不稳定测试赌它变绿。}偶发抖动就是真 bug（想想 \code{T006}）。
+  \item \textbf{别修改 \file{vendor/damascus/}。}项目规则请放进 \file{.damascus/addenda/<stage>.md}。
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damCodeBg, colframe=damSteel, coltitle=damSteel,
+  title={常用命令速查（在业务仓库根目录运行）}, before skip=1pt, after skip=0pt, top=1mm, bottom=1mm, fontupper=\scriptsize\ttfamily]
+./vendor/damascus/install.sh --verify\hfill \# 链接健康检查\\
+./vendor/damascus/install.sh test-lock verify\hfill \# 校验琥珀测试冻结\\
+./vendor/damascus/install.sh bdd-check\hfill \# 校验 .feature 绑定\\
+./vendor/damascus/install.sh revert-proof --cases specs/NNN/cases.json --report-out specs/NNN/rp.json\\
+./vendor/damascus/install.sh proof-coverage --base-ref <SHA> --fix-ref HEAD --report specs/NNN/rp.json\\
+./vendor/damascus/install.sh agent-run --probe\hfill \# 探测可用模型
+\end{tcolorbox}
+
+\restoregeometry

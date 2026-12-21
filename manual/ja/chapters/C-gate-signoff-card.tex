@@ -1,0 +1,85 @@
+% =============================================================================
+% Appendix C — One-page printable Gate Signoff Card (STRICTLY 1 PAGE)
+% =============================================================================
+\clearpage
+\newgeometry{top=11mm, bottom=14mm, left=13mm, right=13mm, footskip=7mm}
+\chapter*{1枚にまとめたゲート承認カード}
+\addcontentsline{toc}{chapter}{付録C：1枚にまとめたゲート承認カード}
+\markboth{ゲート承認カード}{ゲート承認カード}
+\thispagestyle{plain}
+
+\vspace{-5mm}
+{\sffamily\footnotesize\color{damSlateMuted}どのDamascusゲートで \code{y/N} に答えるときも、この1枚を手元に置いて確認してください。判断事項は常に\textbf{「判断が必要な項目」（Needs your call）}に並びます。\par}
+\vspace{1.5mm}
+
+\begin{tcolorbox}[damboxbase, colback=damPlanBg, colframe=damPlanBlue, coltitle=damPlanBlue,
+  title={SPDDの鉄則}, before skip=1pt, after skip=3pt, top=1.4mm, bottom=1.4mm, fontupper=\footnotesize]
+\textbf{現実とプロンプトが食い違ったら、コードより先にプロンプトを直す。}
+凍結済みテストや挙動を変える前にまず \file{spec.md}/\file{tasks.md} を編集する。挙動不変のリファクタリングは \file{plan.md} へ同期する。
+\end{tcolorbox}
+
+\newcommand{\chk}{{\color{damSteel}\tiny\faSquare[regular]}\hspace{1pt}}
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabularx}{\textwidth}{@{}L{18mm} L{29mm} Y@{}}
+  \toprule
+  \textbf{\sffamily ステージ} & \textbf{\sffamily 成果物} & \textbf{\sffamily \code{y} を入力する前に確認} \\
+  \midrule
+  \textbf{1. \code{forge}} & \file{.prd/NNN\_slug.md} &
+  \chk 原案を原文のまま保持 \enspace \chk REASONS全7項目を記入 \enspace \chk 非ゴール明記 \enspace \chk Normsが実ツールに対応 \enspace \chk 全不変条件（\code{INV-NNN}）がテスト可能 \enspace \chk 並行処理・金額計算を含む場合は \code{Formal verification:} を記入 \enspace \chk 未確認 \code{[ASSUMED]} ゼロ \enspace \chk ステージング／コミット済み \\
+  \midrule
+  \textbf{2. \code{anvil}} & \file{spec.md}, \file{plan.md}, \file{tasks.md} &
+  \chk \code{Recon \& Baseline} で \code{HEAD} を確認 \enspace \chk 全FRに \tagDELTA{}/\tagINV{} \enspace \chk 全SCに反証方法 \enspace \chk 全FR/INVを1つ以上のタスクに対応付け済み \enspace \chk 各タスク $\leq 400$ 行 \enspace \chk \tagP{} は非重複・ハブなし \enspace \chk \tagLIVE{}/\tagUX{}/\tagHARD{} 付与済み \enspace \chk ステージング／コミット済み \\
+  \midrule
+  \textbf{3. \code{temper}} & \file{review.md} &
+  \chk \textbf{A++}（2回連続 \code{BLOCKING} ゼロ）で終了 \enspace \chk B+重複率キャップなし \enspace \chk 批評家は回数・評価にブラインド \enspace \chk \code{rule-auditor fallback} を計上していない \enspace \chk 却下指摘を全件確認 \enspace \chk 未解決 \code{UNCONFIRMED} を確認 \enspace \chk 未記入の形式検証判断に回答 \\
+  \midrule
+  \textbf{4. \code{quench}} & \file{quench-log.md},\newline テスト＋実装 &
+  \chk 全タスク完了、赤・Amber・緑のログあり \enspace \chk \code{bdd-check} 通過 \enspace \chk \code{test-lock verify} クリーン \enspace \chk 3$\times$ 安定した緑 \enspace \chk 静的＋範囲限定変異テスト通過または免除 \enspace \chk \code{UNTESTED} FR/INV ゼロ \enspace \chk \code{live-qa:} が \code{ok} または \code{skipped} \enspace \chk 免除と \code{formal:} 注記を確認 \\
+  \midrule
+  \textbf{5. \code{hone}} & \file{code-review.md},\newline\file{revert-proof.json} &
+  \chk 400行以下の全ユニットが \textbf{A++} \enspace \chk ラウンド $N$ の修正を $N+1$ で再レビュー \enspace \chk 双方向トレース（本番＋テスト）添付 \enspace \chk 見せかけの緑なし \enspace \chk \code{revert-proof} で RED、\code{proof-coverage} 100\% \enspace \chk しきい値を動かした修正は許可側・拒否側の両方を再計測 \enspace \chk 無断の \file{AGENTS.md}・\file{.damascus/} 編集なし \\
+  \midrule
+  \textbf{Finish} & \file{smithy-log.md},\newline\file{experience.md} &
+  \chk \file{plan.md} 同期済み \enspace \chk \file{README.md}・\file{CHANGELOG.md} 更新 \enspace \chk \code{atlas} 実行またはスキップ \enspace \chk 新規 \file{experience.md} エントリを確認（該当時） \enspace \chk \code{FINISH:} 行を記録 \enspace \chk PRワークフローへ引き継ぎ \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2.5mm}
+\begin{tcolorbox}[damboxbase, colback=damAmberBg, colframe=damAmber, coltitle=damAmber,
+  title={smithy が必ず停止する6つの瞬間}, before skip=1pt, after skip=2.5pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize]
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  1. ステージ終了（\code{--auto-after-temper} は \code{quench} $\to$ \code{hone} のみ省略） &
+  4. \code{quench} 途中で仕様の曖昧さが発覚 \\
+  2. ラウンド上限到達（\code{temper} 5回・\code{hone} 3回） &
+  5. ドリフト検知が発動（\file{specs/**} なしで \file{src/**} 変更） \\
+  3. 途中のスコープ変更（「ついでにXも足そう」） &
+  6. 3連続 \code{STALL:} サーキットブレーカー（同一失敗3回） \\
+\end{tabularx}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damRedBg, colframe=damRed, coltitle=damRed,
+  title={覚えておきたい4つの拒否ルール}, before skip=1pt, after skip=2.5pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize]
+\begin{itemize}[leftmargin=4mm, itemsep=0.5pt, topsep=0.5pt]
+  \item \textbf{AやA+でマージしない。}必ずA++（2回連続クリーン）まで待つ。
+  \item \textbf{通すためにAmberで凍結済みのテストを編集しない。}実装を直すか、先に \file{spec.md}/\file{tasks.md} を更新して \code{test-lock unlock} を行う。
+  \item \textbf{不安定なテストを緑になるまで再実行しない。}揺らぎはバグである（\code{T006} を思い出すこと）。
+  \item \textbf{\file{vendor/damascus/} を編集しない。}プロジェクトルールは \file{.damascus/addenda/<stage>.md} に置く。
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damCodeBg, colframe=damSteel, coltitle=damSteel,
+  title={ポケットコマンド（利用側リポジトリのルートから）}, before skip=1pt, after skip=0pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize\ttfamily]
+./vendor/damascus/install.sh --verify\hfill \# リンク健全性\\
+./vendor/damascus/install.sh test-lock verify\hfill \# Amber凍結の検証\\
+./vendor/damascus/install.sh bdd-check\hfill \# .feature の紐付け\\
+./vendor/damascus/install.sh revert-proof --cases specs/NNN/cases.json --report-out specs/NNN/rp.json\\
+./vendor/damascus/install.sh proof-coverage --base-ref <SHA> --fix-ref HEAD --report specs/NNN/rp.json\\
+./vendor/damascus/install.sh agent-run --probe\hfill \# 到達可能なモデル
+\end{tcolorbox}
+
+\restoregeometry

@@ -1,0 +1,112 @@
+% =============================================================================
+% 第 5 章 — 第 2 阶段：anvil（规格三件套与任务拆分）
+% =============================================================================
+\chapter{第 2 阶段：\chcode{anvil}——摸底、写规格与拆任务}
+\label{ch:anvil}
+
+\begin{whybox}[这一阶段为何重要]
+一份好 PRD 说清楚了你\emph{想要什么}。但放任智能体自己把 PRD 翻译成代码，它依然很容易翻车——比如凭空编造文件路径、并行改同一个共享文件，或者一口气写出一份 900 行没人看得懂的 diff。\code{anvil} 会先对照真实的 \code{HEAD} 代码摸底，再把工作切成小而好审的任务。
+\end{whybox}
+
+用 \code{/anvil}（别名 \code{/speckit-decomposition}）启动它，或者在 \code{smithy} 的 \code{forge} 门禁处输入 \code{y}。它会在 \file{specs/NNN-<slug>/} 下生成三个文件：\file{spec.md}、\file{plan.md} 和 \file{tasks.md}。
+
+\beat{要点 1 / 6}{你的职责与智能体的职责}
+
+\begin{jobsplit}
+  确认 \code{Recon \& Baseline} 反映的是你真实的仓库结构。 & 在起草之前，先检查 \code{HEAD} 下的目标文件、接口与共享枢纽文件。 \\
+  核对每项任务的预估改动是否都在 400 行以内。 & 严格按顺序写出 \file{spec.md}、\file{plan.md}、\file{tasks.md}。 \\
+  确保带 \tagP{} 标签的任务绝不碰同一个文件或共享枢纽。 & 把每条 FR 标成 \tagDELTA{} 或 \tagINV{}，并用 \code{Satisfies:} 与 \code{Gate:} 绑定到任务。 \\
+  \code{anvil} 报告 PRD 缺口时，由你立即拍板如何补齐。 & 先停下来修 PRD，而不是把缺口藏进 \file{spec.md}。 \\
+\end{jobsplit}
+
+\beat{要点 2 / 6}{摸底、严格顺序与三个文件}
+
+在落笔写规格前，\code{anvil} 会先做一次 \textbf{Recon \& Baseline}（摸底与基线）。它会查看 \code{HEAD} 上的真实模块，确保路径和边界严丝合缝。如果 PRD 里有性能或包体积指标（例如“p95 延迟增加不超过 100\,ms”），\code{anvil} 还会直接跑基线命令，把结果记进 \file{plan.md}。
+
+随后，它严格按顺序编写三份产物，绝不倒序——否则下游假设会污染上游规格：
+
+\begin{enumerate}
+  \item 编写 \file{spec.md}：用户故事、功能需求（FR）、不变量（INV）及可证伪的验收标准（SC）。
+  \item 编写 \file{plan.md}：七个 REASONS 章节与分阶段执行顺序。
+  \item 编写 \file{tasks.md}：\code{T001+} 任务清单、涉及文件列表与门禁条件。
+\end{enumerate}
+
+在存量项目中，\file{spec.md} 里的每条 FR 都会带标签：\tagDELTA{} 表示新行为（其测试在琥珀阶段针对 \code{HEAD} 运行时必须失败）；\tagINV{} 表示必须保持不变的既有行为。每条 SC 都同时写明验证方式，以及一行足以证伪它的变异或桩代码。\file{tasks.md} 中的每项任务都列出涉及的文件、\code{Satisfies:} 关联项，以及一条具体的 \code{Gate:} 校验条款。
+
+\mgnote{如果装了 GitHub \code{spec-kit} 的斜杠命令（\code{/speckit.specify}、\code{.plan}、\code{.tasks}），\code{anvil} 会直接调用；否则自动回退到 \file{vendor/spec-kit/templates/}。}
+
+\beat{要点 3 / 6}{任务标签与 400 行上限}
+
+\file{tasks.md} 里的每项任务都要小到足以让审查员（无论真人还是本地模型）一眼看明白。每项任务的改动量以\textbf{400 行左右}为硬性上限，超出就必须在进入 \code{temper} 前继续拆小。
+
+\begin{table}[H]
+  \centering
+  \caption{\code{anvil} 在 \file{tasks.md} 中标注的任务标签及其在 \code{quench} 阶段触发的行为。}
+  \label{tab:task-tags}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 标签} & \textbf{\sffamily\small 含义与下游影响} \\
+    \midrule
+    \tagP{} & 可安全并行。文件集合互不重叠、不碰共享枢纽、不依赖同阶段其他未完成任务。运行时会各自独享一个 Git worktree。 \\
+    \tagUX{} & 涉及浏览器界面。在 \code{quench} 阶段触发 Chromium 与 Firefox 双浏览器的 Playwright E2E 测试。 \\
+    \tagLIVE{} & 新增或修改真实运行时边界（CLI、HTTP/RPC 服务、守护进程、数据库迁移、容器编排）。触发 \code{damascus live-check}。 \\
+    \tagREF{} & 修改承载现有业务行为的代码。先补特征测试（characterization test），锁定当前行为。 \\
+    \tagINV{} & 必须保持现有行为原封不动。改动前先用黄金样本（golden master）测试锁死。 \\
+    \tagHARD{} & 逻辑复杂、涉及数学计算或性能指标。可启用多方案采样择优、有界 \code{autoresearch}，或（若已开启）形式化验证。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[共享枢纽文件绝不能标 \tagP{}]
+如果某项任务会修改共享枢纽文件——例如 barrel/index 入口、路由注册表、共享 schema、数据库迁移、锁文件、\file{conftest.py}、\file{install.sh} 或 \file{CHANGELOG.md}——绝不能让 \code{anvil} 给它打 \tagP{} 标签。请把这类枢纽接线抽成单独的串行前置或汇总任务。
+\end{warnbox}
+
+\beat{要点 4 / 6}{实战演练：\code{001-cart-discount-codes}}
+
+\code{anvil} 把 Mara 的 PRD 拆成了 3 个用户故事（US1 应用折扣码、US2 拒绝无效/过期码、US3 每人限用一次）、5 条 FR、2 条 INV 和 6 项小任务：
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/tasks.md 节选}]
+## Phase 1: Foundation
+- [ ] T001 [US1] Add DiscountCode and Redemption models + Alembic migration
+  - Files: models.py, alembic/versions/20260310_discount_codes.py, tests/unit/test_models.py
+  - Satisfies: FR-001, FR-004, INV-002
+
+## Phase 2: Core
+- [ ] T002 [P] [US1] Repository: case-insensitive lookup + redemption helpers
+- [ ] T003 [P] [US1] [HARD] Pure pricing function: integer minor-unit math, clamp
+- [ ] T004 [US1] [LIVE] FastAPI router: POST/DELETE /cart/{cart_id}/discount
+- [ ] T005 [US2] Expiry check against injected UTC clock
+- [ ] T006 [US3] Checkout hook: record Redemption in checkout transaction
+\end{terminal}
+
+看看这套边界有多清爽：\code{T002} 和 \code{T003} 改的是完全不相干的模块，放心并行；\code{T004} 挂载了真实的 HTTP 路由，所以打上了 \tagLIVE{} 标签。后来全部 6 项任务的实际改动量都落在 74 到 171 行之间，远低于 400 行上限。
+
+\beat{要点 5 / 6}{过门禁：怎么看“需要你拍板”}
+
+\begin{gatebox}[在 anvil 门禁输入 y 之前]
+\begin{itemize}
+  \item \code{anvil} 在拆解时是否顺手修改了 PRD？请先审查这些按黄金法则补改的内容。
+  \item 每一条 \code{FR-NNN} 和 \code{INV-NNN} 是否都至少对应一项任务？
+  \item 运行时边界任务是否标了 \tagLIVE{}，浏览器界面任务是否标了 \tagUX{}？
+  \item 每个 \tagP{} 任务的文件列表是否互不重叠且避开了共享枢纽？
+  \item 每项任务的改动量是否真的能控制在 400 行以内？
+  \item \file{spec.md}、\file{plan.md} 和 \file{tasks.md} 是否已暂存或提交？
+\end{itemize}
+\end{gatebox}
+
+\beat{要点 6 / 6}{遇到意外怎么办}
+
+\begin{itemize}
+  \item \textbf{\code{anvil} 拒绝启动：}通常是 PRD 缺了章节，或者还留着未确认的 \code{[ASSUMED]}。退回 \code{forge} 补齐再重跑。
+  \item \textbf{\file{plan.md} 里冒出了代码或伪代码：}直接打回，让智能体删掉实现代码；规格文件只描述行为与边界。
+  \item \textbf{某项任务写得像“把整个后端做完”：}让 \code{anvil} 把它拆成一句话能说清的原子任务，再交给 \code{temper}。
+\end{itemize}
+
+\begin{summarybox}[一分钟速览：anvil]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily 输入} & 完整的 \file{.prd/NNN\_<slug>.md}（无未确认的 \code{[ASSUMED]}） \\
+  \textbf{\sffamily 输出} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} \\
+  \textbf{\sffamily 门禁标准} & FR/INV 完整映射、标签准确、\tagP{} 互不重叠、单任务 $\leq 400$ 行 \\
+  \textbf{\sffamily 下一阶段} & \code{temper}（第~\ref{ch:temper}~章） \\
+\end{tabularx}
+\end{summarybox}

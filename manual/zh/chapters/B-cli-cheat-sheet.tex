@@ -1,0 +1,75 @@
+% =============================================================================
+% 附录 B — CLI 与门禁速查表
+% =============================================================================
+\chapter{CLI 与门禁速查表}
+\label{app:cli}
+
+在业务仓库根目录中，以下命令都通过安装脚本（\file{vendor/damascus/install.sh <cmd>}）调用；在 Damascus 自身仓库内则直接用 \code{./install.sh}。所有门禁脚本仅依赖 Python 3.9+ 标准库，且支持 \code{--help}。
+
+\section{安装脚本参数（\chcode{install.sh}）}
+
+\begin{tabularx}{\linewidth}{@{}L{40mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small 命令} & \textbf{\sffamily\small 作用} \\
+  \midrule
+  \code{install.sh [--install]} & 将技能、智能体与 KEEP 列表中的 superpowers 技能链接到已启用的宿主目录。 \\
+  \code{install.sh --all-harnesses} & 同时创建并填充 \file{.agents/} 与 \file{.gemini/}。 \\
+  \code{install.sh --verify} & 检查链接健康状态；只要有链接待修复，就返回退出码 \code{1}。 \\
+  \code{install.sh --dry-run} & 打印计划变更，不实际改动磁盘。 \\
+  \code{install.sh --uninstall} & 仅删除指向 \file{vendor/damascus} 内部的符号链接。 \\
+  \code{install.sh --print-root} & 打印 Damascus 根目录的规范路径后退出。 \\
+  \bottomrule
+\end{tabularx}
+
+\section{机械化门禁与辅助命令}
+
+\begin{fullwidthblock}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{62mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small 子命令} & \textbf{\sffamily\small 常用用法} & \textbf{\sffamily\small 退出码 \code{0} / \code{1} 约定} \\
+  \midrule
+  \code{agent-run} & \code{--probe} 或 \code{--role critic-a --input-file bundle.md} [\code{--no-fallback}] [\code{--allow-remote}] & 调用本地或 CLI 模型，并剥离回复中的模型身份信息。指定 \code{--no-fallback} 且无可用模型时返回 \code{3}。 \\
+  \code{test-lock} & \code{lock --task T001 [--path f]} \newline \code{verify [--allow-new]} \newline \code{unlock --reason "SCR-001"} & 用 SHA-256 哈希冻结琥珀阶段的测试；锁定期间若发生修改或删除则返回 \code{1}。 \\
+  \code{bdd-check} & \code{[--feature-dir tests/features]} & 任何 \file{.feature} 缺少场景或可执行步骤绑定时返回 \code{1}。 \\
+  \code{revert-proof} & \code{--cases cases.json --report-out out.json} [\code{--allow-shell}] [\code{--timeout 180}] & 在隔离 worktree 中回退修复提交里的生产文件；仅当守护测试变为 \textbf{RED} 时返回 \code{0}。 \\
+  \code{proof-coverage} & \code{--base-ref SHA --fix-ref HEAD --report out.json} [\code{--exempt-glob pat}] & 任何改动的生产文件缺少 RED 回退证明时返回 \code{1}。 \\
+  \code{live-check} & \code{--manifest live-checks.json --report-out live-qa-report.json} & 运行真实进程/回环探针；每个接口面至少要求 1 个正向与 1 个负向探针。 \\
+  \code{hook-guard} & 挂载为 Claude Code 的 \code{PreToolUse} 钩子（\code{Edit|Write}） & 返回退出码 \code{2} 以拦截对 \file{vendor/damascus/}、\file{.damascus/locks/} 或锁定测试的修改。 \\
+  \code{upgrade-consumers} & \code{--scan-dir ~/src --check} 或 \code{--repo path} [\code{--dry-run}] [\code{--json}] & 为各业务仓库生成状态报告，或按各仓库固定的子模块版本重新建立链接。 \\
+  \code{eval} & \code{./install.sh eval} [\code{--live-llm --backend b}] [\code{--check-corpus}] & 面向 Damascus 贡献者的评测命令（要求 \code{J\_damascus} $\geq 95$）。 \\
+  \bottomrule
+\end{tabularx}
+\end{fullwidthblock}
+
+\section{可选的 \chcode{assay} CLI}
+
+通过以下路径调用（同样链接至 \file{.agents/} 与 \file{.gemini/}）：
+\begin{terminal}
+python3 .claude/skills/assay/scripts/assay_cli.py <subcmd>
+\end{terminal}
+
+\begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small 子命令} & \textbf{\sffamily\small 作用} \\
+  \midrule
+  \code{pricing init} & 创建可编辑的 \file{\textasciitilde/.config/damascus/pricing.json}（\code{0600}）。 \\
+  \code{sync --org ORG --logs} & 拉取 GitHub PR 时间线与本地工具 Token 日志，并存入 \file{costing.db}。 \\
+  \code{estimate <path>} & 离线估算 PRD 或 A++ 规格三件套（可加 \code{--write-report} 或 \code{--if-configured}）。 \\
+  \code{churn [--repo-dir .]} & 统计干净与返工轮次、豁免、停滞次数及实测的各阶段 Token 占比。 \\
+  \code{status} & 查看校准状态以及数据库/配置文件路径（\code{--format text|json}）。 \\
+  \bottomrule
+\end{tabularx}
+
+\section{\code{smithy} 参数}
+
+\begin{tabularx}{\linewidth}{@{}L{38mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small 参数} & \textbf{\sffamily\small 作用} \\
+  \midrule
+  \code{smithy --resume} & 根据磁盘状态识别当前阶段并继续推进。 \\
+  \code{smithy --start-from <s>} & 从阶段 \code{<s>} 起步，记录 \code{OVERRIDE:}。 \\
+  \code{smithy --skip <s>} & 跳过阶段 \code{<s>}，记录 \code{BYPASS:}。 \\
+  \code{smithy --auto-after-temper} & A++ 签核后无人值守执行 \code{quench} $\to$ \code{hone}。 \\
+  \code{smithy --dry-run} & 仅打印下一步计划，不做任何磁盘写入。 \\
+  \bottomrule
+\end{tabularx}

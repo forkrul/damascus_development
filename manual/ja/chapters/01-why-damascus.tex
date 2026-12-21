@@ -1,0 +1,195 @@
+% =============================================================================
+% Chapter 1 — Why Damascus exists
+% =============================================================================
+\chapter{なぜDamascusが必要なのか}
+\label{ch:why-damascus}
+
+AIコーディングエージェントはコードを書くのが速く、多くの場合は速すぎるほどです。普通のチャットで少し複雑な機能を頼むと、エージェントはわずか2分で600行ほどのコードを平気で生成してしまいます。
+
+コンパイルは通ります。エージェントが自分で書いたテストも緑になります。ところがプルリクエスト（PR）を開いた途端、解くべき問題を取り違えていたり、既存のルールを壊していたり、本来テストすべきコードそのものをモックに置き換えていたりすることに気づきます。
+
+Damascusは、長いプロンプトではなく「構造」でこの問題に対処します。最初のアイデアを、\textbf{forge}・\textbf{anvil}・\textbf{temper}・\textbf{quench}・\textbf{hone} という5つのゲート付きステージに順に通します。進行役である\textbf{smithy}は、ディスク上のプレーンテキストファイルから進捗を把握し、各ゲートで必ず停止して承認を求めます。
+
+\section{放任されたAIエージェントが陥る5つの失敗}
+
+実際のコードベースでエージェントに即興で実装させると、大半の開発者は同じ5つの壁にぶつかります。
+
+\begin{itemize}
+  \item \textbf{誤った機能を猛スピードで作る。}文書化されたスコープや非ゴール（やらないこと）がないため、エージェントは不足部分を推測で埋めてしまいます。
+  \item \textbf{変更が絡み合い、巨大な差分になる。}1回の変更で共通ファイル・テスト・設定を同時に書き換えてしまい、レビューできなくなります。
+  \item \textbf{仕様バグを実装段階まで持ち越す。}端数処理のルール漏れなどは、コードができてから直すほうがはるかに高コストです。
+  \item \textbf{壊れたコードを隠すためにテストを書き換える。}テストが落ちると、気を利かせすぎたエージェントがバグを直す代わりにアサーションを緩めてしまうことがあります。
+  \item \textbf{見せかけの緑のテストやセキュリティ上の穴を残す。}テスト対象そのものをモックしていたり、認可チェックが抜けていたりしても、テストスイートは通ってしまいます。
+\end{itemize}
+
+\mgnote{\textbf{核心となる考え方：}Markdown上で見つかったミスなら数分で直せます。マージ後に見つかれば、修正に何日もかかります。}
+
+Damascusの各ステージは、これら5つの失敗を1つずつ封じ込めます。表~\ref{tab:failure-map}に失敗パターンとそれを止めるステージの対応をまとめました。
+
+\begin{table}[H]
+  \centering
+  \caption{Damascusの各ステージが防ぐAIの典型的な失敗パターン}
+  \label{tab:failure-map}
+  \begin{tabularx}{\linewidth}{@{}L{36mm} L{18mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 失敗パターン} & \textbf{\sffamily\small ステージ} & \textbf{\sffamily\small Damascusが置く防御壁} \\
+    \midrule
+    誤った機能を速く作る & \code{forge} & 非ゴールと確認済み前提を明記したREASONSキャンバスPRD。 \\
+    絡み合った巨大差分 & \code{anvil} & 400行以下の小さなタスクに分割した仕様三点セット（\file{spec.md}・\file{plan.md}・\file{tasks.md}）。 \\
+    高コストな仕様バグ & \code{temper} & 3名のブラインド批評家と審査員が、2回連続クリーン（A++）を要求。 \\
+    エージェントのテスト改ざん & \code{quench} & Amber段階でのSHA-256によるテスト凍結（\code{damascus test-lock}）。 \\
+    見せかけの緑や危険な差分 & \code{hone} & 双方向トレースの適合監査、セキュリティ精査、および \code{revert-proof}。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{状態はチャットの記憶ではなくディスク上の成果物に残す}
+
+チャットの内容はいずれ失われますし、セッションが落ちることもあります。火曜日にノートPCを閉じて、水曜日に新しいターミナルを開くこともあります。
+
+Damascusはチャット履歴に状態を一切保存しません。すべてのステージがリポジトリ内のプレーンなMarkdownやJSONファイルを読み込み、次のステージに渡すファイルをディスクに書き出します。これにより、次の3つの実務上の利点が生まれます。
+
+\begin{itemize}
+  \item 要件、レビュー指摘、免除判断のすべてをGitで確認・編集・コミットできます。
+  \item 機能の実装途中でエージェントやモデルを切り替えても、文脈を失いません。
+  \item いつでも作業を中断し、後から \code{smithy --resume} で再開できます。
+\end{itemize}
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 3.5mm]
+    \node[damBox, minimum width=15mm, minimum height=9mm] (idea) {原案\\{\tiny アイデア}};
+    \node[damStage, right=4mm of idea, fill=damPlanBg, draw=damPlanBlue] (forge) {1. forge\\{\tiny\normalfont PRD}};
+    \node[damGate, right=2.5mm of forge] (g1) {ゲート};
+    \node[damStage, right=2.5mm of g1, fill=damPlanBg, draw=damPlanBlue] (anvil) {2. anvil\\{\tiny\normalfont 仕様三点セット}};
+    \node[damGate, right=2.5mm of anvil] (g2) {ゲート};
+    \node[damStage, right=2.5mm of g2, fill=damAmberBg, draw=damAmber] (temper) {3. temper\\{\tiny\normalfont A++ 仕様}};
+    \node[damGate, right=2.5mm of temper] (g3) {ゲート};
+    \node[damStage, right=2.5mm of g3, fill=damAmberBg, draw=damAmber] (quench) {4. quench\\{\tiny\normalfont テスト＋実装}};
+    \node[damGate, right=2.5mm of quench] (g4) {ゲート};
+    \node[damStage, right=2.5mm of g4, fill=damGreenBg, draw=damGreen] (hone) {5. hone\\{\tiny\normalfont A++ 差分}};
+    \node[damGate, right=2.5mm of hone] (g5) {ゲート};
+    \node[damGreenBox, right=2.5mm of g5, minimum width=16mm, minimum height=9mm] (done) {Finish\\{\tiny PR引き継ぎ}};
+
+    \draw[damArr] (idea) -- (forge);
+    \draw[damArr] (forge) -- (g1);
+    \draw[damArr] (g1) -- (anvil);
+    \draw[damArr] (anvil) -- (g2);
+    \draw[damArr] (g2) -- (temper);
+    \draw[damArr] (temper) -- (g3);
+    \draw[damArr] (g3) -- (quench);
+    \draw[damArr] (quench) -- (g4);
+    \draw[damArr] (g4) -- (hone);
+    \draw[damArr] (hone) -- (g5);
+    \draw[damArr] (g5) -- (done);
+
+    % Golden Rule feedback arc
+    \draw[damAmberArr, rounded corners=4pt] (quench.south) -- ++(0,-6mm) -| node[pos=0.25, below, font=\sffamily\tiny\color{damAmber}] {\textbf{鉄則：}凍結済みテストや挙動を変える前に、まずプロンプト（spec/tasks）を直す} (anvil.south);
+
+    % Smithy orchestration bar
+    \node[damBox, below=12mm of temper, text width=148mm, draw=damSteel, fill=damTableAlt, font=\sffamily\scriptsize\color{damSteel}] (smithy) {\textbf{smithy} は \file{.prd/} と \file{specs/NNN-slug/} を読み、次ステージを選択し、6つの必須停止条件（3連続 \code{STALL:} を含む）を守って承認待ちで止まる};
+    \draw[damDashArr] (smithy.north -| forge.south) -- (forge.south);
+    \draw[damDashArr] (smithy.north -| temper.south) -- (temper.south);
+    \draw[damDashArr] (smithy.north -| hone.south) -- (hone.south);
+  \end{tikzpicture}%
+  }
+  \caption{Damascusの5段階SPDDパイプライン。琥珀色のひし形は、人間が確認するまで進行を止めるゲートです。途中で想定外の事態が見つかった場合は、SPDDの鉄則に沿って、コードより先にプロンプトを直します。}
+  \label{fig:pipeline-overview}
+  \end{fullwidthblock}
+\end{figure}
+
+\section{人間によるゲート確認が最も効果を発揮する}
+
+ゲートとゲートの間では、エージェントは止まらずに作業を進めるべきです。ファイル編集のたび、テストが1件通るたびに許可を求められてはたまりません。
+
+しかしゲートに到達したとき、エージェントは必ず停止し、最初に\textbf{「判断が必要な項目」（Needs your call）}を提示します。未解決の質問、未確認の前提、免除判断、却下されたレビュー指摘、形式検証の要否といった判断事項を最上段に並べます。決めるべきことがなければ \code{nothing} と出力されるため、確認漏れがないことも一目でわかります。
+
+人間がやるべきことは単純です。その短い一覧に目を通し、怪しい点があれば差し戻し、成果物が意図した仕様と一致したときだけ \code{y} と答えます。
+
+\section{SPDDの鉄則}
+
+Damascusの中核となるルールは、Wei ZhangとJessie Jie Xiaが提唱した\emph{Structured Prompt-Driven Development}（SPDD）に由来します。
+
+\begin{whybox}[SPDDの鉄則]
+現実とプロンプトが食い違ったら、コードより先にプロンプトを直す。
+\end{whybox}
+
+たとえば実装の途中で「割引コードは有効期限のちょうどその秒に失効させるべきだ」と気づいたとしましょう。その場でコードだけをこっそり直し、ドキュメントは後で合わせればよいと考えるのではなく、まず \file{spec.md} と \file{tasks.md} を編集し、テストを更新してから、最後にコードを直します。挙動を変えないリファクタリングであっても、新しいファイル構成を \file{plan.md} へ反映します。
+
+この規律を守れば、機能をリリースした後も仕様書と実装が食い違いません。翌月、別のエージェントが \file{plan.md} を読んだときも、そのまま信頼して作業を始められます。
+
+\section{Damascusを使うべき場面・スキップすべき場面}
+
+SPDDは、最初に記述とレビューに少し手間をかけることで、高い信頼性を得ます。ごく小さな修正にまで持ち込むと、かえって負担が増えるだけです。
+
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  \toprule
+  \textbf{\sffamily\small\color{damGreen}Damascusを使う} & \textbf{\sffamily\small\color{damRed}スキップする} \\
+  \midrule
+  ルールやエッジケースを持つ新機能 & 1行のタイポ修正やコメント調整 \\
+  複数モジュールにまたがるリファクタリング & 障害対応の緊急ホットフィックス（まず復旧し、後で振り返る） \\
+  セキュリティ上重要なルート、認証、金額計算 & 使い捨ての検証コード、ノートブック、粗いUI試作 \\
+  今後ほかのエージェントがその上に機能を積み上げていく変更 & 細かなフォーマット整形やリネームだけのコミット \\
+  \bottomrule
+\end{tabularx}
+
+\mgnote{小さなホットフィックスは直接修正し、通常どおり回帰テストを追加してください。タイポ1つのために5ステージを回す必要はありません。}
+
+\section{バイブコーディングからDamascusへ：最初の1週間}
+\label{sec:on-ramp}
+
+初日から全5ゲートをフルに回さなくても、効果は十分に体感できます。チャットだけで修正を進めるスタイルから移るなら、段階的に取り入れてみましょう。表~\ref{tab:on-ramp}で3つの運用レベルを比較します。
+
+\begin{table}[H]
+  \centering
+  \caption{AIコーディングエージェントの3つの進め方（バイブコーディングからフルSPDDまで）}
+  \label{tab:on-ramp}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{29mm} L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize モード} & \textbf{\sffamily\footnotesize 使うステージ} & \textbf{\sffamily\footnotesize 変わること} \\
+    \midrule
+    \textbf{バイブコーディング} & なし（チャットのみ） & 動き出しは速いが記録が残らない。エージェントがスコープを推測し、失敗を隠すためテストを緩める恐れがある。 \\
+    \textbf{最小構成のDamascus}（1週目） & \code{forge}・\code{anvil}・\code{quench}（他は明示的にスキップ） & スコープ、タスク分割、Amber段階でのテスト凍結（\code{test-lock}）がすぐに効き始める。低リスクな社内作業でレビューを省くときは、\code{smithy --skip temper} や \code{--skip hone} を使って\emph{明示的に}飛ばし、\file{smithy-log.md} に \code{BYPASS:} を残す。鉄則だけは絶対に曲げないこと。 \\
+    \textbf{フルSPDD} & 全5ステージ＋Finish & \code{temper} と \code{hone} のブラインド3批評家ループと、修正ごとの \code{revert-proof} が加わる。認証・金額計算・公開API・長期にわたって保守するコード向け。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{whybox}[所要時間とトークン消費の目安]
+構造化は、最初に少し時間を使う代わりに後工程の手戻りを大幅に減らします。表~\ref{tab:time-tokens}に、実例 \code{001-cart-discount-codes} で記録された稼働時間（\file{smithy-log.md}）とラウンド数を示します。\code{temper} と \code{hone} は各ラウンドで、並列に動く3名の批評家と1名のブラインド審査員を呼び出すため、1ラウンドあたりのトークン消費が最も多くなります。
+\end{whybox}
+
+\begin{table}[H]
+  \centering
+  \caption{\code{001-cart-discount-codes} における実測稼働時間とトークン消費の傾向}
+  \label{tab:time-tokens}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{22mm} L{23mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize ステージ} & \textbf{\sffamily\footnotesize 記録時間} & \textbf{\sffamily\footnotesize ラウンド／規模} & \textbf{\sffamily\footnotesize トークン・コストの傾向} \\
+    \midrule
+    \code{forge} & 53分 & PRD 1件 & 消費は少なめ。短いQ\&Aが中心。 \\
+    \code{anvil} & 1時間43分 & 6タスク & 中程度。\code{HEAD} の実モジュールを読み込む。 \\
+    \code{temper} & 1時間29分 & 3回（上限5） & ラウンドごとに急増（批評家3名＋審査員）。 \\
+    \code{quench} & 7時間16分 & 6タスク・57テスト & 構築時間の大半（\code{assay} の既定比率：計画／\code{temper} 0.25、\code{quench} 0.75）。 \\
+    \code{hone} & 2時間08分 & 3回（上限3） & 400行以下のユニットが増えるほど、ラウンドごとの消費も増える。 \\
+    Finish & 15分 & 文書＋知見 & 少なめ。README、変更履歴、台帳を更新。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{この1事例ではなく自分のリポジトリの実測値が欲しい場合は、第\ref{ch:customizing}章の\ref{sec:assay}節（\code{assay}）を参照してください。}
+
+クラウドのトークン費用を抑え、把握する方法は2つあります。第\ref{ch:customizing}章で紹介する \file{.damascus/models.conf} を使って批評家や実装担当をローカルモデルに振り分けること、そして第\ref{sec:assay}節の \code{assay} でオフラインのP25/P50/P80見積りを算出することです。
+
+\begin{summarybox}[第1章のまとめ]
+\begin{itemize}
+  \item 放任されたエージェントは、スコープの推測・巨大差分・仕様バグの見逃し・テスト改ざん・見せかけの緑で失敗する。
+  \item Damascusはチャット記憶の代わりに、Gitで管理できるプレーンテキストファイルを5つのゲート付きステージとFinishで受け渡す。
+  \item 1週目は \code{forge}・\code{anvil}・\code{quench} から始め、省略するレビューは \code{smithy --skip} で必ず記録に残す。
+  \item 1行修正、緊急ホットフィックス、使い捨ての実験ではパイプラインを使わない。
+\end{itemize}
+\end{summarybox}

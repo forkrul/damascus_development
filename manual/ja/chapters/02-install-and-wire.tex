@@ -1,0 +1,158 @@
+% =============================================================================
+% Chapter 2 — Installing and wiring Damascus into your repo
+% =============================================================================
+\chapter{リポジトリへの導入と組み込み}
+\label{ch:install-and-wire}
+
+Damascusはグローバルパッケージではなく、Gitサブモジュールとして配布されます。\file{vendor/damascus} に追加してリリースタグで固定し、\code{install.sh} を実行して各エージェントハーネスのディレクトリへ相対シンボリックリンクを張るだけです。
+
+\begin{whybox}[なぜリリースタグに固定するのか]
+スキルファイルは、エージェントの思考・計画・レビューの振る舞いそのものを形作ります。更新され続けるブランチに追従していると、上流の更新1つでレビュー規則が一夜にして変わってしまいます。\code{v0.2.0} のようなタグに固定しておけば、アップグレードは常に、レビューもロールバックもできる明示的なコミットとして行えます。
+\end{whybox}
+
+\section{前提条件}
+
+サブモジュールを追加する前に、次の4点を確認してください。
+
+\begin{itemize}
+  \item \textbf{Git 2.13以上}（ネストされたサブモジュールのサポートに必要）。
+  \item \textbf{Bash 3.2以上}（macOS標準のBashでそのまま動きます）。
+  \item \textbf{Python 3.9以上}（\code{damascus} CLIゲート用。標準ライブラリのみで動作し、pipインストールは不要）。
+  \item リポジトリを置くファイルシステムが\textbf{シンボリックリンクに対応}していること。
+\end{itemize}
+
+\textbf{Windows利用時の注意：}POSIXネイティブのシンボリックリンクとBash 3.2以上をそのまま使える \textbf{WSL2} を推奨します。WSL2 以外の環境で使う場合は、Windowsの開発者モードを有効にし、クローンや \code{install.sh} 実行の前に \code{git config core.symlinks true} を設定してください。
+
+\code{quench} に同梱されるディスパッチエージェントはPython・pytest・FastAPI（ブラウザ検証はPlaywright）を想定していますが、パイプライン自体は言語を選びません。TypeScript＋Playwrightの例や、Go・Rustで使う際の対応は第\ref{sec:non-python}節を参照してください。
+
+\section{5コマンドで導入する}
+
+以下のコマンドは、Damascusのクローン内ではなく、\emph{自分のリポジトリのルート}で実行してください。
+
+\begin{enumerate}
+  \item Damascusを \file{vendor/damascus} にサブモジュールとして追加します。
+  \item 固定するリリースタグ \code{v0.2.0} をチェックアウトします。
+  \item Damascus自身のネストされたサブモジュール（\code{superpowers} と \code{spec-kit}）を初期化します。
+  \item インストーラーを実行して相対シンボリックリンクを作成します。
+  \item \file{.gitmodules} と \file{vendor/damascus} をステージングしてコミットします。
+\end{enumerate}
+
+\begin{terminal}[title={利用側リポジトリへの Damascus v0.2.0 導入}]
+git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
+git -C vendor/damascus checkout v0.2.0
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
+\end{terminal}
+
+\mgnote{手順3で \code{git -C vendor/damascus} を使うのは、ルートで素の \code{git submodule update} を打つと古いコミットへ戻されてしまうためです（第\ref{sec:upgrading}節を参照）。}
+
+チームで共有するハーネス用ディレクトリ（\file{.claude/} など）に作成されたシンボリックリンクはコミットしてください。\code{install.sh} が作るリンクはすべて相対パスなので、個人のホームディレクトリに依存せず、どのメンバーの環境でもそのまま動きます。
+
+\section{複数ハーネスへのリンクと健全性チェック}
+
+既定では、\code{install.sh} は \file{.claude/} にスキルとエージェントをリンクします。リポジトリ内に \file{.agents/} や \file{.gemini/} がすでにある場合は、それらにも自動で配置します。プレビュー・対象追加・検査・削除には表~\ref{tab:install-flags}のフラグを使います。
+
+\begin{table}[H]
+  \centering
+  \caption{導入と保守によく使う \code{install.sh} のフラグ}
+  \label{tab:install-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small フラグ} & \textbf{\sffamily\small 動作} \\
+    \midrule
+    \code{--dry-run} & ディスクを変更せず、作成予定のシンボリックリンクだけを表示する。 \\
+    \code{--all-harnesses} & \file{.claude/} に加えて、\file{.agents/} と \file{.gemini/} も作成・配置する。 \\
+    \code{--verify} & 有効なハーネス全体のリンク健全性を検査する。修復が必要なら終了コード \code{1} を返す。 \\
+    \code{--uninstall} & \file{vendor/damascus} を指すシンボリックリンクだけを削除する。 \\
+    \code{--print-root} & Damascusチェックアウトの正規パスを表示して終了する。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[\file{vendor/damascus/} の中は絶対に編集しない]
+\file{vendor/damascus/} はDamascusの管理領域です。手元で書き換えるとクリーンにアップグレードできなくなり、\code{--verify} による検査も失敗します。プロジェクト固有のルールは \file{.damascus/addenda/<stage>.md} に、学んだ知見は \file{.damascus/experience.md} に書いてください（第\ref{ch:customizing}章）。
+\end{warnbox}
+
+インストーラーは、どのファイルが自分の管理対象かを慎重に見極めます。配置先に同名のファイルがすでに存在する場合、\code{install.sh} はリンク先を確認します。\file{vendor/damascus} を指していないファイルには一切触れず、非ゼロ終了コードで停止します。
+
+\section{\code{damascus <cmd>} の実行方法}
+
+本書には \code{damascus test-lock} や \code{damascus revert-proof} といった表記が繰り返し登場します。ただし、Damascusは \code{PATH} 上にグローバルバイナリをインストールするわけでは\emph{ありません}。利用側リポジトリにおける \code{damascus <cmd>} は、常に次の呼び出しを意味します。
+
+\begin{terminal}[title={利用側リポジトリのルートから CLI ゲートを実行する}]
+./vendor/damascus/install.sh <cmd> [flags...]
+
+# Example: check which local models and CLIs agent-run can reach
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+Damascusリポジトリ自身の中では \code{./install.sh <cmd>} になります。すべての補助スクリプトはPython 3.9以上の標準ライブラリのみで書かれており、\code{--help} に対応しています。
+
+\section{Python以外のスタックでDamascusを使う}
+\label{sec:non-python}
+
+パイプライン本体と各種 \code{damascus} ゲートは言語に依存しません。Python・FastAPIを前提にしているのは、\code{quench} に標準同梱されたエージェントテンプレートだけです。別言語のプロジェクトでは \file{vendor/damascus/} には触れず、\file{.damascus/addenda/quench.md} に自前のチェックを宣言します。
+
+\begin{terminal}[title={TypeScript＋Playwright 向けの .damascus/addenda/quench.md 例}]
+# Quench gates (TypeScript / Next.js stack)
+- Dispatch general test-writer and implementer subagents under the
+  red-amber-green contract (tests frozen at Amber via test-lock).
+- Static typecheck: `npx tsc --noEmit`
+- Unit / integration tests: `npm test` (run 3x random order at green)
+- `[UX]` browser tasks: `npx playwright test` (Chromium + Firefox)
+- Scoped mutation gate: `npx stryker run --mutate <changed-files>`
+\end{terminal}
+
+Goなら \code{go test -race} と \code{golangci-lint}、Rustなら \code{cargo test}・\code{cargo clippy}・\code{cargo-mutants} を使えば同じように運用できます。
+
+\section{\file{AGENTS.md} にルーティング指針を追加する}
+
+エージェントが「いつパイプラインに入るべきか」を迷わないよう、リポジトリの \file{AGENTS.md} に次の4行を追加してください（Claude Codeを使う場合は \file{CLAUDE.md} に \code{@AGENTS.md} と書いておきます）。
+
+\begin{terminal}[title={利用側リポジトリの AGENTS.md に追加する推奨ブロック}]
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
+\end{terminal}
+
+この短い指針があるだけで、エージェントが「PRDを書くべきか、そのまま編集すべきか」を勝手に推測する事故を減らせます。
+
+\section{何がリンクされるか：Superpowersポリシー}
+
+Damascusは、汎用的な開発規律を補うために \code{obra/superpowers}（\code{v7.0.2}）を同梱しています。ただし上流のスキルの中には、Damascusのステージと重複するものや、「Xを作ろう」という依頼を別ルートへ流してしまうものがあるため、すべてを無条件にリンクするわけではありません。
+
+表~\ref{tab:superpowers-policy}に3つの分類を整理しました。
+
+\begin{table}[H]
+  \centering
+  \caption{上流 \code{obra/superpowers} スキルに対するDamascusの扱い}
+  \label{tab:superpowers-policy}
+  \begin{tabularx}{\linewidth}{@{}L{29mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 分類} & \textbf{\sffamily\small 対象スキル} & \textbf{\sffamily\small 理由} \\
+    \midrule
+    \textbf{DENY（7件）}\newline\emph{リンクしない} &
+    \code{brainstorming}, \code{writing-plans}, \code{executing-plans}, \code{requesting-code-review}, \code{using-superpowers}, \code{subagent-driven-development}, \code{diagnosing-superpowers} &
+    Damascusのステージと重複するか、重複する手順へ誘導してしまうため。代わりに \code{forge}・\code{anvil}・\code{quench}・\code{hone}・\code{smithy} を使います。 \\
+    \textbf{CONDITIONAL（1件）}\newline\emph{条件付きリンク} &
+    \code{test-driven-development} &
+    TDDの基本習慣としてリンクされますが、\code{quench} が赤・緑サイクルを「赤・Amber・緑＋テスト凍結」で上書きします。 \\
+    \textbf{KEEP（7件）}\newline\emph{そのままリンク} &
+    \code{systematic-debugging}, \code{dispatching-parallel-agents}, \code{verification-before-completion}, \code{receiving-code-review}, \code{finishing-a-development-branch}, \code{using-git-worktrees}, \code{writing-skills} &
+    ゲートと競合せず、パイプラインを素直に補完するため。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{DamascusのCIは上流スキルをすべてこの表と突き合わせます。そのため、バージョン更新時に未審査の新スキルが紛れ込むことはありません。}
+
+\begin{summarybox}[第2章のまとめ]
+\begin{itemize}
+  \item \file{vendor/damascus} をリリースタグ（\code{v0.2.0}）で固定し、ネストされたサブモジュールもその中で初期化する。
+  \item \code{./vendor/damascus/install.sh} を実行し、健全性確認には \code{--verify} を使う。
+  \item エージェントが自動で \code{smithy} を呼べるよう、\file{AGENTS.md} に4行の指針を入れる。
+  \item プロジェクト独自のルールは \file{.damascus/} に置き、\file{vendor/damascus/} は触らない。
+\end{itemize}
+\end{summarybox}

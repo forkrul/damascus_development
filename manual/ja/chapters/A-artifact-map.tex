@@ -1,0 +1,54 @@
+% =============================================================================
+% Appendix A — Artifact Map
+% =============================================================================
+\chapter{成果物マップ}
+\label{app:artifacts}
+
+Damascusの状態はすべてプレーンテキストファイルに保存されます。表~\ref{tab:artifact-map}に、利用側リポジトリ内に現れるすべてのパスをまとめました。
+
+\begingroup
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.14}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{53mm} L{19mm} L{23mm} L{23mm} L{41mm}@{}}
+  \caption{利用側リポジトリ内のDamascus成果物一覧}
+  \label{tab:artifact-map} \\
+  \toprule
+  \textbf{\sffamily\footnotesize パス} & \textbf{\sffamily\footnotesize 作成元} & \textbf{\sffamily\footnotesize 参照元} & \textbf{\sffamily\footnotesize Git管理} & \textbf{\sffamily\footnotesize 用途} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize パス} & \textbf{\sffamily\footnotesize 作成元} & \textbf{\sffamily\footnotesize 参照元} & \textbf{\sffamily\footnotesize Git管理} & \textbf{\sffamily\footnotesize 用途} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \scriptsize\ttfamily .prd/NNN\_<slug>.md & \footnotesize\code{forge} & \footnotesize\code{anvil}, \code{smithy} & \footnotesize 要 & \footnotesize REASONS PRDと原案。 \\
+  \scriptsize\ttfamily specs/NNN/spec.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{hone} & \footnotesize 要 & \footnotesize ストーリー、FR、INV、SC、\code{SCR-NNN}。 \\
+  \scriptsize\ttfamily specs/NNN/plan.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{hone} & \footnotesize 要 & \footnotesize REASONSキャンバス、基準値、フェーズ。 \\
+  \scriptsize\ttfamily specs/NNN/tasks.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{smithy} & \footnotesize 要 & \footnotesize \code{T001}以降のタスク、タグ、対象ファイル、ゲート。 \\
+  \scriptsize\ttfamily specs/NNN/critic-bundle.md & \footnotesize\code{temper} & \footnotesize\code{temper-critic} & \footnotesize 任意 & \footnotesize ブラインド批評用バンドル（評価なし）。 \\
+  \scriptsize\ttfamily specs/NNN/review.md & \footnotesize\code{temper} & \footnotesize\code{quench}, \code{smithy} & \footnotesize 要 & \footnotesize A++で終わる仕様レビュー記録。 \\
+  \scriptsize\ttfamily specs/NNN/quench-log.md & \footnotesize\code{quench} & \footnotesize\code{hone}, \code{smithy} & \footnotesize 要 & \footnotesize 赤・Amber・緑の記録と免除履歴。 \\
+  \scriptsize\ttfamily specs/NNN/live-checks.json & \footnotesize\code{quench} & \footnotesize\code{live-check} & \footnotesize 要 & \footnotesize 正常系・異常系プローブ定義（\tagLIVE{}）。 \\
+  \scriptsize\ttfamily specs/NNN/live-qa-report.json & \footnotesize\code{live-check} & \footnotesize\code{hone}（\code{critic-a}） & \footnotesize 要 & \footnotesize 実プロセスプローブの結果レポート。 \\
+  \scriptsize\ttfamily specs/NNN/autoresearch-<T>.tsv & \footnotesize\code{labcoat} & \footnotesize\code{quench}、人間 & \footnotesize 要 & \footnotesize \tagHARD{} のラチェット計測ログ。 \\
+  \scriptsize\ttfamily specs/NNN/diff-bundle.md & \footnotesize\code{hone} & \footnotesize\code{hone-critic} & \footnotesize 任意 & \footnotesize ブラインドなユニット差分バンドル。 \\
+  \scriptsize\ttfamily specs/NNN/cases.json & \footnotesize\code{hone} & \footnotesize\code{revert-proof} & \footnotesize 要 & \footnotesize 修正コミットと防御テストの対応表。 \\
+  \scriptsize\ttfamily specs/NNN/revert-proof-report.json & \footnotesize\code{revert-proof} & \footnotesize\code{proof-coverage} & \footnotesize 要 & \footnotesize RED・GREEN・INCONCLUSIVE 結果。 \\
+  \scriptsize\ttfamily specs/NNN/code-review.md & \footnotesize\code{hone} & \footnotesize\code{smithy}、人間 & \footnotesize 要 & \footnotesize A++で終わる差分レビュー記録。 \\
+  \scriptsize\ttfamily specs/NNN/smithy-log.md & \footnotesize\code{smithy} & \footnotesize\code{smithy}、人間 & \footnotesize 要 & \footnotesize 停止・再開・バイパス・\code{FINISH:} 行。 \\
+  \scriptsize\ttfamily specs/NNN/cost-estimate.md & \footnotesize\code{assay} & \footnotesize 人間、\code{smithy} & \footnotesize 任意 & \footnotesize P25/P50/P80見積り（任意導入）。 \\
+  \scriptsize\ttfamily tests/features/<slug>.feature & \footnotesize\code{quench} & \footnotesize\code{bdd-check}、ランナー & \footnotesize 要 & \footnotesize ランナーに紐付け済みのGherkinシナリオ。 \\
+  \scriptsize\ttfamily tests/e2e/<slug>.spec.ts & \footnotesize\code{quench} & \footnotesize Playwright & \footnotesize 要 & \footnotesize ブラウザE2Eテスト（\tagUX{}）。 \\
+  \scriptsize\ttfamily .damascus/locks/amber-tests.sha256.json & \footnotesize\code{test-lock} & \footnotesize\code{test-lock}, \code{hook-guard} & \footnotesize 不要 & \footnotesize 有効なAmber SHA-256マニフェスト。 \\
+  \scriptsize\ttfamily .damascus/addenda/<stage>.md & \footnotesize 人間 & \footnotesize 該当ステージ & \footnotesize 要 & \footnotesize 常時適用の規約や \code{critic-d}。 \\
+  \scriptsize\ttfamily .damascus/experience.md & \footnotesize\code{smithy} & \footnotesize 全ステージ & \footnotesize 要 & \footnotesize 条件付きの教訓台帳（目安は25エントリ以下）。 \\
+  \scriptsize\ttfamily .damascus/models.conf & \footnotesize 人間 & \footnotesize\code{agent-run} & \footnotesize 要（共有） & \footnotesize 役割ごとのモデル割り当て（既定でループバックに限定されるため、共有しても安全）。 \\
+  \scriptsize\ttfamily \textasciitilde/.config/damascus/pricing.json & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize 不可（個人用） & \footnotesize 個人の料金単価表（\code{0600}）。 \\
+  \scriptsize\ttfamily \textasciitilde/.cache/damascus/costing.db & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize 不可（個人用） & \footnotesize 個人のPR・トークンDB（\code{0600}）。 \\
+\end{longtable}
+\endgroup
+{\sffamily\scriptsize\color{damSlateMuted}注：\file{specs/} 配下の \code{NNN} は実際には \code{NNN-<slug>} を表します。\par}

@@ -1,0 +1,112 @@
+% =============================================================================
+% Chapter 5 — Stage 2: anvil (Spec triplet & task decomposition)
+% =============================================================================
+\chapter{ステージ2：\chcode{anvil} ―― 事前調査・仕様化・タスク分割}
+\label{ch:anvil}
+
+\begin{whybox}[このステージが重要な理由]
+優れたPRDは「\emph{何を}作りたいか」を語ります。しかし放任されたエージェントは、それをコードに落とす段階でつまずきます。存在しないファイルパスを捏造し、共有ハブファイルを並列で書き換え、誰もレビューできない900行の差分を生み出してしまいます。\code{anvil} は設計を実際の \code{HEAD} の状態に即したものにし、作業をレビュー可能な小タスクへ切り分けます。
+\end{whybox}
+
+\code{anvil} は \code{/anvil}（別名 \code{/speckit-decomposition}）で起動できるほか、\code{smithy} で \code{forge} ゲートを承認すると自動的に始まります。\file{specs/NNN-<slug>/} の下に \file{spec.md}・\file{plan.md}・\file{tasks.md} の3ファイルを作成します。
+
+\beat{ステップ 1 / 6}{人間の役割とエージェントの役割}
+
+\begin{jobsplit}
+  \code{Recon \& Baseline} が実際のリポジトリ構成を反映しているか確認する。 & 起草前に対象ファイル・インターフェース・共有ハブを \code{HEAD} で調査する。 \\
+  各タスクの変更量が400行以下に収まるか確かめる。 & \file{spec.md} $\to$ \file{plan.md} $\to$ \file{tasks.md} の厳密な順序で生成する。 \\
+  \tagP{} タスク同士が同一ファイルや共有ハブに触れないか確認する。 & 各FRに \tagDELTA{} または \tagINV{} を付け、各タスクを \code{Satisfies:} と \code{Gate:} で紐付ける。 \\
+  \code{anvil} が見つけたPRDの穴にはその場で答える。 & 穴を \file{spec.md} で取り繕わず、まず立ち止まってPRD側を直す。 \\
+\end{jobsplit}
+
+\beat{ステップ 2 / 6}{事前調査・作成順序・仕様三点セット}
+
+仕様を書き始める前に、\code{anvil} は\textbf{Recon \& Baseline}（事前調査とベースライン計測）を実行します。\code{HEAD} の実モジュールを調べることで、パスや境界条件を現実と一致させます。PRDに性能やサイズの目標（例：「p95で100\,ms未満」）があれば、計測コマンドと基準値を \file{plan.md} に記録します。
+
+次に、以下の厳密な順序で3つの成果物を書きます。順序を逆にすると、下流の仮定が上流へ漏れ出してしまいます。
+
+\begin{enumerate}
+  \item ユーザーストーリー、FR、不変条件（\code{INV-NNN}）、反証可能なSCを \file{spec.md} に書く。
+  \item REASONSの7項目とフェーズ順序を \file{plan.md} に書く。
+  \item \code{T001}以降のタスク、対象ファイル一覧、ゲート条件を \file{tasks.md} に書く。
+\end{enumerate}
+
+既存コードに対するすべてのFRにはタグを付けます。Amber段階で \code{HEAD} に対して失敗すべき新規挙動は \tagDELTA{}、そのまま維持すべき既存挙動は \tagINV{} です。すべてのSCには「検査方法」と「それを反証する1行の変異／スタブ」を対で書きます。\file{tasks.md} の各タスクには、変更対象ファイル一覧・\code{Satisfies:} 行・具体的な \code{Gate:} 行を持たせます。
+
+\mgnote{GitHubの \code{spec-kit} スラッシュコマンド（\code{/speckit.specify}・\code{.plan}・\code{.tasks}）が導入済みならそちらを使います。未導入なら \file{vendor/spec-kit/templates/} へ自動フォールバックします。}
+
+\beat{ステップ 3 / 6}{タスクタグと400行の予算}
+
+\file{tasks.md} の各タスクは、人間でもローカルモデルでも無理なく精査できる大きさに抑えます。上限の目安は1タスクあたり\textbf{約400変更行}です。これを超えるものは \code{temper} の前に分割します。
+
+\begin{table}[H]
+  \centering
+  \caption{\code{anvil} が \file{tasks.md} に付与するタスクタグと \code{quench} での効果}
+  \label{tab:task-tags}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small タグ} & \textbf{\sffamily\small 意味と後続ステージへの影響} \\
+    \midrule
+    \tagP{} & 並列実行しても安全。ファイル集合が互いに素で共有ハブを含まず、同フェーズ内の未完了タスクにも依存しない。独立したGitワークツリーで実行される。 \\
+    \tagUX{} & ブラウザ向けの変更。\code{quench} でChromiumおよびFirefoxのPlaywright E2Eテストを動かす。 \\
+    \tagLIVE{} & 実ランタイム境界（CLI、HTTP/RPCサーバー、デーモン、DBマイグレーション、コンテナ接続）の追加・変更。\code{damascus live-check} を起動する。 \\
+    \tagREF{} & 既存コードの構造を変える変更。まず特性化テストを書いて現状の振る舞いを固定する。 \\
+    \tagINV{} & 既存挙動を変更せず維持する要件。編集前にゴールデンマスターテストで現状の振る舞いを固定する。 \\
+    \tagHARD{} & 難度の高いロジック・計算・性能目標。複数案比較、上限付き \code{autoresearch}、または任意の形式検証を有効にする。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[共有ハブファイルに \tagP{} を付けてはいけない]
+barrel/indexファイル、ルーター登録、共通スキーマ、DBマイグレーション、ロックファイル、\file{conftest.py}、\file{install.sh}、\file{CHANGELOG.md} といった共有ハブを編集するタスクには、\tagP{} を付けさせないでください。ハブへの登録処理は直列の前処理・合流タスクとして1つに切り出します。
+\end{warnbox}
+
+\beat{ステップ 4 / 6}{実例：\code{001-cart-discount-codes}}
+
+\code{anvil} はMaraのPRDを、3つのユーザーストーリー（US1：コード適用、US2：不正／期限切れコードの拒否、US3：顧客ごとの1回制限）、5つのFR、2つの不変条件（\code{INV-NNN}）、そして6つの小さなタスクに分解しました。
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/tasks.md より抜粋}]
+## Phase 1: Foundation
+- [ ] T001 [US1] Add DiscountCode and Redemption models + Alembic migration
+  - Files: models.py, alembic/versions/20260310_discount_codes.py, tests/unit/test_models.py
+  - Satisfies: FR-001, FR-004, INV-002
+
+## Phase 2: Core
+- [ ] T002 [P] [US1] Repository: case-insensitive lookup + redemption helpers
+- [ ] T003 [P] [US1] [HARD] Pure pricing function: integer minor-unit math, clamp
+- [ ] T004 [US1] [LIVE] FastAPI router: POST/DELETE /cart/{cart_id}/discount
+- [ ] T005 [US2] Expiry check against injected UTC clock
+- [ ] T006 [US3] Checkout hook: record Redemption in checkout transaction
+\end{terminal}
+
+タスクの境界がきれいに分かれている点に注目してください。\code{T002} と \code{T003} は完全に別のモジュールを触るため安全に並列実行できます。\code{T004} は実際のHTTPルーターをマウントするため \tagLIVE{} が付いています。各タスクの最終差分は74〜171変更行に収まり、400行の予算を十分下回りました。
+
+\beat{ステップ 5 / 6}{ゲート確認：「判断が必要な項目」の読み方}
+
+\begin{gatebox}[anvilゲートで y を入力する前に]
+\begin{itemize}
+  \item \code{anvil} が分解の途中でPRDを編集した場合、その変更内容（SPDDの鉄則に基づく修正）を確認したか？
+  \item すべての \code{FR-NNN} と \code{INV-NNN} が、少なくとも1つのタスクに対応付けられているか？
+  \item 実ランタイム境界のタスクに \tagLIVE{}、ブラウザ画面のタスクに \tagUX{} が付いているか？
+  \item すべての \tagP{} タスクでファイル一覧が互いに素であり、共有ハブを含んでいないか？
+  \item 各タスクが現実的に400変更行以内に収まるか？
+  \item \file{spec.md}・\file{plan.md}・\file{tasks.md} をステージングまたはコミット済みか？
+\end{itemize}
+\end{gatebox}
+
+\beat{ステップ 6 / 6}{うまくいかないとき}
+
+\begin{itemize}
+  \item \textbf{\code{anvil} が開始を拒否した：}多くはPRDの記入漏れか、未解消の \code{[ASSUMED]} マーカーです。\code{forge} に戻って埋めてから再実行してください。
+  \item \textbf{\file{plan.md} にコードや擬似コードが書かれた：}差し戻して削除させます。仕様書は振る舞いと境界を記述するものであり、実装コードを書く場所ではありません。
+  \item \textbf{「バックエンド全体を作る」のような粗いタスクがある：}\code{temper} へ進む前に、1文で表せる粒度のタスクへ分割してもらいます。
+\end{itemize}
+
+\begin{summarybox}[1分サマリー：anvil]
+\begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+  \textbf{\sffamily 入力} & 完成した \file{.prd/NNN\_<slug>.md}（未確認の \code{[ASSUMED]} ゼロ） \\
+  \textbf{\sffamily 出力} & 仕様三点セット \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} \\
+  \textbf{\sffamily ゲート条件} & FR/INVの完全な対応付け、正確なタグ、互いに素な \tagP{} 集合、400行以下のタスク \\
+  \textbf{\sffamily 次ステージ} & \code{temper}（第\ref{ch:temper}章） \\
+\end{tabularx}
+\end{summarybox}

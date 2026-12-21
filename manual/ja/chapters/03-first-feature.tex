@@ -1,0 +1,110 @@
+% =============================================================================
+% Chapter 3 — Your first feature in 15 minutes
+% =============================================================================
+\chapter{最初の機能を通しで見る（実践編）}
+\label{ch:first-feature}
+
+この章は15分ほどで読めます。各ステージの詳細へ入る前に、1つの機能が最初から最後までどう流れるかを実際の記録で追ってみましょう。Damascusは、この実例を \file{examples/cart-discounts/} に同梱しています。
+
+ただし、\emph{読む時間}と\emph{開発にかかった時間}を混同しないでください。Maraが機能 \code{001-cart-discount-codes} を完成させるまでには、3日間（\code{2026-03-09 09:12}〜\code{2026-03-11 12:45}）にわたる作業と、6タスク・57テスト・計6ラウンドのレビュー（\code{temper} 3回、\code{hone} 3回）を要しました。
+
+\mgnote{\textbf{読む時間と実行時間：}流れの把握は15分で済みます。6タスクから成る実際の機能開発は複数のセッションにまたがりますが、\code{smithy --resume} で安全に中断・再開できます。}
+
+\section{原案のアイデア}
+
+すべてはMaraが打った次の一文から始まります。この一文は、PRDの先頭に原文のまま貼り付けられています。
+
+\begin{quotecard}[title={.prd/001\_cart-discount-codes.md に記録された原案}]
+{\ttfamily\scriptsize "we need discount codes on the cart -- percentage ones like SPRING20 and fixed ones like a fiver off. they should expire, and a customer should only get to use a code once. and it must never make the cart cheaper than free or, god forbid, more expensive."}
+\vspace{2mm}
+{\color{damRule}\hrule height 0.4pt}
+\vspace{1.5mm}
+{\footnotesize\color{damSteel}\textbf{日本語訳：}「カートに割引コードを入れたい。SPRING20のような割引率指定のものと、5ポンド引きのような定額のもの。有効期限があり、1人の顧客が同じコードを使えるのは1回だけ。それから、割引後の合計が0未満になったり、まして元より高くなったりすることだけは、絶対にあってはならない。」}
+\end{quotecard}
+
+人間が読むと明快に見えますが、ここには6つものバグの種が潜んでいます。たとえば、割引率の端数はどう丸めるのか。有効期限のちょうどその秒は失効扱いなのか。ゲスト購入ならどうするのか。2件の決済が同時に走ったら二重利用を防げるのか。Damascusはマージ前にこれらをすべて洗い出します。
+
+\section{\code{smithy} でパイプラインを始める}
+
+エージェントのセッションで \code{/smithy} を起動します（または、この機能に \code{smithy} スキルを使うよう指示します）。\code{smithy} は \file{.prd/} と \file{specs/} を確認し、まだ何も作られていないと判断して \code{forge} を開始します。
+
+以下がMaraの実行で実際に記録された \file{smithy-log.md} です。作業が3日間に及び、途中でセッションが終了しても情報が1つも失われていない点に注目してください。
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md}]
+2026-03-09 09:12  START: no .prd/001_*.md -> run forge
+2026-03-09 10:05  GATE: forge complete -- .prd/001_cart-discount-codes.md -- user: y (run anvil)
+2026-03-09 11:48  GATE: anvil complete -- specs/001-cart-discount-codes/{spec,plan,tasks}.md -- user: N (halt; "smithy --resume" to continue)
+2026-03-10 09:02  RESUME: detected stage=temper (triplet present, no review.md)
+2026-03-10 10:31  GATE: temper complete -- review.md A++ in 3 rounds -- user: y (run quench)
+2026-03-10 15:40  HALT: session ended mid-quench -- tasks.md T001-T004 checked, T005-T006 unchecked; resume with "smithy --resume"
+2026-03-11 08:15  RESUME: detected stage=quench (tasks.md has 2 unchecked items)
+2026-03-11 10:22  GATE: quench complete -- quench-log.md (6 tasks green, 57 tests, 0 UNTESTED FRs, CI #412) -- user: y (run hone)
+2026-03-11 12:30  GATE: hone complete -- code-review.md A++ in 3 rounds (1 blocking finding fixed via tasks.md -> test -> code) -- user: y (run finish step)
+2026-03-11 12:45  FINISH: docs updated · atlas skipped (atlas skill not available) · experience Gate every owner-only route with a foreign-session test
+2026-03-11 12:45  HANDOFF: superpowers:finishing-a-development-branch -- PR "feat(cart): discount codes (001)"
+\end{terminal}
+
+\mgnote{6行目を見てください。Maraのセッションは \code{T004} の後で途切れましたが、翌朝の \code{smithy --resume} は \file{tasks.md} を読んで迷わず \code{T005} から再開しました。}
+
+\section{ゲート引き継ぎの読み方}
+
+各ステージの終わりには、\code{smithy} が常に同じ形式の簡潔な引き継ぎメッセージを出力します。長い要約の中に免除事項が埋もれないよう、判断項目がいちばん上に置かれます。
+
+\begin{terminal}[title={典型的なゲート引き継ぎ出力}]
+[OK] Stage quench complete.
+  Needs your call: 1 mutation waiver (T004 log-string mutant, quench-log.md)
+  Changed: src/shop/discounts/*, alembic/versions/20260310_discount_codes.py, tests/*
+  Found: 6 tasks green, 57 tests passing, 0 UNTESTED FRs, CI #412 green
+  Next stage: hone -- run? (y/N)
+  To resume later: smithy --resume
+  To skip the next stage: smithy --skip hone
+\end{terminal}
+
+\file{quench-log.md} を開いて「ログ文字列の変異に対する免除」が妥当か確認し、問題なければ \code{y} と答えて \code{hone} へ進みます。その日の作業を終えたいときは \code{N} と答えておけば、次回はその続きから再開できます。
+
+\section{各ステージが実際に防いだ欠陥}
+
+チャットのプロンプトからそのまま実装へ飛んでいたら何が出荷されていたか、表~\ref{tab:cart-catches}で確認しましょう。
+
+\begin{table}[H]
+  \centering
+  \caption{\code{001-cart-discount-codes} でDamascusが実際に検出した欠陥}
+  \label{tab:cart-catches}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{30mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small ステージ} & \textbf{\sffamily\small 起きたこと} & \textbf{\sffamily\small 効果} \\
+    \midrule
+    \code{forge} & 非ゴールとNFRを確定 & 管理画面CRUDとコード併用をスコープ外にし、浮動小数点計算を禁止。 \\
+    \code{anvil} & 作業を6タスクに分割 & 最大差分は171行に収まり、400行のレビュー予算を大きく下回った。 \\
+    \code{temper} & ラウンド1で3件の穴を発見 & 四捨五入ルールを追加し、失効条件を \code{expires\_at <= now} に固定、チェックアウトフックのパスを明記。不要なRedisキャッシュ提案はYAGNIとして却下。 \\
+    \code{quench} & \code{T003} の複数案比較と \code{T006} の不安定テスト & \code{T003} で誤った \code{ROUND\_HALF\_EVEN} 実装を排除。\code{T006} が3回中2回しか通らない点から、トランザクション境界の競合バグを検出。 \\
+    \code{hone} & ラウンド1のセキュリティ精査 & \code{DELETE /cart/\{id\}/discount} から \code{require\_cart\_owner} が抜けているのを検出。他ユーザーセッションのテストを追加し、\code{revert-proof} がREDになることを実証。 \\
+    Finish & 知見を1件記録 & 他ユーザーセッションでの認可テストの教訓を \file{.damascus/experience.md} に保存。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{登場する9つのファイルを把握する}
+
+機能の開発が終わると、そのまま監査証跡として使える整然としたファイル群が残ります。
+
+\begin{itemize}
+  \item \file{.prd/001\_cart-discount-codes.md}：承認済みのREASONS PRD。
+  \item \file{specs/001-cart-discount-codes/spec.md}・\file{plan.md}・\file{tasks.md}：要件・設計計画・タスクリスト。
+  \item \file{review.md}：A++で終わった \code{temper} の3ラウンド分の記録。
+  \item \file{quench-log.md}：\code{T001}〜\code{T006} の赤・Amber・緑、免除、ゲート結果。
+  \item \file{code-review.md}：A++で終わった \code{hone} の3ラウンド分の記録。
+  \item \file{smithy-log.md}：時刻、停止、再開、および末尾の \code{FINISH:} 行。
+  \item \file{.damascus/experience.md}：この実行で得られた再利用可能な知見1件。
+\end{itemize}
+
+\mgnote{すべてプレーンなMarkdownです。PRをレビューする同僚は、5分もあれば一連の証跡をすべてたどれます。}
+
+\begin{summarybox}[第3章のまとめ]
+\begin{itemize}
+  \item 新機能は \code{/smithy} で始め、中断した機能は \code{smithy --resume} で再開する。
+  \item 状態がディスクにあるため、セッションをまたいで中断しても失うものはない。
+  \item 欠陥はステージごとに別の網にかかる（スコープは \code{forge}、境界条件は \code{temper}、競合は \code{quench}、認可漏れは \code{hone}）。
+  \item 第II部では、まさにこの実例を使いながら各ステージを詳しく見ていく。
+\end{itemize}
+\end{summarybox}

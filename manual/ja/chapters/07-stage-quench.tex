@@ -1,0 +1,167 @@
+% =============================================================================
+% Chapter 7 — Stage 4: quench (BDD/TDD execution & frozen tests)
+% =============================================================================
+\chapter{ステージ4：\chcode{quench} ―― 赤・Amber・緑とテスト凍結}
+\label{ch:quench}
+
+\begin{whybox}[このステージが重要な理由]
+通常のTDDはエージェントに「まず落ちるテストを書き、次に通せ」と指示します。しかし現実には、エージェントはいきなりコードを書いたり、テストが落ちたときにコードではなくテストのほうを書き換えたりしがちです。\code{quench} は赤と緑の間に\textbf{Amber段階}を挟み、コードを書く前に「\emph{正しい理由で落ちる}」ことを確かめ、\code{damascus test-lock} を使ってSHA-256ハッシュでテストを凍結（ロック）します。
+\end{whybox}
+
+\code{quench} は \code{/quench}（別名 \code{/bdd-tdd-execution}）で起動できるほか、\code{temper} ゲートを承認すると自動的に始まります。\file{tests/features/} 配下のBDDフィーチャー、単体・結合テスト、必要に応じてPlaywrightやライブQA（実環境での動作確認）の成果物、本番コード、そして追記専用の実行ログ \file{specs/NNN-<slug>/quench-log.md} が生成されます。
+
+\beat{ステップ 1 / 6}{人間の役割とエージェントの役割}
+
+\begin{jobsplit}
+  タスクの実行中は介入せずに見守る。\code{quench} は1タスクごとに停止しない。 & BDDファーストで始め、各タスクを順に赤 $\to$ Amber $\to$ 緑で進める。 \\
+  ゲートですべての免除、凍結解除例外、\code{formal: tool not installed} 注記を確認する。 & サブエージェントの報告を鵜呑みにせず、Amberと緑の結果はテストを自ら再実行して確かめる。 \\
+  テストを凍結解除する前に、SPDDの鉄則に沿った \file{spec.md}/\file{tasks.md} の編集を承認する。 & テスト作成エージェントに本番コードを書かせず、実装エージェントにテストを編集させない。 \\
+\end{jobsplit}
+
+\beat{ステップ 2 / 6}{赤・Amber・緑サイクルとテスト凍結}
+
+\code{ImportError} で落ちるテストは何も証明しません。ファイルがまだないことがわかるだけです。Amber段階は本物のアサーション失敗――たとえば \code{AssertionError: expected 152, got None}――を要求します。それを確認して初めてテストを信頼し、凍結します。
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 8mm]
+    \node[damRedBox, minimum width=24mm, minimum height=10mm] (red) {\textbf{赤（Red）}\\{\tiny テスト作成済み}\\{\tiny 理由不問で失敗}};
+    \node[damAmberBox, right=12mm of red, minimum width=26mm, minimum height=10mm] (amber) {\textbf{Amber}\\{\tiny 本物のアサーション}\\{\tiny で失敗を確認}};
+    \node[damAmberBox, below=5mm of amber, draw=damAmber, line width=1pt, minimum width=26mm] (lock) {\textbf{test-lock lock}\\{\tiny SHA-256 で凍結}};
+    \node[damGreenBox, right=13mm of amber, minimum width=25mm, minimum height=10mm] (green) {\textbf{緑（Green）}\\{\tiny 最小限の実装}\\{\tiny テストは不変}};
+    \node[damBlueBox, right=10mm of green, minimum width=26mm, minimum height=10mm] (sg) {\textbf{安定した緑}\\{\tiny 3$\times$ ランダム順}\\{\tiny test-lock verify}};
+    \node[damStage, right=10mm of sg, fill=damGreenBg, draw=damGreen, minimum width=26mm, minimum height=10mm] (gates) {\textbf{各種ゲート}\\{\tiny 静的・bdd・ライブ}\\{\tiny 変異・追跡性}};
+
+    \draw[damRedArr] (red) -- node[above=1pt, font=\sffamily\tiny\color{damRed}] {土台（スタブ）を用意} (amber);
+    \draw[damAmberArr] (amber) -- (lock);
+    \draw[damAmberArr] (amber) -- node[above=1pt, font=\sffamily\tiny\color{damAmber}] {実装担当} (green);
+    \draw[damGreenArr] (green) -- (sg);
+    \draw[damGreenArr] (sg) -- (gates);
+    \draw[damRedArr, rounded corners=3pt] (sg.north) -- ++(0,5.5mm) -| node[pos=0.25, above=1pt, font=\sffamily\tiny\color{damRed}] {1回でも失敗したら赤へ戻す（再試行せず原因を特定）} (red.north);
+    \draw[damRedArr, rounded corners=3pt] (gates.south) -- ++(0,-6.5mm) -| node[pos=0.25, below=1pt, font=\sffamily\tiny\color{damRed}] {変更行に静的指摘があれば赤へ戻す} (green.south);
+  \end{tikzpicture}%
+  }
+  \caption{タスクごとの赤・Amber・緑サイクル。実装エージェントが本番コードを1行書く前に、Amber段階で \code{damascus test-lock} を使ってテストを凍結します。}
+  \label{fig:rag-cycle}
+  \end{fullwidthblock}
+\end{figure}
+
+\begin{terminal}[title={quench によるテストの凍結・検証・（例外的な）凍結解除}]
+# At Amber, freeze every test for task T001
+damascus test-lock lock --task T001
+
+# At Green, prove zero edits occurred during implementation
+damascus test-lock verify
+
+# Only after spec.md/tasks.md changed first (Golden Rule / SCR-NNN)
+damascus test-lock unlock --reason "AMBER-AMEND: tasks.md T004 gate clause"
+\end{terminal}
+
+\mgnote{ツールレベルで例外なく強制したい場合は、\code{damascus hook-guard} を \code{PreToolUse} フックに登録します（第\ref{ch:customizing}章）。}
+
+\beat{ステップ 3 / 6}{BDDファースト・ライブQA・\tagHARD{} モード}
+
+個々のタスクに取りかかる前に、\code{quench} は各ユーザーストーリーについて読みやすいGherkinシナリオを書き、実際のステップランナーへ紐付けます。その後 \code{damascus bdd-check} を実行します。これにより、「\file{.feature} ファイルがどのランナーにも紐付いておらず、テストが1件も収集されないまま \code{pytest} が成功してしまう」という厄介な失敗を防ぎます。
+
+不変条件（\code{INV-NNN}）には、具体例テストと並べてプロパティベーステスト（Hypothesis・\code{fast-check}・\code{proptest} など）を用意します。
+
+次の3つの特殊タグが付くと、\code{quench} の実行方式が変わります。
+
+\begin{itemize}
+  \item \textbf{\tagUX{}（ブラウザUI）：}Playwrightの \file{.spec.ts} を書き、ChromiumとFirefoxの両方で赤・Amber・緑を回します。
+  \item \textbf{\tagLIVE{}（実ランタイム境界）：}実際のCLIや一時ループバックサーバーに対して \code{damascus live-check} を実行します。対象ごとに正常系と異常系のプローブがそれぞれ1件以上必要なため、\code{200 OK} を返すだけのスタブは必ず落ちます。プロセスグループは \code{finally:} で確実に後始末します。
+  \item \textbf{\tagHARD{}（高難度タスク）：}次の3つの科学的手法から1つを選びます。
+    \begin{enumerate}
+      \item \emph{複数案比較（サンプル＆セレクト）：}独立に2〜3案を試し、最も単純な案を採用する。
+      \item \emph{上限付き \code{autoresearch}：}\code{labcoat} を使って仮説・評価・リバートを最大5サイクル回し、\file{autoresearch-<T>.tsv} に記録する。
+      \item \emph{任意の形式検証：}\code{forge} で選択済みなら、\code{TLA+/TLC}・\code{Lean 4}・\code{Alloy}・\code{Z3} を実行する。
+    \end{enumerate}
+\end{itemize}
+
+\beat{ステップ 4 / 6}{並列 \tagP{} タスクと堅牢化ゲート}
+
+同一フェーズ内の \tagP{} タスクは並列実行できますが、厳格な事前チェックを通過した場合に限ります。2つのタスクのファイルが重なっていたり、共有ハブに触れていたりすれば、\code{quench} は \tagP{} を剥がし、\file{anvil} へのフィードバックを記録した上で直列に実行します。
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=22mm, minimum height=9mm] (batch) {フェーズ内\\{\tiny \tagP{} タスク群}};
+    \node[damAmberBox, right=7mm of batch, minimum width=30mm, minimum height=9mm] (check) {事前検査\\{\tiny 非重複かつハブなし？}};
+    \node[damRedBox, below=7mm of check, minimum width=30mm] (strip) {\tagP{} を剥がす\\{\tiny 直列実行に切り替え}};
+    \node[damBlueBox, right=12mm of check, yshift=7mm, minimum width=28mm] (wt1) {worktree: T002\\{\tiny 赤$\to$Amber$\to$緑}};
+    \node[damBlueBox, right=12mm of check, yshift=-7mm, minimum width=28mm] (wt2) {worktree: T003\\{\tiny 赤$\to$Amber$\to$緑}};
+    \node[damBox, right=12mm of check, xshift=40mm, minimum width=28mm, minimum height=12mm] (merge) {1件ずつマージ\\{\tiny 3$\times$ 再実行}\\{\tiny ＋静的ゲート}};
+    \node[damGreenBox, right=8mm of merge, minimum width=26mm, minimum height=9mm] (log) {\file{tasks.md} 更新\\{\tiny ブランチに記録}};
+
+    \draw[damArr] (batch) -- (check);
+    \draw[damRedArr] (check) -- node[right=2pt, font=\sffamily\tiny\color{damRed}] {いいえ} (strip);
+    \draw[damArr] (check.east) -- ++(5mm,0) node[above=1pt, font=\sffamily\tiny] {はい} |- (wt1.west);
+    \draw[damArr] (check.east) -- ++(5mm,0) |- (wt2.west);
+    \draw[damArr] (wt1.east) -- ++(5mm,0) |- ([yshift=2mm]merge.west);
+    \draw[damArr] (wt2.east) -- ++(5mm,0) |- ([yshift=-2mm]merge.west);
+    \draw[damGreenArr] (merge) -- (log);
+  \end{tikzpicture}%
+  }
+  \caption{\code{quench} における並列 \tagP{} 実行。各タスクは隔離されたGitワークツリーで構築され、1件ずつ機能ブランチへマージされます。ワークツリー内で \file{tasks.md} や \file{quench-log.md} を直接編集することはありません。}
+  \label{fig:parallel-worktrees}
+  \end{fullwidthblock}
+\end{figure}
+
+緑の段階では、テストが1回通っただけでは十分とは言えません。各タスクは、次の堅牢化ゲートをすべて通過して初めて完了とみなされます。
+
+\begin{itemize}
+  \item \textbf{安定した緑（3$\times$）：}新規・変更テストをランダム順で3回実行します。1回でも失敗したら赤へ戻します。不安定なテストを「通るまで再実行」してはなりません。
+  \item \textbf{静的ゲート：}利用側リポジトリが定めた型チェッカー、リンター、セキュリティスキャナー、依存監査をすべて通します。
+  \item \textbf{変更範囲限定の変異テスト：}変更ファイルだけを対象に \code{mutmut}・\code{Stryker}・\code{cargo-mutants} を実行します。生き残った変異体はテストが弱い証拠なので、SPDDの鉄則に沿ってテストを強化するか、明示的な免除を記録します。行カバレッジは参考表示のみでゲート条件にはしません。
+  \item \textbf{FR/INV追跡性スキャン：}\file{spec.md} のすべての \code{FR-NNN}・\code{INV-NNN} が \file{tests/} に出現することを確認します。\code{UNTESTED} IDはゼロでなければなりません。
+\end{itemize}
+
+\beat{ステップ 5 / 6}{実例：\code{001-cart-discount-codes}}
+
+Maraの \file{quench-log.md} にある3つの場面が、これらのゲートの価値をよく物語っています。
+
+\begin{table}[H]
+  \centering
+  \caption{\code{001-cart-discount-codes} の \code{T003}（\tagHARD{}）における複数案比較}
+  \label{tab:t003-select}
+  \begin{tabularx}{\linewidth}{@{}L{15mm} L{14mm} L{21mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 案} & \textbf{\sffamily\small テスト} & \textbf{\sffamily\small 変異テスト} & \textbf{\sffamily\small 結果と理由} \\
+    \midrule
+    A & 16/17 & --- & \code{ROUND\_HALF\_EVEN} を使用し、\code{2.5} $\to$ \code{3} の四捨五入ルールに違反。却下。 \\
+    \textbf{B} & \textbf{17/17} & \textbf{残存 0} & 整数演算 \code{(subtotal * value + 50) // 100}、41行。\textbf{採用。} \\
+    C & 17/17 & 残存 1 & 到達不能な \code{subtotal < 0} ガードがあり変異体が残存。却下。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+続く \code{T006} では、新規の並行処理テストが安定した緑の確認（3回）で\textbf{2回しか通りませんでした}。原因は、\code{IntegrityError} を \code{session.begin()} の外側で捕捉していたことでした。そのため、一意制約違反が1回だけHTTP 500として漏れていました。\code{quench} はタスクを赤へ戻し、捕捉位置をトランザクション内へ移動して、テストを1文字も変えずに20回すべて成功することを確認しました。
+
+最後に \code{T004} では、\code{logger.info} のログ文言に対する変異体が1つ生き残りました。ログ文言を規定する要件はなく、割引コードの値がログに出力されないことは別のテストで実証済みだったため、ゲートで人間が確認できるよう、免除とその理由を \file{quench-log.md} に明記しました。
+
+\beat{ステップ 6 / 6}{ゲート確認とうまくいかないとき}
+
+\begin{gatebox}[quenchゲートで y を入力する前に]
+\begin{itemize}
+  \item \file{tasks.md} の全タスクにチェックが入り、赤・Amber・緑のログ記録があるか？
+  \item 追跡性検査で \code{UNTESTED} のFR/INV IDがゼロか？
+  \item \code{live-qa:} が \code{ok}（レポートパス付き）または明示的な \code{skipped} として記録されているか？
+  \item すべての\textbf{変異テスト免除}・\textbf{凍結解除例外}・\code{formal: tool not installed} 行を読んだか？
+  \item \code{T004} 型の免除理由に納得できるか？（納得できなければ、この時点で仕様とテストを厳密にする）
+\end{itemize}
+\end{gatebox}
+
+\textbf{エージェントが「今回だけテストを飛ばしたい」と言ってきても、}拒否してください。\code{quench} を省くと、テストによる証拠が残りません。監査記録を残してあえて飛ばす必要があるなら、\code{smithy --skip quench} を使います。
+
+\begin{summarybox}[1分サマリー：quench]
+\begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+  \textbf{\sffamily 入力} & \code{temper} のA++仕様三点セットと \file{review.md} \\
+  \textbf{\sffamily 出力} & 通過したテスト、実装コード、ライブQAレポート（該当タグがある場合）、\file{quench-log.md} \\
+  \textbf{\sffamily ゲート条件} & 全タスク緑、\code{test-lock verify} クリーン、3$\times$ 安定した緑、\code{UNTESTED} FR/INV ゼロ \\
+  \textbf{\sffamily 次ステージ} & \code{hone}（第\ref{ch:hone}章） \\
+\end{tabularx}
+\end{summarybox}

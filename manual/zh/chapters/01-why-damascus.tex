@@ -1,0 +1,195 @@
+% =============================================================================
+% 第 1 章 — 为什么需要 Damascus
+% =============================================================================
+\chapter{为什么需要 Damascus}
+\label{ch:why-damascus}
+
+AI 编程智能体写代码非常快——大多数时候甚至快过头了。你在普通对话框里扔给它一个不算简单的需求，两分钟内它就能吐出 600 行代码。
+
+代码能编译，它自己编的测试也全绿。可等你真正点开 Pull Request，才发现它解错了题、破坏了老规矩，或者直接把被测代码给 mock 掉了。
+
+Damascus 靠的不是把提示词越写越长，而是给流程立规矩。你把一个原始想法送进五个带门禁的阶段：\textbf{forge}、\textbf{anvil}、\textbf{temper}、\textbf{quench} 和 \textbf{hone}。统一调度器 \textbf{smithy} 只读取磁盘上的纯文本文件来推进进度，每过一道门禁就停下来等你拍板。
+
+\section{失控的 AI 智能体最常见的五种翻车方式}
+
+一旦放任智能体在真实代码库里自由发挥，绝大多数开发者都会撞上同样的五堵墙：
+
+\begin{itemize}
+  \item \textbf{飞快地做错需求。} 如果没写明范围和非目标，智能体就只能靠猜来填补空白。
+  \item \textbf{改出一大团纠缠不清的巨型 diff。} 一次提交同时动了公共模块、测试和配置，根本没法审。
+  \item \textbf{把规格漏洞拖到写完代码才暴露。} 漏掉一条舍入规则，等代码落地后再改，代价高出好几倍。
+  \item \textbf{改弱测试来掩盖代码缺陷。} 测试跑不过时，急着交差的智能体可能会放松断言，而不是修 bug。
+  \item \textbf{交付“假绿”测试和安全漏洞。} 测试把被测代码 mock 掉了，或者漏掉了鉴权校验，测试套件照样亮绿灯。
+\end{itemize}
+
+\mgnote{\textbf{核心理念：}在 Markdown 里纠正错误只需几分钟；等错误随 PR 合进主干再去救火，往往要搭上好几天。}
+
+Damascus 的五个阶段恰好各自封死其中一种翻车方式。表~\ref{tab:failure-map} 列出了它们的对应关系。
+
+\begin{table}[H]
+  \centering
+  \caption{Damascus 各阶段如何堵住常见的 AI 翻车模式。}
+  \label{tab:failure-map}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{20mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 翻车模式} & \textbf{\sffamily\small 阶段} & \textbf{\sffamily\small Damascus 设下的防线} \\
+    \midrule
+    飞快地做错需求 & \code{forge} & REASONS 画布 PRD，写死非目标与已确认假设。 \\
+    纠缠不清的巨型 diff & \code{anvil} & 拆成 \file{spec/plan/tasks.md}，每项任务控制在 400 行以内。 \\
+    代价高昂的规格漏洞 & \code{temper} & 三名独立盲审员加一名裁判，要求连续两轮零阻塞（A++）。 \\
+    智能体动测试手脚 & \code{quench} & 琥珀阶段加 SHA-256 哈希冻结（\code{damascus test-lock}）。 \\
+    假绿测试或不安全改动 & \code{hone} & 双路一致性追踪、安全链路审查与 \code{revert-proof} 回退验证。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{用磁盘文件代替对话记忆}
+
+聊天窗口会忘事，会话会崩掉。你周二晚上合上笔记本，周三早上新开一个终端，上下文就没了。
+
+Damascus 不在对话记忆里保存任何状态。每个阶段只读取仓库里的普通 Markdown 和 JSON 文件，再把下一阶段的产物写回磁盘。这带来了三个实打实的好处：
+
+\begin{itemize}
+  \item 每条需求、评审意见和豁免记录都可以直接审查、编辑并提交进 Git。
+  \item 中途想换智能体或切换模型？完全不会丢上下文。
+  \item 随时暂停，随时用 \code{smithy --resume} 接着往下跑。
+\end{itemize}
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 3.5mm]
+    \node[damBox, minimum width=15mm, minimum height=9mm] (idea) {原始\\想法};
+    \node[damStage, right=4mm of idea, fill=damPlanBg, draw=damPlanBlue] (forge) {1. forge\\{\tiny\normalfont PRD}};
+    \node[damGate, right=2.5mm of forge] (g1) {门禁};
+    \node[damStage, right=2.5mm of g1, fill=damPlanBg, draw=damPlanBlue] (anvil) {2. anvil\\{\tiny\normalfont 三件套}};
+    \node[damGate, right=2.5mm of anvil] (g2) {门禁};
+    \node[damStage, right=2.5mm of g2, fill=damAmberBg, draw=damAmber] (temper) {3. temper\\{\tiny\normalfont A++ 规格}};
+    \node[damGate, right=2.5mm of temper] (g3) {门禁};
+    \node[damStage, right=2.5mm of g3, fill=damAmberBg, draw=damAmber] (quench) {4. quench\\{\tiny\normalfont 测试+代码}};
+    \node[damGate, right=2.5mm of quench] (g4) {门禁};
+    \node[damStage, right=2.5mm of g4, fill=damGreenBg, draw=damGreen] (hone) {5. hone\\{\tiny\normalfont A++ 改动}};
+    \node[damGate, right=2.5mm of hone] (g5) {门禁};
+    \node[damGreenBox, right=2.5mm of g5, minimum width=16mm, minimum height=9mm] (done) {Finish\\{\tiny PR 交接}};
+
+    \draw[damArr] (idea) -- (forge);
+    \draw[damArr] (forge) -- (g1);
+    \draw[damArr] (g1) -- (anvil);
+    \draw[damArr] (anvil) -- (g2);
+    \draw[damArr] (g2) -- (temper);
+    \draw[damArr] (temper) -- (g3);
+    \draw[damArr] (g3) -- (quench);
+    \draw[damArr] (quench) -- (g4);
+    \draw[damArr] (g4) -- (hone);
+    \draw[damArr] (hone) -- (g5);
+    \draw[damArr] (g5) -- (done);
+
+    % 黄金法则反馈弧
+    \draw[damAmberArr, rounded corners=4pt] (quench.south) -- ++(0,-6mm) -| node[pos=0.25, below, font=\sffamily\tiny\color{damAmber}] {\textbf{黄金法则：}在改动冻结测试或行为之前，先修正提示词（\file{spec.md}/\file{tasks.md}）} (anvil.south);
+
+    % Smithy 调度底栏
+    \node[damBox, below=12mm of temper, text width=148mm, draw=damSteel, fill=damTableAlt, font=\sffamily\scriptsize\color{damSteel}] (smithy) {\textbf{smithy} 读取 \file{.prd/} 与 \file{specs/NNN-slug/}，判定下一阶段，严格执行 6 处必停点（含连续 3 次失败的 \code{STALL:} 熔断），等待你签核放行};
+    \draw[damDashArr] (smithy.north -| forge.south) -- (forge.south);
+    \draw[damDashArr] (smithy.north -| temper.south) -- (temper.south);
+    \draw[damDashArr] (smithy.north -| hone.south) -- (hone.south);
+  \end{tikzpicture}%
+  }
+  \caption{Damascus SPDD 五阶段流水线。每个琥珀色菱形都是一道需要你签核放行的门禁；按照黄金法则，开发途中的意外变化要先落回提示词，而不是直接偷改代码。}
+  \label{fig:pipeline-overview}
+  \end{fullwidthblock}
+\end{figure}
+
+\section{人工门禁把控制权交回你手里}
+
+在两道门禁之间，智能体应当埋头往前推进。你肯定不想每改一个文件、每跑完一个测试就被追问一次“要不要继续”。
+
+但一到门禁，智能体就必须停下来，并把\textbf{需要你拍板}（\code{Needs your call}）清单放在最前面。这个清单把所有需要人工判断的事项直接摊在桌面上：悬而未决的问题、尚未确认的假设、豁免申请、被驳回的评审意见，以及待定的形式化验证选择。如果确实没什么需要你决定的，它会明确输出 \code{nothing}，让你知道它检查过了。
+
+你要做的很简单：扫一眼那张短清单，觉得哪项不对劲就直接打回；只有当所有产物都符合你真正想上线的方案时，才输入 \code{y}。
+
+\section{SPDD 黄金法则}
+
+Damascus 借鉴了 Wei Zhang 与 Jessie Jie Xia 提出的《结构化提示词驱动开发》（\emph{Structured Prompt-Driven Development}，SPDD）的核心原则：
+
+\begin{whybox}[黄金法则]
+现实与提示词出现偏差时，先改提示词，再改代码。
+\end{whybox}
+
+假设智能体写代码写到一半，发现折扣码必须“在到期那一秒整就失效”。你不能任由它悄悄加一行代码，再指望文档以后补齐。正确做法是先修改 \file{spec.md} 和 \file{tasks.md}，更新测试，最后再改代码。如果只是不改变行为的纯重构，则把新的文件布局同步回 \file{plan.md}。
+
+这条纪律能保证功能上线后，规格文档依然靠得住。下个月接手的智能体读到 \file{plan.md}，可以放心照着做。
+
+\section{什么时候用 Damascus，什么时候别用}
+
+SPDD 用前期少量的编写与评审投入，换取上线后的高确定性。对于微小的改动，这套流程反而得不偿失。
+
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  \toprule
+  \textbf{\sffamily\small\color{damGreen}该用 Damascus} & \textbf{\sffamily\small\color{damRed}跳过 Damascus} \\
+  \midrule
+  带有业务规则或边界条件的用户可见新功能 & 一行错别字修正或注释微调 \\
+  跨越多个模块的重构 & 线上故障紧急止血（先修复，后复盘） \\
+  涉及安全路由、鉴权或金额计算的改动 & 用完即弃的调研原型、Notebook 或粗糙草图 \\
+  后续会由其他智能体接着开发的改动 & 纯格式化或仅重命名的小提交 \\
+  \bottomrule
+\end{tabularx}
+
+\mgnote{小故障直接修 bug 并补一个常规回归测试就好，别为了改个错别字，把五个阶段从头到尾跑一遍。}
+
+\section{从氛围编程到 Damascus：第一周渐进上手}
+\label{sec:on-ramp}
+
+你不需要第一天就跑满五道门禁才能尝到甜头。如果你平时习惯纯靠聊天写代码，也就是“氛围编程”（vibe coding），可以分步升级。表~\ref{tab:on-ramp} 对比了三种工作方式。
+
+\begin{table}[H]
+  \centering
+  \caption{与 AI 编程智能体协作的三种模式，从氛围编程到完整 SPDD。}
+  \label{tab:on-ramp}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{27mm} L{26mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize 模式} & \textbf{\sffamily\footnotesize 启用阶段} & \textbf{\sffamily\footnotesize 对你而言的变化} \\
+    \midrule
+    \textbf{纯氛围编程} & 无（仅对话） & 起步快，但没有持久记录。智能体靠猜定范围，还可能削弱测试来掩盖错误。 \\
+    \textbf{最小可用 Damascus}（第 1 周） & \code{forge}、\code{anvil}、\code{quench}（显式跳过其余） & 需求范围、任务拆解与琥珀冻结测试（\code{test-lock}）立刻发挥保护作用。对于低风险内部改动，可用 \code{smithy --skip temper} 或 \code{--skip hone} \emph{显式}跳过评审并留痕，\file{smithy-log.md} 会记下每条 \code{BYPASS:}。但绝不要违背黄金法则。 \\
+    \textbf{完整 Damascus SPDD} & 全部 5 阶段 + Finish & 在 \code{temper} 与 \code{hone} 中加入三名盲审员的评审闭环，并对每个修复强制做 \code{revert-proof}。适合鉴权、金额、公共 API 及长期演进的代码。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{whybox}[时间与 Token 消耗预期]
+结构化流程花的是前期的一点时间，省下的是后期一大截返工。表~\ref{tab:time-tokens} 展示了 \code{001-cart-discount-codes} 在 \file{smithy-log.md} 中记录的真实有效耗时及典型轮次。多审查员闭环是 Token 消耗大户，因为 \code{temper} 和 \code{hone} 每轮都会并行派发 3 名审查员加 1 名盲评裁判。
+\end{whybox}
+
+\begin{table}[H]
+  \centering
+  \caption{\code{001-cart-discount-codes} 实测有效耗时与 Token 分布。}
+  \label{tab:time-tokens}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{20mm} L{22mm} L{22mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize 阶段} & \textbf{\sffamily\footnotesize 记录耗时} & \textbf{\sffamily\footnotesize 轮次 / 规模} & \textbf{\sffamily\footnotesize Token 与成本说明} \\
+    \midrule
+    \code{forge} & 53\,min & 1 份 PRD & Token 消耗低，主要是短问答。 \\
+    \code{anvil} & 1\,h 43\,min & 6 项任务 & 中等消耗，需读取真实的 \code{HEAD} 模块。 \\
+    \code{temper} & 1\,h 29\,min & 3 轮（上限 5） & 每轮出现一次消耗峰值（3 名审查员 + 1 名裁判）。 \\
+    \code{quench} & 7\,h 16\,min & 6 项任务，57 个测试 & 占构建时间大头（\code{assay} 默认的阶段占比：规划/\code{temper} 0.25，\code{quench} 0.75）。 \\
+    \code{hone} & 2\,h 08\,min & 3 轮（上限 3） & 每个 $\leq 400$ 行的审查单元每轮都会出现一次消耗峰值。 \\
+    Finish & 15\,min & 文档 + 经验 & 消耗低，仅更新 README、变更日志与经验账本。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{想看自己仓库的真实数据，而不是这一条示例？请看第~\ref{ch:customizing}~章第~\ref{sec:assay}~节的 \code{assay}。}
+
+有两个办法能让云端 Token 账单保持可控：一是在 \file{.damascus/models.conf} 中把审查员或实现者路由到本地模型（见第~\ref{ch:customizing}~章），二是用 \code{assay} 离线算出基于实测数据的 P25/P50/P80 区间（见第~\ref{sec:assay}~节）。
+
+\begin{summarybox}[第 1 章要点]
+\begin{itemize}
+  \item 失控的智能体常犯五类错：猜范围、堆巨型 diff、藏规格缺陷、改弱测试、交假绿代码。
+  \item 从五大门禁阶段到 Finish 收尾，Damascus 全程用 Git 追踪的纯文本产物取代脆弱的对话记忆。
+  \item 第一周可以先用 \code{forge}、\code{anvil}、\code{quench} 轻装上阵，跳过评审务必用 \code{smithy --skip} 留痕。
+  \item 一行小改、线上急救和临时调研可以直接跳过整条流水线。
+\end{itemize}
+\end{summarybox}
