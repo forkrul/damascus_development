@@ -6,6 +6,10 @@
 
 - Publish *The Damascus User Manual* `v0.0.1` PDF editions across five languages (`docs/assets/damascus-user-manual-v0.0.1-en.pdf` EN, `docs/assets/damascus-user-manual-v0.0.1-de.pdf` DE, `docs/assets/damascus-user-manual-v0.0.1-ja.pdf` JA, `docs/assets/damascus-user-manual-v0.0.1-es.pdf` ES, and `docs/assets/damascus-user-manual-v0.0.1-zh.pdf` ZH) and link them under the project title in `README.md`.
 
+### Fixed
+
+- Rebuild all five `v0.0.1` user manual PDF editions as native LuaLaTeX PDF 1.4 (`%PDF-1.4`, uncompressed object streams `/ObjStm=False`, explicit `\pagecolor{white}`, `\AtBeginDocument{\color{damInk}}`) to fix PDF.js white-on-white rendering while preserving intact `ToUnicode` CMaps and selectable Unicode text; tighten Appendix A spacing in DE and JA so Appendix A fits on 1 page across all five editions (DE: 60 → 59 pages, JA: 62 → 61 pages).
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
