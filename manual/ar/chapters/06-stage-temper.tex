@@ -1,0 +1,130 @@
+% =============================================================================
+% الفصل 6 — المرحلة 3: temper (المراجعة التنافسية للمواصفة)
+% =============================================================================
+\chapter{المرحلة 3: \chcode{temper} --- كشف أخطاء المواصفة قبل كتابة الشيفرة}
+\label{ch:temper}
+
+\begin{whybox}[لماذا هذه المرحلة مهمة]
+إصلاح متطلب غامض في ملف \en{Markdown} يستغرق جملة واحدة. أمّا إصلاح الغموض نفسه بعد وجود الشيفرة والترحيلات والاختبارات فيستغرق ساعةً من إعادة العمل. تُسلِّط \code{temper} على ثلاثية المواصفة ثلاثة نقّاد يتعمّدون تفنيدها، وترفض بدء البرمجة حتى تخلو جولتان متتاليتان من أي ملاحظة مانِعة.
+\end{whybox}
+
+ابدأها عبر \code{/temper} (الاسم البديل \code{/adversarial-review-loop}) أو باعتماد بوابة \code{anvil}. تعمل الحلقة محلياً بالكامل عبر وكلاء جلستك الفرعيين (\code{temper-critic} و\code{review-judge}) دون حاجة إلى مفتاح \en{API} أو اتصال بالشبكة، مع إمكانية توجيه النقّاد إلى نماذج محلية أو سحابية أخرى كما يبيّن الفصل~\ref{ch:customizing}.
+
+\beat{القسم 1 من 6}{دورك مقابل دور الوكيل}
+
+\begin{jobsplit}
+  راقب الملاحظات المرفوضة وبنود \code{UNCONFIRMED} المفتوحة. & يبني حزمة محايدة \file{critic-bundle.md} دون أرقام جولات أو تقييمات سابقة. \\
+  احسِم أي خيار تحقق رسمي غير مسجَّل يثيره \code{critic-b}. & يشغّل 3 نقّاد يعملون بالتوازي (80\% عدسة متخصّصة + 20\% فحص مشترك) ومُحكِّماً محجوباً (\en{blinded}) واحداً. \\
+  قرِّر كيف تعالج السبب الجذري إذا بلغت \code{temper} سقف 5 جولات. & يطبّق إصلاحات \code{BLOCKING} الباقية، ويُلحقها بـ \file{review.md}، ويكرّر الجولات حتى يبلغ \en{A++}. \\
+\end{jobsplit}
+
+\beat{القسم 2 من 6}{داخل جولة المراجعة التنافسية}
+
+تتبع كل جولة ثلاث خطوات: \textbf{التسخين (\en{Heat})}، و\textbf{التحكيم (\en{Adjudicate})}، و\textbf{التبريد (\en{Cool})}. لاحظ سبب حذف \en{Damascus} لرقم الجولة والتقييم السابق قبل استدعاء النقّاد: فإذا رأى الناقد عبارة «الجولة 3، التقييم السابق \en{A+}»، يميل إلى المجاملة والموافقة الآلية؛ أمّا النقّاد المحجوبون فيبقون حادّين.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \begin{otherlanguage}{english}
+  \textdir TLT\pardir TLT
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=22mm, minimum height=12mm] (bundle) {\textbf{critic-bundle.md}\\{\tiny triplet + prev.\ diff}\\{\tiny \arlabel{(بلا جولة/تقييم)}}};
+
+    \node[damBlueBox, right=8mm of bundle, yshift=11mm, minimum width=30mm] (ca) {\textbf{critic-a: \arlabel{الاكتمال}}\\{\tiny re-derive Entities \& Ops}};
+    \node[damBlueBox, right=8mm of bundle, minimum width=30mm] (cb) {\textbf{critic-b: \arlabel{الجدوى}}\\{\tiny trace full data flow}};
+    \node[damBlueBox, right=8mm of bundle, yshift=-11mm, minimum width=30mm] (cc) {\textbf{critic-c: \arlabel{قابلية الاختبار}}\\{\tiny skeletons + vacuity falsifier}};
+
+    \node[damAmberBox, right=9mm of cb, minimum width=26mm, minimum height=18mm] (judge) {\textbf{review-judge}\\{\tiny \arlabel{(جديد، محجوب)}}\\{\tiny dedupe · kill theater}\\{\tiny overlap check}\\{\tiny rate round}};
+
+    \node[damBox, right=8mm of judge, minimum width=24mm, minimum height=12mm] (cool) {\textbf{Cool}\\{\tiny apply BLOCKING}\\{\tiny log \file{review.md}}};
+
+    \node[damGreenBox, below=9mm of cool, minimum width=28mm] (pass) {\textbf{A++ (\arlabel{خروج})}\\{\tiny \arlabel{جولتان متتاليتان}}\\{\tiny \arlabel{بلا ملاحظات مانِعة}}};
+
+    \draw[damArr] (bundle.east) |- (ca.west);
+    \draw[damArr] (bundle.east) -- (cb.west);
+    \draw[damArr] (bundle.east) |- (cc.west);
+    \draw[damArr] (ca.east) -| (judge.north);
+    \draw[damArr] (cb.east) -- (judge.west);
+    \draw[damArr] (cc.east) -| (judge.south);
+    \draw[damArr] (judge.east) -- (cool.west);
+    \draw[damGreenArr] (cool.south) -- node[right, font=\sffamily\tiny\color{damGreen}] {clean $\times 2$} (pass.north);
+    \draw[damAmberArr, rounded corners=4pt] (cool.north) -- ++(0,9mm) -| node[pos=0.25, above, font=\sffamily\tiny\color{damAmber}] {\arlabel{دون \texttt{A++} والجولات $< 5$: جولة جديدة فوراً (تبديل ناقد عند \texttt{A+}$\to$\texttt{A++})}} (bundle.north);
+  \end{tikzpicture}%
+  }
+  \end{otherlanguage}
+  \caption{جولة تنافسية واحدة في \code{temper}. يُلزَم النقّاد بتفنيد الثلاثية وإرفاق مُخرَج إثبات؛ ويسقط المُحكِّم أي رأي بلا دليل.}
+  \label{fig:adversarial-round}
+  \end{fullwidthblock}
+\end{figure}
+
+يوزّع كل ناقد جهده بنسبة 80\% على عدسته الخاصة و20\% على فحص مشترك (ربط متطلبات \en{FR} بالمهام، والتناقضات الكبرى). ويُشكّل هذا التداخل صمّامَ أمانٍ إحصائياً:
+
+\begin{itemize}
+  \item \textbf{مُخرَجات الإثبات الإلزامية:} يجب على كل ناقد أن يُرفق ما يُثبت عمله. يعيد \code{critic-a} اشتقاق الكيانات والعمليات، ويتتبّع \code{critic-b} تدفّق بيانات كاملاً، ويكتب \code{critic-c} هياكل اختبارات ومُفنِّداً لكل معيار \en{SC}. وأي ملاحظة بلا دليل يُسقطها المُحكِّم.
+  \item \textbf{\code{BLOCKING} مقابل \code{NIT} مقابل \code{UNCONFIRMED}:} تقتبس الملاحظة المانِعة (\code{BLOCKING}) السؤال الدقيق الذي سيضطر المنفّذ إلى طرحه على المؤلّف. أمّا \code{NIT} فشكلية. وأمّا \code{UNCONFIRMED} فشكّ لم يستطع الناقد فحصه بعد؛ فيحسمه المُحكِّم أو يسقطه أو يُرحِّله أو يسجّله مفتوحاً لك.
+  \item \textbf{سقف التداخل:} ليكن \en{\textit{D}\textsubscript{\textit{B}}} عدد ملاحظات \code{BLOCKING} المتمايزة بعد إزالة التكرار، و\en{\textit{m}\textsubscript{\textit{B}}} عدد ما وجده ناقدان أو أكثر. إذا كان \en{\textit{D}\textsubscript{\textit{B}} $\geq 4$} و\en{\textit{m}\textsubscript{\textit{B}} / \textit{D}\textsubscript{\textit{B}} $< 25\%$}، فإن النقّاد يعثرون على عيوب متفرّقة غير مترابطة --- ما يعني احتمال اختباء عيوب أخرى في المواصفة --- فيضع المُحكِّم سقفاً لتقييم الجولة عند \textbf{\en{B+}}. أمّا عند \en{\textit{D}\textsubscript{\textit{B}} $= 0$} فلا تفرض الملاحظات الشكلية المتفرّقة أي سقف على التقييم.
+\end{itemize}
+
+\mgnote{في جولة التأكيد التي تلي \textbf{\en{A+}}، يُبدِّل \en{Damascus} النموذج الذي يشغّل أحد النقّاد أو يضيف تأطيراً هجومياً («افترض أن الثلاثية تخفي عيباً») دون كشف أي تقييم سابق.}
+
+\beat{القسم 3 من 6}{سلّم التقييم ولماذا يحتاج \en{A++} إلى جولتين}
+
+تمنح الجولة النظيفة الواحدة تقييم \textbf{\en{A+}} على الأكثر؛ فجولة هادئة واحدة قد تكون محض حظّ. أمّا نيل \textbf{\en{A++}} فيتطلّب جولتين متتاليتين دون أي ملاحظة \code{BLOCKING} ودون أي فحص \code{UNCONFIRMED} مُرحَّل، ودون سقف تداخل.
+
+\begin{table}[H]
+  \centering
+  \caption{سلّم تقييم \code{temper}.}
+  \label{tab:temper-ladder}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small التقييم} & \textbf{\sffamily\small المعنى} \\
+    \midrule
+    \textbf{\en{F / D}} & غير متماسك، أو متناقض ذاتياً، أو يُغفل غايةً أساسية. \\
+    \textbf{\en{C / B}} & غامض أو تنقصه قابلية الاختبار؛ ما يزال المنفّذ مضطراً إلى التخمين. \\
+    \textbf{\en{B+}} & متماسك إجمالاً، أو مقصور على هذا السقف بسبب ضعف تداخل الملاحظات المانِعة (\en{\textit{D}\textsubscript{\textit{B}} $\geq 4$} و\en{\textit{m}\textsubscript{\textit{B}}/\textit{D}\textsubscript{\textit{B}} $< 25\%$}). \\
+    \textbf{\en{A}} & واضح وقابل للتتبّع، مع بقاء بضع فجوات أو ملاحظات مانِعة. \\
+    \textbf{\en{A+}} & جولة نظيفة 1 من 2: صفر \code{BLOCKING}، ومعايير \en{SC} غير فارغة. \\
+    \textbf{\en{A++}} & جولة نظيفة 2 من 2: فُتِح باب الخروج. جاهز للانتقال إلى \code{quench}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\beat{القسم 4 من 6}{جولة تطبيقية: \code{001-cart-discount-codes}}
+
+إليك ما سجّله \file{review.md} فعلاً عبر ثلاث جولات في ميزة مارا:
+
+\begin{itemize}
+  \item \textbf{الجولة 1 (\en{A}):} كشفت ثلاث ملاحظات \code{BLOCKING} فجوات حقيقية. أسقط \code{FR-002} قاعدة التقريب نحو الأعلى عند النصف الواردة في وثيقة \en{PRD} (\code{151.5 -> 152}). ولم يوضّح \code{FR-003} ما إذا كان الرمز عند \code{expires\_at == now} منتهيَ الصلاحية أم صالحاً (فثُبِّت على \code{expires\_at <= now}). وأغفلت \code{T006} مسار ملف الدفع وبوابة منع الصرف المزدوج. ورُفضت ملاحظة واحدة --- إضافة ذاكرة \en{Redis} المؤقّتة --- باعتبارها \en{YAGNI} وسُجِّل تبريرها حتى لا تُثار مجدداً في الجولة 2.
+  \item \textbf{الجولة 2 (\en{A+}):} لا ملاحظات \code{BLOCKING}. أسقط المُحكِّم ملاحظتين شكليتين (متطلب تحديد معدّل الطلبات، وإعادة تسمية اختبار) باعتبارهما خارج النطاق أو تجميليتين. الجولة النظيفة 1 من 2.
+  \item \textbf{الجولة 3 (\en{A++}):} لا ملاحظات \code{BLOCKING}، ولا ملاحظات شكلية. جرّب النقّاد أربع زوايا هجوم (سلال الزوّار، وتغيّر المجاميع الفرعية، والرموز المحذوفة، ونسبة الخصم 0\%) وعجزوا عن كسر المواصفة. خروج إلى \code{quench}.
+\end{itemize}
+
+\beat{القسم 5 من 6}{عند البوابة: قراءة «يتطلّب قرارك»}
+
+\begin{gatebox}[قبل أن تكتب y عند بوابة temper]
+\begin{itemize}
+  \item هل ينتهي \file{review.md} بتقييم \textbf{\en{A++}} (جولتان متتاليتان بصفر \code{BLOCKING})؟
+  \item اقرأ كل \textbf{ملاحظة مرفوضة}. هل تتّفق مع مبرّر المؤلّف لرفضها؟
+  \item افحص أي بند \code{UNCONFIRMED} مسجَّل بوصفه \textbf{مفتوحاً}. هل يمكنك التحقق منه بنفسك؟
+  \item إذا كانت المواصفة تتعلّق بتزامن أو بروتوكولات بلا خيار \code{Formal verification:}، فاختره الآن.
+  \item إذا كانت \code{assay} الاختيارية مفعَّلة، فألقِ نظرة على تقدير الوقت والتكلفة \en{P50} المرفَق برسالة التسليم.
+\end{itemize}
+\end{gatebox}
+
+\beat{القسم 6 من 6}{عندما تسوء الأمور}
+
+\begin{warnbox}[لا تتجاوز سقف الجولات الخمس]
+تتوقّف \code{temper} عند سقف \textbf{5 جولات}. إذا لم تبلغ \en{A++} عند الجولة 5، فالمشكلة نادراً ما تكون في النقّاد، وغالباً ما تكمن في وثيقة \en{PRD} غير واضحة أو مواصفة متضخّمة. عُد إلى \code{anvil} أو \code{forge}، وبسِّط التصميم الأساسي، ثم أعد تشغيل \code{temper}.
+\end{warnbox}
+
+إذا رأيت يوماً \code{> rule-auditor fallback} في مخرجات أحد النقّاد، فتوقّف فوراً. يعني ذلك أن \code{damascus agent-run --backend auto} لم تجد نموذجاً نشطاً فشغّلت فحوص تعابير نمطية بدائية. أعد توجيه المهمة إلى وكيل فرعي أو نموذج حقيقي قبل احتساب الجولة.
+
+\begin{summarybox}[ملخّص في دقيقة واحدة: temper]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily المدخل} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} (مجهَّزة أو مُودَعة في \en{Git}) \\
+  \textbf{\sffamily المخرج} & ملف \file{review.md} إلحاقي ينتهي بـ \textbf{\en{A++}} (بحدّ أقصى 5 جولات) \\
+  \textbf{\sffamily شرط البوابة} & جولتان متتاليتان بصفر \code{BLOCKING}، بلا \code{UNCONFIRMED} مُرحَّل، وبلا سقف \en{B+} \\
+  \textbf{\sffamily المرحلة التالية} & \code{quench} (الفصل~\ref{ch:quench}) \\
+\end{tabularx}
+\end{summarybox}

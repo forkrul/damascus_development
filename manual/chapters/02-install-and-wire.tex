@@ -1,0 +1,158 @@
+% =============================================================================
+% Chapter 2 — Installing and wiring Damascus into your repo
+% =============================================================================
+\chapter{Installing and wiring Damascus into your repo}
+\label{ch:install-and-wire}
+
+Damascus ships as a Git submodule, not a global package. You pin it to a release tag inside \file{vendor/damascus}, then run \code{install.sh} to place relative symlinks inside your agent harness folders.
+
+\begin{whybox}[Why pin a release tag?]
+Skill files shape how your agent thinks, plans, and reviews code. If you track a moving branch, an upstream edit can change your review rules overnight. Pin a tag like \code{v0.2.0} so upgrades are always deliberate commits you can review and roll back.
+\end{whybox}
+
+\section{Prerequisites}
+
+Check four basics before adding the submodule:
+
+\begin{itemize}
+  \item \textbf{Git 2.13 or newer} for nested submodule support.
+  \item \textbf{Bash 3.2 or newer} (stock macOS Bash works out of the box).
+  \item \textbf{Python 3.9 or newer} for the \code{damascus} CLI gates (standard library only, no pip installs).
+  \item \textbf{Symlink support} on the filesystem hosting your repo.
+\end{itemize}
+
+\textbf{Windows note:} Use \textbf{WSL2} (recommended) for native POSIX symlinks and Bash 3.2+. Outside WSL2, turn on Windows Developer Mode and run \code{git config core.symlinks true} before cloning or running \code{install.sh}.
+
+For \code{quench}'s shipped dispatch agents, Damascus assumes a Python, pytest, and FastAPI stack, plus Playwright for browser tasks. The pipeline itself works on any language. See Section~\ref{sec:non-python} below for a TypeScript + Playwright example, and equivalents for Go and Rust.
+
+\section{Install in five commands}
+
+Run these commands from the root of your own repository. Do not run them inside a separate clone of Damascus.
+
+\begin{enumerate}
+  \item Add Damascus as a submodule at \file{vendor/damascus}.
+  \item Check out the pinned release tag \code{v0.2.0}.
+  \item Initialize Damascus's own nested submodules (\code{superpowers} and \code{spec-kit}).
+  \item Run the installer to create relative symlinks.
+  \item Stage and commit \file{.gitmodules} and \file{vendor/damascus}.
+\end{enumerate}
+
+\begin{terminal}[title={Install Damascus v0.2.0 in a consumer repository}]
+git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
+git -C vendor/damascus checkout v0.2.0
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
+\end{terminal}
+
+\mgnote{Step 3 uses \code{git -C vendor/damascus} because plain \code{git submodule update} from your root resets the pin back to its old commit (see Section~\ref{sec:upgrading}).}
+
+Always commit the harness symlink folders that your team shares (such as \file{.claude/}). Because every link created by \code{install.sh} is relative, committed links work cleanly on every teammate's clone without hardcoded home paths.
+
+\section{Multi-harness linking and health checks}
+
+By default, \code{install.sh} links skills and agents into \file{.claude/}. If \file{.agents/} or \file{.gemini/} already exist in your repo, it populates those folders too. Use flags to preview, widen, check, or remove links:
+
+\begin{table}[H]
+  \centering
+  \caption{Common \code{install.sh} flags for setup and maintenance.}
+  \label{tab:install-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Flag} & \textbf{\sffamily\small What it does} \\
+    \midrule
+    \code{--dry-run} & Prints every planned symlink change without touching disk. \\
+    \code{--all-harnesses} & Creates and populates \file{.agents/} and \file{.gemini/} as well as \file{.claude/}. \\
+    \code{--verify} & Checks link health across active harnesses; exits \code{1} if repair is needed. \\
+    \code{--uninstall} & Removes only symlinks that resolve into \file{vendor/damascus}. \\
+    \code{--print-root} & Prints the canonical path to the Damascus checkout and exits. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Never edit files inside \file{vendor/damascus/}]
+Damascus owns that folder. Local edits break clean upgrades and fail verification checks. Put project-specific norms in \file{.damascus/addenda/<stage>.md} and lessons in \file{.damascus/experience.md} instead (Chapter~\ref{ch:customizing}).
+\end{warnbox}
+
+The installer tracks ownership safely. If a file with the same name already sits at a target path, \code{install.sh} checks who owns it. When the file does not point into \file{vendor/damascus}, the installer leaves it untouched and exits non-zero.
+
+\section{How \code{damascus <cmd>} works}
+
+You will see commands like \code{damascus test-lock} or \code{damascus revert-proof} across this book. Damascus does \emph{not} install a global binary on your \code{PATH}. Inside a consumer repo, \code{damascus <cmd>} always means:
+
+\begin{terminal}[title={Running a Damascus CLI gate from your repo root}]
+./vendor/damascus/install.sh <cmd> [flags...]
+
+# Example: check which local models and CLIs agent-run can reach
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+Inside Damascus itself, the same command is \code{./install.sh <cmd>}. Every helper script is pure Python 3.9+ standard library and accepts \code{--help}.
+
+\section{Using Damascus on non-Python stacks}
+\label{sec:non-python}
+
+The pipeline and every \code{damascus} gate are language-agnostic. Only \code{quench}'s default agent templates target Python and FastAPI. On another stack, keep \file{vendor/damascus/} untouched and declare your checks in \file{.damascus/addenda/quench.md}:
+
+\begin{terminal}[title={Example .damascus/addenda/quench.md for TypeScript + Playwright}]
+# Quench gates (TypeScript / Next.js stack)
+- Dispatch general test-writer and implementer subagents under the
+  red-amber-green contract (tests frozen at Amber via test-lock).
+- Static typecheck: `npx tsc --noEmit`
+- Unit / integration tests: `npm test` (run 3x random order at green)
+- `[UX]` browser tasks: `npx playwright test` (Chromium + Firefox)
+- Scoped mutation gate: `npx stryker run --mutate <changed-files>`
+\end{terminal}
+
+Go teams use \code{go test -race} and \code{golangci-lint}. Rust teams use \code{cargo test}, \code{cargo clippy}, and \code{cargo-mutants}.
+
+\section{Add a routing block to \file{AGENTS.md}}
+
+Agents need a short hint telling them when to enter the pipeline. Add these four lines to your repo's \file{AGENTS.md} (and put \code{@AGENTS.md} inside \file{CLAUDE.md} if you use Claude Code):
+
+\begin{terminal}[title={Recommended pointer in your repo's AGENTS.md}]
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
+\end{terminal}
+
+That short block keeps the agent from guessing whether a request warrants a PRD or a direct edit.
+
+\section{What gets linked: the Superpowers policy}
+
+Damascus vendors \code{obra/superpowers} at \code{v7.0.2} for general engineering discipline. Not every upstream skill is safe to link next to Damascus, because several overlap a pipeline stage or send "let's build X" requests off-track.
+
+Table~\ref{tab:superpowers-policy} explains the three policy classes in plain English.
+
+\begin{table}[H]
+  \centering
+  \caption{How Damascus handles upstream \code{obra/superpowers} skills.}
+  \label{tab:superpowers-policy}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Class} & \textbf{\sffamily\small Skills} & \textbf{\sffamily\small Why} \\
+    \midrule
+    \textbf{DENY} (7)\newline\emph{not linked} &
+    \code{brainstorming}, \code{writing-plans}, \code{executing-plans}, \code{requesting-code-review}, \code{using-superpowers}, \code{subagent-driven-development}, \code{diagnosing-superpowers} &
+    They overlap a Damascus stage or route back into one that does. Use \code{forge}, \code{anvil}, \code{quench}, \code{hone}, and \code{smithy} instead. \\
+    \textbf{CONDITIONAL} (1)\newline\emph{linked} &
+    \code{test-driven-development} &
+    Linked for general TDD habits, but \code{quench} overrides its red-green cycle with red-amber-green and frozen tests. \\
+    \textbf{KEEP} (7)\newline\emph{linked as-is} &
+    \code{systematic-debugging}, \code{dispatching-parallel-agents}, \code{verification-before-completion}, \code{receiving-code-review}, \code{finishing-a-development-branch}, \code{using-git-worktrees}, \code{writing-skills} &
+    They complement the pipeline cleanly without competing with its gates. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{Damascus CI checks every upstream skill against this table. A new superpowers skill cannot slip in unreviewed during a version bump.}
+
+\begin{summarybox}[Chapter 2 summary]
+\begin{itemize}
+  \item Pin \file{vendor/damascus} to a release tag (\code{v0.2.0}) and initialize nested submodules inside it.
+  \item Run \code{./vendor/damascus/install.sh} (and \code{--verify} to audit link health).
+  \item Add the four-line routing pointer to \file{AGENTS.md} so agents invoke \code{smithy} automatically.
+  \item Keep your own norms in \file{.damascus/}; never edit \file{vendor/damascus/}.
+\end{itemize}
+\end{summarybox}

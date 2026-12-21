@@ -1,0 +1,92 @@
+% =============================================================================
+% Kapitel 11 — Fehlerbehebung und Upgrades
+% =============================================================================
+\chapter{Fehlerbehebung und Upgrades}
+\label{ch:troubleshooting}
+
+Die meisten Stopps von Damascus sind keine Fehler: Sie tun genau das, wofür sie gedacht sind. Mit Tabelle~\ref{tab:troubleshooting} ordnest du jedes Symptom der passenden Ursache und Lösung zu.
+
+\section{Häufige Stopps und Lösungen}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{28mm} L{33mm} L{50mm}@{}}
+  \caption{Symptome, Ursachen und Lösungen bei Damascus-Läufen.}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize Symptom} & \textbf{\sffamily\footnotesize Wahrscheinliche Ursache} & \textbf{\sffamily\footnotesize Konkrete Lösung} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize Symptom} & \textbf{\sffamily\footnotesize Wahrscheinliche Ursache} & \textbf{\sffamily\footnotesize Konkrete Lösung} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{STALL:} nach 3 Fehlversuchen & Identischer Fehler dreimal hintereinander ohne Diff-Fortschritt. & Grund in \file{smithy-log.md} lesen, Ursache beheben (oder Spec korrigieren) und \code{smithy --resume} starten. \\
+  \code{revert-proof} meldet \code{INCONCLUSIVE} & Der Test brach schon beim Import, an einem Syntaxfehler oder bei der Testerfassung (Collection) ab, nicht an der Assertion. & Test-Setup oder \code{test\_cmd} reparieren, bis die Assertion erreicht wird, dann \code{revert-proof} wiederholen. \\
+  \code{revert-proof} meldet \code{GREEN} & Der Test bleibt grün, obwohl der Fix zurückgenommen wurde. & Assertion nach der Goldenen Regel verschärfen und erneut prüfen. \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto} fand kein Modell oder lief in einen Timeout. & Runde nicht zählen. Server/CLI prüfen (\code{agent-run --probe}) oder \code{--no-fallback} übergeben. \\
+  \tagP{} in \code{quench} entfernt & Tasks überschneiden sich bei Dateien oder berühren einen Shared Hub. & Die Tasks nacheinander ausführen lassen; Hub-Verdrahtung künftig in \code{anvil} herauslösen. \\
+  \code{test-lock verify} schlägt fehl & Eine gesperrte Testdatei wurde während der Umsetzung geändert. & Änderung rückgängig machen. Erst \file{spec.md}/\file{tasks.md} anpassen, dann \code{test-lock unlock}. \\
+  \code{bdd-check} schlägt fehl & Einer \file{.feature}-Datei fehlen Szenarien oder eine echte Runner-Bindung. & Über \code{scenarios("...")}, \code{@scenario(...)}, \code{loadFeature(...)} oder \code{defineFeature(...)} binden. \\
+  \code{hone} startet nicht & Arbeitsverzeichnis ist nicht sauber oder Diff ist noch nicht committet. & Zuerst allen Code und alle Tests aus \code{quench} committen; \code{hone} prüft nur Commits. \\
+  \code{install.sh} endet mit Exit-Code \code{1} & Fremde Datei liegt auf einem Symlink-Pfad oder Submodule sind leer. & \code{install.sh --verify} zeigt den Konflikt; eigene Datei verschieben oder verschachtelte Submodule initialisieren. \\
+\end{longtable}
+\endgroup
+
+\section{\file{vendor/damascus} sicher aktualisieren}
+\label{sec:upgrading}
+
+Aktualisiere bewusst, indem du den Pin auf ein neueres Tag setzt. Führe das Submodul-Update immer \emph{innerhalb} von \file{vendor/damascus} aus.
+
+\begin{enumerate}
+  \item Release-Tags innerhalb von \file{vendor/damascus} abrufen.
+  \item Das neue Release-Tag auschecken (etwa \code{vX.Y.Z}).
+  \item Die verschachtelten Submodule von Damascus innerhalb von \file{vendor/damascus} aktualisieren.
+  \item \code{install.sh} im Wurzelverzeichnis deines Repos erneut ausführen, um Symlinks zu aktualisieren und zu bereinigen.
+  \item Den Zustand der Links mit \code{--verify} prüfen.
+  \item Den aktualisierten Submodul-Zeiger samt den geänderten Links in den Agenten-Umgebungen committen.
+\end{enumerate}
+
+\begin{terminal}[title={Ein gepinntes Damascus-Submodul aktualisieren}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[Kein \code{git submodule update} im Wurzelverzeichnis ausführen]
+Ein schlichtes \code{git submodule update} im Wurzelverzeichnis setzt \file{vendor/damascus} auf den alten gespeicherten Commit zurück und macht den Tag-Checkout rückgängig. Übergib immer \code{-C vendor/damascus}.
+\end{warnbox}
+
+Lies vor jedem Versionswechsel die \file{CHANGELOG.md}. Solange Damascus vor Version 1.0 steht, erhöhen inkompatible Änderungen (Breaking Changes) die Minor-Version.
+
+\section{Mehrere Consumer-Repos auf einmal prüfen}
+
+Pflegst du mehrere Repositories mit Damascus, prüft \code{upgrade-consumers} sie alle in einem Rutsch oder verlinkt sie neu. Es verschiebt niemals ein gepinntes Tag -- passe jeden Pin vorher selbst an.
+
+\begin{terminal}[title={Mehrere Consumer-Repositories prüfen und neu verlinken}]
+# Agenten-Umgebungen, gepinnten Commit und Schreibbarkeit nur melden, nichts ändern
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Ein einzelnes Repository neu verlinken und prüfen
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+Schreibgeschützte Checkouts und Repos ohne \file{vendor/damascus} werden zuverlässig übersprungen (\code{SKIPPED\_NO\_VENDOR}). Mit \code{--dry-run} bekommst du eine Vorschau, mit \code{--json} eine maschinenlesbare Ausgabe.
+
+\begin{summarybox}[Kapitel 11 auf einen Blick]
+\begin{itemize}
+  \item Versteh \code{STALL:}, \code{INCONCLUSIVE} und \code{test-lock}-Fehler als ernst gemeinte Warnsignale, nicht als lästige Hürden.
+  \item Werte eine \code{> rule-auditor fallback}-Ausgabe niemals als adversarielle Review-Runde.
+  \item Aktualisiere verschachtelte Submodule immer mit \code{git -C vendor/damascus}.
+  \item Nutze \code{upgrade-consumers --check}, um viele Repositories mit Damascus auf einmal zu prüfen.
+\end{itemize}
+\end{summarybox}

@@ -1,0 +1,172 @@
+% =============================================================================
+% Chapter 10 — Customizing Damascus for your team and hardware
+% =============================================================================
+\chapter{チームと環境に合わせてカスタマイズする}
+\label{ch:customizing}
+
+\file{vendor/damascus/} をフォークしたり直接編集したりしてはいけません。拡張ポイントはすべて、自分のリポジトリの \file{.damascus/} 配下（\code{assay} は個人のXDG設定ディレクトリ）に用意されています。
+
+\section{ステージ別追補（addenda）：全機能共通のルール}
+
+プロジェクト固有のルールは \file{.damascus/addenda/<stage>.md} に書きます。ローカルモデルのコンテキストに収まるよう短く保ってください。各ステージは開始時に該当ファイルを読み込みます。
+
+\begin{table}[H]
+  \centering
+  \caption{\file{.damascus/addenda/} で使えるステージ別追補ファイル}
+  \label{tab:addenda}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small ファイル} & \textbf{\sffamily\small 典型的なプロジェクト固有ルール} \\
+    \midrule
+    \file{forge.md} & REASONSキャンバスに追加するドメイン固有の質問。 \\
+    \file{anvil.md} & タスク分割ルール（例：スキーマ変更には必ずロールバック手順を書く）。 \\
+    \file{temper.md} & 追加の批評観点、形式検証の上限設定、または4つ目の視点 \code{critic-d}。 \\
+    \file{quench.md} & 緑判定時に必須とする追加のテスト・ビルド・形式検証コマンド。 \\
+    \file{hone.md} & 追加のセキュリティ／コンプライアンス検査、または4つ目の視点 \code{critic-d}。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+追補ファイルはプレーンなMarkdownで書きます。
+
+\section{知見台帳（\code{experience.md}）：条件付きで効く教訓}
+
+追補ファイルは\emph{すべての}機能に適用されます。一方、過去の機能と似た場面にだけ効く教訓は、\file{.damascus/experience.md} に記録します。Finishステップで \code{smithy} が追記するのは最大1件――大抵は0件です。
+
+\begin{terminal}[title={.damascus/experience.md のエントリ形式}]
+## 001-cart-discount-codes -- Gate every owner-only route with a foreign-session test
+- Stage: anvil
+- Cue: plan.md has a Safeguard that limits a route or a resource to its owner
+- Lesson: give every task that adds such a route a gate clause that sends another customer's session and expects the refusal the Safeguard names
+- Evidence: code-review.md round 1, security#1 (DELETE shipped without require_cart_owner)
+- Confidence: medium
+\end{terminal}
+
+台帳を整理された状態に保つためのルールは3つあります。
+\begin{itemize}
+  \item 各エントリには、該当機能の記録を指す \code{Cue}・\code{Lesson}・\code{Evidence} を必ず含める。
+  \item \code{Cue} と \code{Lesson} には評価ランクやラウンド結果を書かない。批評家を過去のラウンドに対してブラインドに保つため、\code{Evidence} も批評バンドルには入れない。
+  \item エントリがおおよそ25件を超えたら、古くなった知見を整理・統合する。
+\end{itemize}
+
+\section{批評家とモデルの振り分け（\code{agent-run} + \code{models.conf}）}
+
+既定では、\code{temper} と \code{hone} は現在のセッションのサブエージェントで動きます。モデルに多様性を持たせたいときや、重いレビューをローカルのオープンウェイトモデルに任せたいときは、\code{damascus agent-run} と \file{.damascus/models.conf} を使います。
+
+まず、実行環境から接続できるバックエンドを確認します。
+
+\begin{terminal}[title={到達可能なローカルサーバー・Ollamaモデル・エージェントCLIを確認}]
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+次に、\file{.damascus/models.conf} で役割ごとにモデルを割り当てます。\code{DAMASCUS\_JUDGE\_MODEL} のような環境変数が設定されていれば、そちらがファイルより優先されます。
+
+\begin{terminal}[title={.damascus/models.conf の設定例}]
+DEFAULT_BACKEND=local-openai
+DEFAULT_MODEL=<your-local-model>
+JUDGE_BACKEND=claude
+CRITIC_C_BACKEND=ollama
+CRITIC_C_MODEL=<an-ollama-model>
+\end{terminal}
+
+対応バックエンドは \code{local-openai}（llama.cpp、vLLM、SGLang、LM Studio、LocalAI）、\code{ollama}、\code{claude}、\code{gemini}、\code{codex}、\code{opencode}、\code{llm}、\code{custom}、および \code{rule-auditor} です。既定では \code{agent-run} が批評家の回答からモデル名やプロバイダー名を除去し、審査員がブラインドで採点できるようにします。
+
+\begin{warnbox}[\code{models.conf} のセキュリティ制約]
+\file{.damascus/models.conf} はリポジトリ内に置かれるため、\code{--allow-remote} を付けない限り \code{LOCAL\_OPENAI\_URL} はループバックアドレス（\code{127.0.0.1}・\code{localhost}・\code{::1}）に制限され、\code{OPENAI\_API\_KEY} や \code{DAMASCUS\_API\_KEY} が転送されることもありません。リモートエンドポイントを使う場合は、環境変数で指定してください。\code{rule-auditor} による正規表現フォールバックを使わず、終了コード \code{3} で停止させたい場合は \code{--no-fallback} を付けます。
+\end{warnbox}
+
+\section{決定論的ガードレール（\code{hook-guard}）}
+
+スキルに書かれたルールは自然言語なので、エージェントがうっかりすり抜けることがあります。確実にブロックするなら、\file{.claude/settings.json} の \code{PreToolUse} フックに \code{damascus hook-guard} を登録してください。\code{hook-guard} は、\file{vendor/damascus/}・\file{.damascus/locks/}・凍結済みテストファイルへの編集を検知すると、終了コード \code{2} を返して処理を止めます。
+
+\begin{terminal}[title={決定論的保護を有効化する .claude/settings.json スニペット}]
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "./vendor/damascus/install.sh hook-guard",
+        "onFailure": "block"
+      }]
+    }]
+  },
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./secrets/**)"]
+  }
+}
+\end{terminal}
+
+\section{任意のコスト・手戻り計測（\chcode{assay}）}
+\label{sec:assay}
+
+\code{assay}（別名 \code{prd-cost-estimate}）は、ユーザーごとに任意で使うツールです。過去のPR日時とローカルのエージェントログを読み込み、P25/P50/P80の所要時間見積りと3視点のコスト比較表（API従量課金・サブスクリプション・ローカルハードウェア）を出力します。
+
+個人のデータはGit管理外の \file{\textasciitilde/.config/damascus/pricing.json} と \file{\textasciitilde/.cache/damascus/costing.db}（権限 \code{0600}）に保存されます。これらのファイルを作成しない限り、フックは何もしません。
+
+\begin{terminal}[title={assay の初期化とオフライン実行}]
+# 1. Create your editable local rate card (0600)
+python3 .claude/skills/assay/scripts/assay_cli.py pricing init
+
+# 2. Sync historical PR timelines + local harness logs
+python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --months 18 --logs
+
+# 3. Estimate any PRD or A++ spec triplet offline
+python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+
+# 4. Inspect empirical rework vs. clean rounds and stage token splits
+python3 .claude/skills/assay/scripts/assay_cli.py churn --repo-dir . --format markdown
+\end{terminal}
+
+以下は \file{001-cart-discount-codes/} に対する \code{assay\_cli.py} の実際の出力（スキーマ）です。同期済みの履歴がない場合、\code{assay} は数値を捏造せず \code{uncalibrated} と表示します。
+
+\begin{terminal}[title={001-cart-discount-codes に対する実際の assay churn 出力}]
+# Verification vs. Rework Churn Telemetry -- `examples/cart-discounts/specs/001-cart-discount-codes`
+
+- **Status:** `uncalibrated`
+- **Specs Scanned:** `1`
+
+## Trail Verification & Rework Churn
+- **Temper:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Hone:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Rework-Round Share:** `2/6` (`33.33%`)
+- **Quench:** `6` tasks, `1` back-to-red retries, `1` waivers, `1` freeze exceptions
+- **Smithy:** `0` `STALL:` events, `0` `BYPASS:` events, `0` `SCR-NNN` micro-tempers
+
+| Spec | Temper (clean/rework) | Hone (clean/rework) | Tasks | Retries | Waivers | Freeze Exc | Stalls | SCR | Rework Share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `001-cart-discount-codes` | 3 (2/1) | 3 (2/1) | 6 | 1 | 1 | 1 | 0 | 0 | 33.3% |
+\end{terminal}
+
+\begin{terminal}[title={001-cart-discount-codes に対する実際の assay estimate スキーマ（未校正）}]
+# Cost & Timeline Estimate -- `examples/cart-discounts/specs/001-cart-discount-codes/`
+
+- **Status:** `uncalibrated`
+- **Cohort Sizes:** `n_timeline = 0`, `n_tokens = 0`
+- **Display Currency:** `USD`
+
+## Complexity Vector
+- `source_type`: `triplet` | `has_triplet`: `1` | `spec_words`: `2360`
+- `fr_count`: `5` | `nfr_count`: `0` | `entity_count`: `3` | `operation_count`: `7`
+- `task_count`: `6` | `parallel_task_ratio`: `0.16666666666666666` | `ux_task_count`: `0` | `file_touch_count`: `14`
+
+## P25 / P50 / P80 Bands
+- **Wall-Clock (`h`):** N/A
+- **Token Bands:** N/A (uncalibrated / timeline-only)
+
+## 3-Lens Execution Comparison Matrix (Stage Split: 0.25 cloud / 0.75 quench)
+_Matrix unavailable (`uncalibrated`). Run `assay sync` to populate cache._
+\end{terminal}
+
+\code{assay sync} を実行すると、これらのP25/P50/P80行に実測時間（\code{h}）とトークン数（\code{input}・\code{cached\_input}・\code{output}・\code{reasoning}）が入ります。比較マトリクスにも、API従量課金・サブスクリプション・ローカルハードウェアそれぞれの金額が入ります（ローカルハードウェアは電力量〔\code{kWh}〕も併記）。
+
+\mgnote{データが乏しいときに、数値を当て推量で埋めることはありません。トークン検証済みPRが3件未満の場合、\code{assay} は \code{timeline-only} または \code{uncalibrated}（\code{N/A}）へフォールバックします。}
+
+\begin{summarybox}[第10章のまとめ]
+\begin{itemize}
+  \item 常時適用のルールは \file{.damascus/addenda/<stage>.md} に、条件付きの教訓は \file{.damascus/experience.md} に置く。
+  \item 批評家と審査員の割り当て先は \file{.damascus/models.conf} と \code{agent-run} で変更できる。
+  \item \file{vendor/damascus/} とAmberで凍結済みのテストを決定論的に守るなら \code{hook-guard} を有効にする。
+  \item 課金情報をコミットせずに実測の時間・コスト・手戻り率を追うならローカルの \code{assay} を使う。
+\end{itemize}
+\end{summarybox}

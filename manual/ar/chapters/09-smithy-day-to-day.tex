@@ -1,0 +1,113 @@
+% =============================================================================
+% الفصل 9 — العمل اليومي مع smithy
+% =============================================================================
+\chapter{العمل اليومي مع \chcode{smithy}}
+\label{ch:smithy}
+
+\code{smithy} (الاسم البديل \code{/spdd-pipeline}) هو المنسِّق عديم الحالة في خط العمل. لا يحتفظ بأي ذاكرة بين الجلسات؛ في كل مرّة تشغّله يقرأ \file{.prd/} و\file{specs/NNN-<slug>/}، ويحدّد المرحلة التالية، ويشغّلها، ويتوقّف عند البوابة.
+
+\section{آلة حالة قائمة على ملفات القرص}
+
+يوضّح الشكل~\ref{fig:smithy-state} كيف يقرّر \code{smithy} الخطوة التالية من الملفات الموجودة على القرص وحدها. ويعني ذلك أنه يمكنك تعديل أي مُخرَج يدوياً، أو إغلاق الطرفية، أو تبديل الجهاز، وسيستأنف \code{smithy --resume} من النقطة الصحيحة.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \begin{otherlanguage}{english}
+  \textdir TLT\pardir TLT
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=6mm and 5.5mm]
+    % الصف 1: المراحل الخمس المقيّدة ببوابات
+    \node[damBox, minimum width=22mm, minimum height=10mm] (s0) {\arlabel{بلا PRD}\\{\tiny \file{.prd/NNN\_*.md}}};
+    \node[damBlueBox, right=5.5mm of s0, minimum width=21mm, minimum height=10mm] (s1) {\textbf{forge}\\{\tiny \arlabel{7 أقسام؟}}};
+    \node[damBlueBox, right=5.5mm of s1, minimum width=21mm, minimum height=10mm] (s2) {\textbf{anvil}\\{\tiny \arlabel{الثلاثية؟}}};
+    \node[damAmberBox, right=5.5mm of s2, minimum width=22mm, minimum height=10mm] (s3) {\textbf{temper}\\{\tiny A++?}};
+    \node[damAmberBox, right=5.5mm of s3, minimum width=23mm, minimum height=10mm] (s4) {\textbf{quench}\\{\tiny \arlabel{كلها خضراء؟}}};
+    \node[damGreenBox, right=5.5mm of s4, minimum width=22mm, minimum height=10mm] (s5) {\textbf{hone}\\{\tiny A++?}};
+
+    % الصف 2: الإنهاء بعد A++ وتسليم طلب الدمج
+    \node[damGreenBox, below=8mm of s5, minimum width=22mm, minimum height=9.5mm] (fin) {\textbf{Finish}\\{\tiny \arlabel{سطر} \code{FINISH:}}};
+    \node[damStage, left=10mm of fin, fill=damTableAlt, draw=damSteel, minimum width=28mm, minimum height=9.5mm] (pr) {\arlabel{تسليم PR}\\{\tiny finishing-a-branch}};
+
+    \draw[damArr] (s0) -- (s1);
+    \draw[damArr] (s1) -- node[above=1pt, font=\sffamily\tiny] {\arlabel{بوابة}} (s2);
+    \draw[damArr] (s2) -- node[above=1pt, font=\sffamily\tiny] {\arlabel{بوابة}} (s3);
+    \draw[damArr] (s3) -- node[above=1pt, font=\sffamily\tiny] {\arlabel{بوابة}} (s4);
+    \draw[damArr] (s4) -- node[above=1pt, font=\sffamily\tiny] {\arlabel{بوابة*}} (s5);
+    \draw[damArr] (s5) -- node[right=2pt, font=\sffamily\tiny] {\arlabel{بوابة}} (fin);
+    \draw[damGreenArr] (fin) -- (pr);
+
+    % الصف 3: شريط التوقّفات الإلزامية الستة أسفل الصف 2
+    \coordinate (haltsMid) at ($(s0.west |- pr.south)!0.5!(s5.east |- pr.south) + (0,-7mm)$);
+    \node[damBox, anchor=north, text width=154mm, align=right, inner sep=4.5pt,
+      font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts) at (haltsMid)
+      {\arlabel{\textbf{\color{damAmber}التوقّفات الإلزامية الستّة:} (1) خروج مرحلة (*باستثناء \code{--auto-after-temper} بعد \code{quench} نظيفة) \enspace\textbullet\enspace (2) سقف الجولات (5 في \code{temper} و3 في \code{hone}) \enspace\textbullet\enspace (3) تغيير نطاق أثناء التنفيذ \enspace\textbullet\enspace (4) غموض في المواصفة \enspace\textbullet\enspace (5) تنبيه كاشف الانحراف \enspace\textbullet\enspace (6) قاطع دائرة \code{STALL:} بعد 3 إخفاقات}};
+  \end{tikzpicture}%
+  }
+  \end{otherlanguage}
+  \caption{مخطّط قرار \code{smithy} عديم الحالة. يقرأ كل انتقال ملفات القرص وحدها، وتُوقِف \code{STALL:} الحلقات الجامحة بعد ثلاثة إخفاقات متطابقة.}
+  \label{fig:smithy-state}
+  \end{fullwidthblock}
+\end{figure}
+
+ثمّة تفصيل مهم في الحكم على اكتمال \code{quench}؛ إذ يتحقّق \code{smithy} من أمرين \emph{معاً}: تأشير كل مربّع في \file{tasks.md}، ووجود سجلّ أخضر لكل مهمة داخل \file{quench-log.md}. ولا يعرف \code{smithy} أن خطوة الإنهاء قد تمّت إلّا حين ينتهي \file{smithy-log.md} بسطر \code{FINISH:}.
+
+\section{التوقّفات الإلزامية الستّة}
+
+بين البوابات، يواصل \code{smithy} العمل دون توقّف. ولا يتوقّف إلّا عند هذه اللحظات الستّ:
+
+\begin{enumerate}
+  \item \textbf{خروج المرحلة:} يسأل قبل بدء المرحلة التالية (إلّا عند تفعيل \code{--auto-after-temper} بين \code{quench} النظيفة و\code{hone}).
+  \item \textbf{بلوغ سقف الجولات:} يتوقّف بعد 5 جولات في \code{temper} أو 3 في \code{hone}. ولا يعيد المحاولة تلقائياً أبداً.
+  \item \textbf{تغيير النطاق أثناء التنفيذ:} يتوقّف حين تقول «لنُضف أيضاً \en{X}» في منتصف \code{quench}.
+  \item \textbf{غموض المواصفة:} يتوقّف لتعديل \file{spec.md}/\file{tasks.md} قبل تعديل الاختبارات أو الشيفرة.
+  \item \textbf{تنبيه كاشف الانحراف:} يتوقّف إذا حذّر خطّاف ما قبل الإيداع (\en{pre-commit}) من تغيّر \file{src/**} دون \file{specs/**}.
+  \item \textbf{قاطع دائرة التعثّر (3 محاولات):} يتوقّف بعد ثلاث محاولات متتالية فاشلة متطابقة، ويسجّل \code{STALL: <stage> <reason>}، ويطلب مساعدتك.
+\end{enumerate}
+
+\section{الخيارات ومخارج الطوارئ}
+
+يعمل \code{smithy} على ميزة واحدة (\code{NNN}) في كل مرّة. استخدم هذه الخيارات عندما تحتاج إلى الاستئناف أو القفز أو التدقيق:
+
+\begin{table}[H]
+  \centering
+  \caption{خيارات \code{smithy} وما يُسجَّل في \file{smithy-log.md}.}
+  \label{tab:smithy-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small الخيار} & \textbf{\sffamily\small الوظيفة} & \textbf{\sffamily\small السطر المسجَّل} \\
+    \midrule
+    \code{--resume} & يقرأ القرص ويكمل من المرحلة الحالية. & \code{RESUME: detected stage=<x>} \\
+    \code{--start-from <stage>} & يبدأ من تلك المرحلة معتبراً ما قبلها مكتملاً. & \code{OVERRIDE: started from <stage>} \\
+    \code{--skip <stage>} & يتخطّى مرحلة واحدة ويسجّل فجوة الجودة جهراً. & \code{BYPASS: <stage> skipped ...} \\
+    \code{--auto-after-temper} & بعد اعتماد \code{temper} بـ \en{A++}، يشغّل \code{quench} $\leftarrow$ \code{hone} تلقائياً. & \code{AUTO: auto-after-temper enabled ...} \\
+    \code{--dry-run} & يطبع الخطة دون تعديل أي ملف. & \emph{(لا شيء)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[استخدم \code{--auto-after-temper} بعد الحصول على \en{A++} فقط]
+يتخطّى الخيار \code{--auto-after-temper} وقفةً واحدة فقط بين \code{quench} النظيفة و\code{hone}. ولا يتخطّى أبداً اعتماد بوابتَي \code{forge} و\code{anvil}، ولا اعتماد \code{temper} بتقييم \en{A++}. وتبقى جميع توقّفات الأمان (التوقّفات 2--6، ومنها \code{STALL:}) نشطةً.
+\end{warnbox}
+
+\section{التغييرات أثناء التنفيذ: \code{SCR-NNN} و\en{M0 Micro-Temper}}
+
+يكشف العمل الفعلي مفاجآت صغيرة أثناء \code{quench} أو \code{hone}. وبدلاً من إعادة تشغيل دورة \code{temper} كاملة من 3 جولات من أجل توضيح صغير، يمنحك \en{Damascus} مساراً مختصراً يُسمّى \textbf{\en{M0 Micro-Temper}}:
+
+\begin{enumerate}
+  \item أضف \textbf{سجلّ تغيير مواصفة (\code{SCR-NNN})} في أسفل \file{spec.md}. اذكر الحقول: \code{Trigger} و\mbox{\code{Changed FR/SC/Task}} و\code{Blast Radius}.
+  \item شغّل جولة \code{temper} واحدة محدودة النطاق تغطّي \code{SCR-NNN} ومتطلبات \en{FR} والمهام التي يمسّها فقط.
+  \item إذا لم يُثِر أيٌّ من النقّاد الثلاثة ملاحظة \code{BLOCKING}، فاعتمد \code{SCR-NNN} واستأنف العمل.
+  \item إذا أثار أي ناقد ملاحظة \code{BLOCKING} (أو تغيّرت المعمارية الأساسية)، فشغّل دورة \code{temper} كاملة.
+\end{enumerate}
+
+\mgnote{ملف \file{smithy-log.md} إلحاقي فقط. كل سطر \code{BYPASS:} أو \code{OVERRIDE:} أو \code{STALL:} يبقى مرئياً في أثر الميزة كي يرى الزملاء أين اتُّخِذت الاختصارات بالضبط.}
+
+\begin{summarybox}[ملخّص الفصل 9]
+\begin{itemize}
+  \item يقرأ \code{smithy} حالة القرص وحدها؛ ويصمد \code{smithy --resume} أمام الانهيارات وإعادة التشغيل.
+  \item يتوقّف عند ستّ لحظات محدَّدة، منها قاطع دائرة \code{STALL:} بعد 3 إخفاقات.
+  \item استخدم \code{--skip} بدلاً من الاختصارات الصامتة ليسجّل \file{smithy-log.md} التجاوز.
+  \item عالج تعديلات المواصفة الطفيفة أثناء التنفيذ عبر \code{SCR-NNN} وجولة \en{M0 Micro-Temper} واحدة.
+\end{itemize}
+\end{summarybox}

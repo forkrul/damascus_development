@@ -1,0 +1,112 @@
+% =============================================================================
+% الفصل 5 — المرحلة 2: anvil (ثلاثية المواصفة وتقسيم المهام)
+% =============================================================================
+\chapter{المرحلة 2: \chcode{anvil} --- الاستطلاع، والمواصفة، وتحجيم المهام}
+\label{ch:anvil}
+
+\begin{whybox}[لماذا هذه المرحلة مهمة]
+توضّح وثيقة \en{PRD} الجيدة \emph{ما} تريده، لكن الوكيل غير الموجَّه يظلّ يتعثّر حين يحوّلها إلى شيفرة؛ فهو يخترع مسارات ملفات، ويعدّل الملفات المحورية المشتركة بالتوازي، ويكتب فروقاً من 900 سطر يعجز الجميع عن مراجعتها. ترسي \code{anvil} التصميم على الشيفرة الفعلية في \code{HEAD} وتقطّع العمل إلى مهام صغيرة قابلة للمراجعة.
+\end{whybox}
+
+ابدأها عبر \code{/anvil} (الاسم البديل \code{/speckit-decomposition}) أو باعتماد بوابة \code{forge} داخل \code{smithy}. وهي تكتب ثلاثة ملفات داخل \file{specs/NNN-<slug>/}: \file{spec.md} و\file{plan.md} و\file{tasks.md}.
+
+\beat{القسم 1 من 6}{دورك مقابل دور الوكيل}
+
+\begin{jobsplit}
+  تحقّق من أنّ قسم \code{Recon \& Baseline} يعكس بنية مستودعك الفعلية. & يفحص الملفات والواجهات والملفات المحورية المشتركة في \code{HEAD} قبل الصياغة. \\
+  تحقّق من أنّ كل مهمة تقع دون نحو 400 سطر معدَّل. & ينتج \file{spec.md} ثم \file{plan.md} ثم \file{tasks.md} بترتيب صارم. \\
+  أكِّد أن مهام \tagP{} لا تمسّ الملف أو المحور المشترك نفسه أبداً. & يَسِمُ كل متطلب \en{FR} بالوسم \tagDELTA{} أو \tagINV{} ويربط كل مهمة عبر \code{Satisfies:} و\code{Gate:}. \\
+  عالج فوراً أي فجوة في \en{PRD} تكشفها \code{anvil}. & يتوقّف ويُصلح \en{PRD} أولاً بدلاً من إخفاء الفجوات داخل \file{spec.md}. \\
+\end{jobsplit}
+
+\beat{القسم 2 من 6}{الاستطلاع والترتيب والملفات الثلاثة}
+
+قبل كتابة سطر واحد من المواصفة، تنفّذ \code{anvil} خطوة \textbf{الاستطلاع وخطّ الأساس (\code{Recon \& Baseline})}. فتفحص الوحدات الفعلية عند \code{HEAD} لتطابق المسارات والحدود الواقع. وإذا نصّت وثيقة \en{PRD} على هدف سرعة أو حجم (مثل: «يضيف أقلّ من 100 ملّي ثانية عند المئين 95»)، تشغّل \code{anvil} أمر قياس خط الأساس وتُسجِّل نتيجته مباشرةً داخل \file{plan.md}.
+
+بعد ذلك، تكتب المُخرَجات الثلاثة بترتيب صارم؛ فعكس الترتيب يسرّب الافتراضات إلى المراحل اللاحقة:
+
+\begin{enumerate}
+  \item \file{spec.md}: قصص المستخدم، ومتطلبات \en{FR}، وثوابت \en{INV}، ومعايير نجاح \en{SC} قابلة للتفنيد.
+  \item \file{plan.md}: أقسام \en{REASONS} السبعة والمراحل المرتَّبة.
+  \item \file{tasks.md}: مهام \code{T001+} وقوائم ملفاتها وبواباتها.
+\end{enumerate}
+
+يحمل كل متطلب \en{FR} في مشروع قائم وسماً: \tagDELTA{} للسلوك الجديد الذي يجب أن يفشل اختباره عند تشغيله على \code{HEAD} في المرحلة الكهرمانية (\en{Amber})، أو \tagINV{} للسلوك القائم الذي يجب أن يبقى دون تغيير. ويُسمّي كل معيار \en{SC} فحصاً وطفرة أو بديلاً من سطر واحد يفنّده. وتسرد كل مهمة في \file{tasks.md} كل ملف تعدّله، وسطر \code{Satisfies:}، وشرطاً ملموساً في سطر \code{Gate:}.
+
+\mgnote{إذا كانت أوامر الشرطة المائلة (\en{slash commands}) في \en{GitHub} \code{spec-kit} (\code{/speckit.specify} و\code{.plan} و\code{.tasks}) مثبّتة، تستخدمها \code{anvil}. وإلّا ترجع تلقائياً إلى قوالب \file{vendor/spec-kit/templates/}.}
+
+\beat{القسم 3 من 6}{وسوم المهام وسقف 400 سطر}
+
+تبقى كل مهمة في \file{tasks.md} صغيرة بالقدر الكافي ليراجعها إنسان أو نموذج محلي بوضوح. السقف هو \textbf{نحو 400 سطر معدَّل} لكل مهمة؛ وأي مهمة أكبر تُقسَّم قبل دخول \code{temper}.
+
+\begin{table}[H]
+  \centering
+  \caption{وسوم المهام التي تضعها \code{anvil} في \file{tasks.md} وتأثيرها في \code{quench}.}
+  \label{tab:task-tags}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small الوسم} & \textbf{\sffamily\small المعنى والأثر اللاحق} \\
+    \midrule
+    \tagP{} & آمنة للتنفيذ المتوازي. ملفات منفصلة تماماً، بلا ملفات محورية مشتركة، وبلا اعتماد على مهمة أخرى غير مُنجَزة في المرحلة نفسها. تُنفَّذ في شجرة عمل \en{Git} مستقلة. \\
+    \tagUX{} & تغيير مرئي في المتصفح. يُفعِّل اختبارات \en{Playwright E2E} على \en{Chromium} و\en{Firefox} خلال \code{quench}. \\
+    \tagLIVE{} & تضيف المهمة أو تعدّل حدّ تشغيل فعلي (أمر \en{CLI}، خادم \en{HTTP/RPC}، خدمة خلفية، ترحيل قاعدة بيانات، ربط حاويات). يُفعِّل \code{damascus live-check}. \\
+    \tagREF{} & تعدّل المهمة شيفرة قائمة تحمل سلوكاً. تُكتَب أولاً اختبارات توصيف لتثبيت السلوك الحالي. \\
+    \tagINV{} & يجب أن تحافظ المهمة على السلوك القائم دون تغيير. يُتحقَّق منها باختبارات مرجعية ذهبية مجمّدة قبل التعديل. \\
+    \tagHARD{} & منطق دقيق أو حسابات أو هدف أداء. يتيح أوضاع التوليد والانتقاء، أو \code{autoresearch} المحدود، أو فحوص التحقق الرسمي المُختارة. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[الملفات المحورية المشتركة لا تحمل الوسم \tagP{} أبداً]
+لا تسمح لـ \code{anvil} بوسم مهمة بـ \tagP{} إذا كانت تعدّل ملفاً محورياً مشتركاً مثل ملف فهرسة وتصدير، أو مسجِّل مسارات، أو مخطط مشترك، أو ترحيل قاعدة بيانات، أو ملف قفل تبعيات، أو \file{conftest.py}، أو \file{install.sh}، أو \file{CHANGELOG.md}. اعزل ربط المحاور في مهمة إعداد أو دمج تسلسلية واحدة بدلاً من ذلك.
+\end{warnbox}
+
+\beat{القسم 4 من 6}{جولة تطبيقية: \code{001-cart-discount-codes}}
+
+حوّلت \code{anvil} وثيقة \en{PRD} الخاصة بمارا إلى ثلاث قصص مستخدم (\en{US1} تطبيق رمز، \en{US2} رفض الرموز المجهولة أو المنتهية، \en{US3} استخدام واحد لكل عميل)، وخمسة متطلبات \en{FR}، وثابتَي \en{INV}، وستّ مهام صغيرة:
+
+\begin{terminal}[title={مقتطف من examples/cart-discounts/specs/001-cart-discount-codes/tasks.md}]
+## Phase 1: Foundation
+- [ ] T001 [US1] Add DiscountCode and Redemption models + Alembic migration
+  - Files: models.py, alembic/versions/20260310_discount_codes.py, tests/unit/test_models.py
+  - Satisfies: FR-001, FR-004, INV-002
+
+## Phase 2: Core
+- [ ] T002 [P] [US1] Repository: case-insensitive lookup + redemption helpers
+- [ ] T003 [P] [US1] [HARD] Pure pricing function: integer minor-unit math, clamp
+- [ ] T004 [US1] [LIVE] FastAPI router: POST/DELETE /cart/{cart_id}/discount
+- [ ] T005 [US2] Expiry check against injected UTC clock
+- [ ] T006 [US3] Checkout hook: record Redemption in checkout transaction
+\end{terminal}
+
+لاحظ وضوح الحدود بين المهام: تعدّل \code{T002} و\code{T003} وحدتَين منفصلتَين تماماً، لذا تعمَلان بالتوازي بأمان. وتربط \code{T004} مسارات \en{HTTP} الحقيقية (\en{router})، فحملت \tagLIVE{}. وتراوح حجم المهام لاحقاً بين 74 و171 سطراً معدَّلاً --- أدنى بكثير من سقف 400 سطر.
+
+\beat{القسم 5 من 6}{عند البوابة: قراءة «يتطلّب قرارك»}
+
+\begin{gatebox}[قبل أن تكتب y عند بوابة anvil]
+\begin{itemize}
+  \item هل عدّلت \code{anvil} وثيقة \en{PRD} أثناء التقسيم؟ راجع تغييرات القاعدة الذهبية تلك أولاً.
+  \item هل يرتبط كل \code{FR-NNN} و\code{INV-NNN} بمهمة واحدة على الأقل؟
+  \item هل وُسِمت مهام حدود التشغيل بـ \tagLIVE{} ومهام المتصفح بـ \tagUX{}؟
+  \item هل تسرد كل مهمة \tagP{} ملفات منفصلة دون أي محور مشترك؟
+  \item هل تقع كل مهمة فعلياً ضمن سقف 400 سطر معدَّل؟
+  \item هل أُضيفت ملفات \file{spec.md} و\file{plan.md} و\file{tasks.md} إلى منطقة التجهيز أو أُودِعت في \en{Git}؟
+\end{itemize}
+\end{gatebox}
+
+\beat{القسم 6 من 6}{عندما تسوء الأمور}
+
+\begin{itemize}
+  \item \textbf{ترفض \code{anvil} البدء:} السبب في العادة قسم ناقص في \en{PRD} أو وسم \code{[ASSUMED]} غير محلول. عُد إلى \code{forge} وأكمله وأعد التشغيل.
+  \item \textbf{ظهور شيفرة أو شيفرة زائفة (\en{pseudocode}) داخل \file{plan.md}:} اعترض، واطلب من الوكيل إزالة الشيفرة؛ فالمواصفة تصف السلوك والحدود لا التنفيذ.
+  \item \textbf{مهمة من قبيل «ابنِ الواجهة الخلفية كاملةً»:} اطلب من \code{anvil} تقسيمها إلى مهام يُوصَف كلٌّ منها في جملة واحدة قبل الانتقال إلى \code{temper}.
+\end{itemize}
+
+\begin{summarybox}[ملخّص في دقيقة واحدة: anvil]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily المدخل} & ملف \file{.prd/NNN\_<slug>.md} مكتمل (دون بنود \code{[ASSUMED]} غير مؤكَّدة) \\
+  \textbf{\sffamily المخرج} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} \\
+  \textbf{\sffamily شرط البوابة} & تغطية كاملة لـ \en{FR/INV}، وسوم دقيقة، مجموعات \tagP{} منفصلة، مهام $\leq 400$ سطر \\
+  \textbf{\sffamily المرحلة التالية} & \code{temper} (الفصل~\ref{ch:temper}) \\
+\end{tabularx}
+\end{summarybox}

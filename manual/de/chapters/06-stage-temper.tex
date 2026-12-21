@@ -1,0 +1,127 @@
+% =============================================================================
+% Kapitel 6 — Phase 3: temper (Adversarielles Spec-Review)
+% =============================================================================
+\chapter{Phase 3: \chcode{temper} -- Spec-Fehler vor dem Code finden}
+\label{ch:temper}
+
+\begin{whybox}[Wozu diese Phase dient]
+Eine mehrdeutige Anforderung in Markdown zu klären, kostet einen Satz. Dieselbe Unschärfe erst nach Code, Migrationen und Tests zu reparieren, kostet eine Stunde Nacharbeit. \code{temper} setzt drei kritische Prüfer auf dein Spezifikations-Triplett an und gibt den Start zum Coden erst frei, wenn zwei Runden in Folge null blockierende Fehler finden.
+\end{whybox}
+
+Starte die Phase über \code{/temper} (Alias \code{/adversarial-review-loop}) oder bestätige das \code{anvil}-Gate. Die Schleife läuft komplett lokal mit den Subagenten deiner Sitzung (\code{temper-critic} und \code{review-judge}). Sie braucht weder API-Schlüssel noch Internetzugang -- in Kapitel~\ref{ch:customizing} erfährst du aber, wie du Kritikern bei Bedarf andere lokale oder Cloud-Modelle zuweist.
+
+\beat{Schritt 1 von 6}{Deine Aufgabe und die des Agenten}
+
+\begin{jobsplit}
+  Achte auf abgelehnte Befunde und offene \code{UNCONFIRMED}-Punkte. & Erstellt ein blindes \file{critic-bundle.md} ohne Rundennummer oder bisherige Noten. \\
+  Triff jede offene Entscheidung zur formalen Verifikation, die \code{critic-b} meldet. & Lässt drei parallele Kritiker (80\,\% Fokus + 20\,\% gemeinsamer Check) und einen blinden Richter laufen. \\
+  Entscheide, ob PRD oder Spec überarbeitet werden, falls \code{temper} das Limit von fünf Runden erreicht. & Arbeitet bestätigte \code{BLOCKING}-Befunde ein, hängt das Ergebnis an \file{review.md} an und wiederholt die Runde, bis A++ erreicht ist. \\
+\end{jobsplit}
+
+\beat{Schritt 2 von 6}{Aufbau einer adversariellen Runde}
+
+Jede Runde läuft in drei Schritten: \textbf{Aufheizen (Heat)}, \textbf{Bewerten (Adjudicate)} und \textbf{Abkühlen (Cool)}. Damascus entfernt bewusst Rundennummer und vorherige Note, bevor es die Kritiker aufruft. Sieht ein Kritiker „Runde 3, bisherige Note A+“, wird er höflich und winkt das Dokument durch. Blinde Kritiker bleiben wachsam.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=24mm, minimum height=12mm] (bundle) {\textbf{critic-bundle.md}\\{\tiny Triplett + letzter Diff}\\{\tiny (ohne Runde/Note)}};
+
+    \node[damBlueBox, right=8mm of bundle, yshift=11mm, minimum width=32mm] (ca) {\textbf{critic-a: Vollständigkeit}\\{\tiny Entities \& Ops neu herleiten}};
+    \node[damBlueBox, right=8mm of bundle, minimum width=32mm] (cb) {\textbf{critic-b: Machbarkeit}\\{\tiny Datenfluss voll nachzeichnen}};
+    \node[damBlueBox, right=8mm of bundle, yshift=-11mm, minimum width=32mm] (cc) {\textbf{critic-c: Testbarkeit}\\{\tiny Testgerüste + Gegenbeispiel}};
+
+    \node[damAmberBox, right=9mm of cb, minimum width=27mm, minimum height=18mm] (judge) {\textbf{review-judge}\\{\tiny (frisch, blind)}\\{\tiny deduplizieren · Scheinbefunde streichen}\\{\tiny Überlappung prüfen}\\{\tiny Runde benoten}};
+
+    \node[damBox, right=8mm of judge, minimum width=25mm, minimum height=12mm] (cool) {\textbf{Cool}\\{\tiny BLOCKING beheben}\\{\tiny in \file{review.md} protokollieren}};
+
+    \node[damGreenBox, below=9mm of cool, minimum width=28mm] (pass) {\textbf{A++ (Abschluss)}\\{\tiny 2 aufeinanderfolgende}\\{\tiny 0-BLOCKING-Runden}};
+
+    \draw[damArr] (bundle.east) |- (ca.west);
+    \draw[damArr] (bundle.east) -- (cb.west);
+    \draw[damArr] (bundle.east) |- (cc.west);
+    \draw[damArr] (ca.east) -| (judge.north);
+    \draw[damArr] (cb.east) -- (judge.west);
+    \draw[damArr] (cc.east) -| (judge.south);
+    \draw[damArr] (judge.east) -- (cool.west);
+    \draw[damGreenArr] (cool.south) -- node[right, font=\sffamily\tiny\color{damGreen}] {sauber $\times 2$} (pass.north);
+    \draw[damAmberArr, rounded corners=4pt] (cool.north) -- ++(0,9mm) -| node[pos=0.25, above, font=\sffamily\tiny\color{damAmber}] {nicht A++ und Runden $< 5$: sofort nächste Runde (Rotation bei A+$\to$A++)} (bundle.north);
+  \end{tikzpicture}%
+  }
+  \caption{Eine adversarielle Runde in \code{temper}. Kritiker müssen das Triplett widerlegen und Belege anhängen. Bloße Meinungen ohne Nachweis streicht der Richter.}
+  \label{fig:adversarial-round}
+  \end{fullwidthblock}
+\end{figure}
+
+Jeder Kritiker teilt seine Arbeit auf: 80\,\% auf die eigene Prüfperspektive und 20\,\% auf einen gemeinsamen Querschnittscheck (FR-zu-Task-Zuordnung und grobe Widersprüche). Diese 20\,\% Überlappung speisen eine statistische Sicherung:
+
+\begin{itemize}
+  \item \textbf{Pflichtnachweise:} Jeder Kritiker liefert nachprüfbare Arbeit mit. \code{critic-a} leitet Entities und Operations neu her. \code{critic-b} verfolgt einen kompletten Datenfluss. \code{critic-c} schreibt Testgerüste und eine Widerlegung je SC. Fehlt der Nachweis, verwirft der Richter den Befund.
+  \item \textbf{BLOCKING, NIT und UNCONFIRMED:} Ein \code{BLOCKING}-Befund zitiert die konkrete Rückfrage, die ein Entwickler sonst dem Autor stellen müsste. Ein \code{NIT}-Befund ist rein kosmetisch. Ein \code{UNCONFIRMED}-Punkt ist ein Verdacht, den der Kritiker noch nicht prüfen konnte; der Richter klärt ihn, verwirft ihn, nimmt ihn in die nächste Runde mit oder markiert ihn als offen für dich.
+  \item \textbf{Die Überlappungsgrenze:} Sei $D_B$ die Zahl eindeutiger \code{BLOCKING}-Befunde nach dem Deduplizieren und $m_B$ die Zahl jener, die mindestens zwei Kritiker unabhängig fanden. Gilt $D_B \geq 4$ und $m_B / D_B < 25\,\%$, finden die Kritiker lauter unzusammenhängende Fehler -- dann stecken vermutlich noch weitere in der Spec. Der Richter deckelt die Runde bei \textbf{B+}. Bei $D_B = 0$ deckeln vereinzelte \code{NIT}-Befunde die Runde nie.
+\end{itemize}
+
+\mgnote{Vor dem Bestätigungslauf nach einem \textbf{A+} wechselt Damascus das Kritikermodell oder lässt die Kritiker als Red Team antreten („geh davon aus, das Triplett versteckt noch einen Fehler“), ohne eine frühere Note zu verraten.}
+
+\beat{Schritt 3 von 6}{Die Notenskala und warum A++ zwei Durchgänge braucht}
+
+Eine einzelne saubere Runde bringt höchstens ein \textbf{A+}. Warum nicht sofort aufhören? Weil ein ruhiger Durchgang Glück sein kann. Für \textbf{A++} braucht es zwei Runden direkt hintereinander mit null \code{BLOCKING}-Befunden, null mitgeführten \code{UNCONFIRMED}-Punkten und ohne Überlappungsdeckel.
+
+\begin{table}[H]
+  \centering
+  \caption{Die Notenskala von \code{temper}.}
+  \label{tab:temper-ladder}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Note} & \textbf{\sffamily\small Bedeutung} \\
+    \midrule
+    \textbf{F / D} & Widersprüchlich, unzusammenhängend oder ohne erkennbare Kernabsicht. \\
+    \textbf{C / B} & Vage oder schwer testbar; bei der Umsetzung müsste geraten werden. \\
+    \textbf{B+} & Insgesamt solide oder wegen der Überlappungsgrenze gedeckelt ($D_B \geq 4$, $m_B/D_B < 25\,\%$). \\
+    \textbf{A} & Klar und nachverfolgbar, mit einigen verbliebenen Lücken oder blockierenden Punkten. \\
+    \textbf{A+} & Sauberer Durchgang 1 von 2: null \code{BLOCKING}-Befunde, belastbare SCs. \\
+    \textbf{A++} & Sauberer Durchgang 2 von 2: Ausgangs-Gate offen. Bereit für \code{quench}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\beat{Schritt 4 von 6}{Praxisbeispiel: \code{001-cart-discount-codes}}
+
+So verliefen die drei Runden in \file{review.md} bei Maras Feature:
+
+\begin{itemize}
+  \item \textbf{Runde 1 (A):} Drei \code{BLOCKING}-Befunde deckten tatsächliche Lücken auf. \code{FR-002} hatte das kaufmännische Runden aus dem PRD verloren (151,5 $\to$ 152). \code{FR-003} ließ offen, ob \code{expires\_at == now} noch gültig oder schon abgelaufen ist (festgelegt auf \code{expires\_at <= now}). \code{T006} ließ den Checkout-Dateipfad und das Doppel-Einlösungs-Gate weg. Ein Vorschlag -- ein Redis-Cache -- wurde als YAGNI \emph{abgelehnt} und mit Begründung protokolliert, damit Runde 2 ihn nicht erneut vorbringt.
+  \item \textbf{Runde 2 (A+):} Null \code{BLOCKING}-Befunde. Zwei \code{NIT}-Befunde (ein Rate-Limit-FR und eine Test-Umbenennung) strich der Richter als außerhalb des Scopes bzw.\ kosmetisch. Sauberer Durchgang 1 von 2.
+  \item \textbf{Runde 3 (A++):} Null \code{BLOCKING}-Befunde, null \code{NIT}-Befunde. Die Kritiker testeten vier Angriffswinkel (Gast-Warenkörbe, geänderte Zwischensummen, gelöschte Codes, Prozentwert 0) und fanden keine Lücke in der Spec. Übergang zu \code{quench}.
+\end{itemize}
+
+\beat{Schritt 5 von 6}{Am Gate: „Entscheidung nötig“ prüfen}
+
+\begin{gatebox}[Bevor du am temper-Gate y eingibst]
+\begin{itemize}
+  \item Endet \file{review.md} mit \textbf{A++} (zwei aufeinanderfolgende 0-BLOCKING-Runden)?
+  \item Lies jeden \textbf{abgelehnten Befund}. Teilst du die Begründung, warum er verworfen wurde?
+  \item Prüfe jeden als \textbf{offen} protokollierten \code{UNCONFIRMED}-Punkt. Kannst du ihn selbst klären?
+  \item Falls die Spec Nebenläufigkeit oder Protokolle ohne \code{Formal verification:}-Eintrag enthält, triff die Wahl jetzt.
+  \item Falls \code{assay} eingerichtet ist, wirf einen Blick auf die angehängte P50-Zeit- und Kostenschätzung.
+\end{itemize}
+\end{gatebox}
+
+\beat{Schritt 6 von 6}{Wenn es hakt}
+
+\begin{warnbox}[Keine Schleife über Runde 5 hinaus]
+\code{temper} stoppt nach höchstens \textbf{fünf Runden}. Steht dann noch kein A++, liegt es fast nie an den Kritikern, sondern an einem unscharfen PRD oder einer überladenen Spec. Geh zurück zu \code{anvil} oder \code{forge}, vereinfache den Kernentwurf und starte \code{temper} neu.
+\end{warnbox}
+
+Taucht in der Kritikerausgabe jemals \code{> rule-auditor fallback} auf, brich die Runde ab. Dann hat \code{damascus agent-run --backend auto} kein aktives Modell gefunden und nur einfache Regex-Checks ausgeführt. Starte die Runde mit einem echten Subagenten oder Modell neu, bevor du sie zählst.
+
+\begin{summarybox}[Kurzüberblick (1 Minute): temper]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Eingabe} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} (gestagt/committet) \\
+  \textbf{\sffamily Ausgabe} & Fortlaufend ergänztes \file{review.md} (nur anhängen), das mit \textbf{A++} endet (max.\ 5 Runden) \\
+  \textbf{\sffamily Gate-Regel} & Zwei 0-BLOCKING-Runden in Folge, keine offenen mitgeführten \code{UNCONFIRMED}-Punkte, kein B+-Deckel \\
+  \textbf{\sffamily Nächste Phase} & \code{quench} (Kapitel~\ref{ch:quench}) \\
+\end{tabularx}
+\end{summarybox}

@@ -1,0 +1,112 @@
+% =============================================================================
+% Chapitre 5 — Phase 2 : anvil (Triplet de spec & découpage des tâches)
+% =============================================================================
+\chapter{Phase 2~: \chcode{anvil} --- état des lieux, spécification et découpage}
+\label{ch:anvil}
+
+\begin{whybox}[L'enjeu de cette phase]
+Un bon PRD explique \emph{ce que} vous voulez. Un agent livré à lui-même trébuche pourtant lorsqu'il le transforme en code~: il invente des chemins de fichiers, modifie des fichiers pivots en parallèle et produit des diffs de 900 lignes impossibles à relire. \code{anvil} ancre la conception dans l'état réel du code sur \code{HEAD} et découpe le travail en petites tâches vérifiables.
+\end{whybox}
+
+Lancez-le avec \code{/anvil} (alias \code{/speckit-decomposition}) ou approuvez le jalon \code{forge} dans \code{smithy}. Il écrit trois fichiers sous \file{specs/NNN-<slug>/}~: \file{spec.md}, \file{plan.md} et \file{tasks.md}.
+
+\beat{Point 1 sur 6}{Votre rôle et celui de l'agent}
+
+\begin{jobsplit}
+  Vérifier que l'état des lieux et la mesure de référence (\code{Recon \& Baseline}) reflètent l'arborescence réelle du dépôt. & Inspecter les fichiers cibles, interfaces et pivots partagés sur \code{HEAD} avant de rédiger. \\
+  Vérifier qu'aucune tâche ne dépasse environ 400 lignes modifiées. & Produire \file{spec.md}, puis \file{plan.md}, puis \file{tasks.md} dans cet ordre strict. \\
+  Confirmer que les tâches \tagP{} ne touchent jamais le même fichier ni un pivot partagé. & Étiqueter chaque FR en \tagDELTA{} ou \tagINV{} et relier chaque tâche via \code{Satisfies:} et \code{Gate:}. \\
+  Répondre immédiatement aux lacunes du PRD détectées par \code{anvil}. & S'arrêter et corriger d'abord le PRD au lieu de masquer les manques dans \file{spec.md}. \\
+\end{jobsplit}
+
+\beat{Point 2 sur 6}{État des lieux, ordre strict et trois fichiers}
+
+Avant d'écrire une ligne de spécification, \code{anvil} exécute l'étape d'état des lieux et de mesure de référence (\code{Recon \& Baseline}). Il inspecte les vrais modules tels qu'ils sont sur \code{HEAD} pour que chemins et frontières correspondent à la réalité. Quand le PRD fixe un objectif de vitesse ou de taille (par exemple «~ajoute moins de 100\,ms au 95\textsuperscript{e} centile (p95)~»), \code{anvil} mesure la valeur de référence et consigne directement dans \file{plan.md} la commande utilisée.
+
+Ensuite, il rédige les trois artefacts dans un ordre strict. Procéder dans un autre ordre propagerait des suppositions vers l'aval~:
+
+\begin{enumerate}
+  \item Écrire \file{spec.md} avec les récits utilisateur (\emph{user stories}), les exigences fonctionnelles (FR), les invariants (INV) et les critères de succès (SC) réfutables.
+  \item Écrire \file{plan.md} avec les sept sections REASONS et les phases ordonnées.
+  \item Écrire \file{tasks.md} avec les tâches \code{T001+}, leurs listes de fichiers et leurs critères de jalon.
+\end{enumerate}
+
+Chaque FR portant sur du code existant reçoit, dans \file{spec.md}, une étiquette~: \tagDELTA{} pour un nouveau comportement, dont le test doit échouer sur \code{HEAD} en phase ambre, ou \tagINV{} pour un comportement existant à préserver. Chaque SC précise une vérification ainsi qu'une mutation ou une doublure d'une seule ligne capable de le réfuter. Chaque tâche dans \file{tasks.md} énumère tous les fichiers modifiés, une ligne \code{Satisfies:} et une ligne \code{Gate:} concrète.
+
+\mgnote{Si les commandes slash \code{/speckit.specify}, \code{.plan} et \code{.tasks} de \code{spec-kit} (GitHub) sont installées, \code{anvil} les utilise. Sinon, il se replie automatiquement sur \file{vendor/spec-kit/templates/}.}
+
+\beat{Point 3 sur 6}{Étiquettes de tâches et budget de 400 lignes}
+
+Chaque tâche de \file{tasks.md} reste suffisamment petite pour qu'un relecteur --- humain ou modèle local --- l'examine sereinement. Le plafond est fixé à \textbf{environ 400 lignes modifiées} par tâche. Tout ce qui dépasse est découpé avant \code{temper}.
+
+\begin{table}[H]
+  \centering
+  \caption{Étiquettes attribuées par \code{anvil} dans \file{tasks.md} et leurs effets dans \code{quench}.}
+  \label{tab:task-tags}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Étiquette} & \textbf{\sffamily\small Signification et effet en aval} \\
+    \midrule
+    \tagP{} & Parallélisable sans risque. Fichiers disjoints, aucun pivot partagé, aucune dépendance envers une autre tâche non cochée de la même phase. S'exécute dans son propre arbre de travail Git (\emph{worktree}). \\
+    \tagUX{} & Changement visible dans le navigateur. Déclenche les tests E2E Playwright sous Chromium et Firefox pendant \code{quench}. \\
+    \tagLIVE{} & Ajoute ou modifie une interface d'exécution réelle (CLI, serveur HTTP/RPC, démon, migration de base de données, conteneur). Déclenche \code{damascus live-check}. \\
+    \tagREF{} & Modifie du code existant porteur de comportement. Écrire d'abord des tests de caractérisation pour figer l'existant. \\
+    \tagINV{} & Doit préserver le comportement actuel à l'identique. Vérifier avec des tests de référence (\emph{golden master}) verrouillés avant toute modification. \\
+    \tagHARD{} & Logique délicate, mathématiques ou cible de performance. Autorise l'échantillonnage avec sélection, \code{autoresearch} borné ou les preuves formelles choisies. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Les pivots partagés ne portent jamais \tagP{}]
+Ne laissez jamais \code{anvil} marquer une tâche \tagP{} si elle modifie un fichier pivot partagé tel qu'un fichier de réexportation (\emph{barrel/index}), un registre de routes, un schéma partagé, une migration de base de données, un fichier de verrouillage, \file{conftest.py}, \file{install.sh} ou \file{CHANGELOG.md}. Isolez plutôt ce câblage dans une tâche séquentielle de préparation ou de raccordement.
+\end{warnbox}
+
+\beat{Point 4 sur 6}{Parcours guidé~: \code{001-cart-discount-codes}}
+
+\code{anvil} a transformé le PRD de Mara en trois récits utilisateur (US1~: appliquer un code~; US2~: rejeter les codes inconnus ou expirés~; US3~: usage unique par client), cinq FR, deux INV et six petites tâches~:
+
+\begin{terminal}[title={Extrait de examples/cart-discounts/specs/001-cart-discount-codes/tasks.md}]
+## Phase 1: Foundation
+- [ ] T001 [US1] Add DiscountCode and Redemption models + Alembic migration
+  - Files: models.py, alembic/versions/20260310_discount_codes.py, tests/unit/test_models.py
+  - Satisfies: FR-001, FR-004, INV-002
+
+## Phase 2: Core
+- [ ] T002 [P] [US1] Repository: case-insensitive lookup + redemption helpers
+- [ ] T003 [P] [US1] [HARD] Pure pricing function: integer minor-unit math, clamp
+- [ ] T004 [US1] [LIVE] FastAPI router: POST/DELETE /cart/{cart_id}/discount
+- [ ] T005 [US2] Expiry check against injected UTC clock
+- [ ] T006 [US3] Checkout hook: record Redemption in checkout transaction
+\end{terminal}
+
+Notez la netteté de ce découpage. \code{T002} et \code{T003} touchent des modules totalement distincts~: elles peuvent donc s'exécuter sans risque en parallèle. \code{T004} branche le vrai routeur HTTP~: elle porte l'étiquette \tagLIVE{}. Chaque tâche a ensuite représenté entre 74 et 171 lignes modifiées --- bien en dessous de 400.
+
+\beat{Point 5 sur 6}{Au jalon~: lire «~Votre décision est requise~»}
+
+\begin{gatebox}[Avant de saisir y au jalon anvil]
+\begin{itemize}
+  \item \code{anvil} a-t-il modifié le PRD pendant le découpage~? Relisez en priorité ces modifications dictées par la règle d'or.
+  \item Chaque \code{FR-NNN} et chaque \code{INV-NNN} pointent-ils vers au moins une tâche~?
+  \item Les tâches à interface d'exécution réelle portent-elles \tagLIVE{} et les tâches liées au navigateur \tagUX{}~?
+  \item Chaque tâche \tagP{} liste-t-elle des fichiers disjoints sans aucun pivot partagé~?
+  \item Chaque tâche tient-elle, de façon réaliste, en moins de 400 lignes modifiées~?
+  \item Les fichiers \file{spec.md}, \file{plan.md} et \file{tasks.md} sont-ils indexés ou validés~?
+\end{itemize}
+\end{gatebox}
+
+\beat{Point 6 sur 6}{Quand tout ne se passe pas comme prévu}
+
+\begin{itemize}
+  \item \textbf{\code{anvil} refuse de démarrer~:} le plus souvent, une section du PRD manque ou un marqueur \code{[ASSUMED]} n'est pas résolu. Revenez à \code{forge}, terminez-le et relancez.
+  \item \textbf{Du code ou du pseudo-code apparaît dans \file{plan.md}~:} recadrez. Demandez à l'agent de retirer le code~; une spécification décrit le comportement et les frontières, pas l'implémentation.
+  \item \textbf{Une tâche ressemble à «~construire tout le backend~»~:} demandez à \code{anvil} de la découper en tâches tenant en une phrase avant de passer à \code{temper}.
+\end{itemize}
+
+\begin{summarybox}[L'essentiel en une minute~: anvil]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Entrée} & \file{.prd/NNN\_<slug>.md} complet (aucun \code{[ASSUMED]} non confirmé) \\
+  \textbf{\sffamily Sortie} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} \\
+  \textbf{\sffamily Règle de jalon} & Couverture FR/INV complète, étiquettes fidèles, ensembles \tagP{} disjoints, tâches $\leq 400$ lignes \\
+  \textbf{\sffamily Phase suivante} & \code{temper} (chapitre~\ref{ch:temper}) \\
+\end{tabularx}
+\end{summarybox}

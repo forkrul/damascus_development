@@ -1,0 +1,54 @@
+% =============================================================================
+% Anhang A — Artefakt-Übersicht
+% =============================================================================
+\chapter{Artefakt-Übersicht}
+\label{app:artifacts}
+
+Der gesamte Zustand von Damascus liegt in gewöhnlichen Dateien. Tabelle~\ref{tab:artifact-map} listet jeden Pfad auf, der dir in einem Consumer-Repository begegnet.
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.02}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{56mm} L{20mm} L{24mm} L{14mm} L{44mm}@{}}
+  \caption{Vollständige Übersicht aller Damascus-Artefakte in einem Consumer-Repository.}
+  \label{tab:artifact-map} \\
+  \toprule
+  \textbf{\sffamily\footnotesize Pfad} & \textbf{\sffamily\footnotesize Geschrieben von} & \textbf{\sffamily\footnotesize Gelesen von} & \textbf{\sffamily\footnotesize Committen?} & \textbf{\sffamily\footnotesize Zweck} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize Pfad} & \textbf{\sffamily\footnotesize Geschrieben von} & \textbf{\sffamily\footnotesize Gelesen von} & \textbf{\sffamily\footnotesize Committen?} & \textbf{\sffamily\footnotesize Zweck} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \scriptsize\ttfamily .prd/NNN\_<slug>.md & \footnotesize\code{forge} & \footnotesize\code{anvil}, \code{smithy} & \footnotesize Ja & \footnotesize REASONS-PRD und grobe Idee. \\
+  \scriptsize\ttfamily specs/NNN/spec.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{hone} & \footnotesize Ja & \footnotesize Stories, FRs, INVs, SCs, \code{SCR-NNN}. \\
+  \scriptsize\ttfamily specs/NNN/plan.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{hone} & \footnotesize Ja & \footnotesize REASONS-Canvas, Baselines, Phasen. \\
+  \scriptsize\ttfamily specs/NNN/tasks.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{smithy} & \footnotesize Ja & \footnotesize \code{T001+}-Tasks, Tags, Dateien, Gates. \\
+  \scriptsize\ttfamily specs/NNN/critic-bundle.md & \footnotesize\code{temper} & \footnotesize\code{temper-critic} & \footnotesize Opt. & \footnotesize Blindes Runden-Bundle (ohne Noten). \\
+  \scriptsize\ttfamily specs/NNN/review.md & \footnotesize\code{temper} & \footnotesize\code{quench}, \code{smithy} & \footnotesize Ja & \footnotesize Spec-Review-Verlauf bis A++. \\
+  \scriptsize\ttfamily specs/NNN/quench-log.md & \footnotesize\code{quench} & \footnotesize\code{hone}, \code{smithy} & \footnotesize Ja & \footnotesize Rot/Amber/Grün-Log und Waiver. \\
+  \scriptsize\ttfamily specs/NNN/live-checks.json & \footnotesize\code{quench} & \footnotesize\code{live-check} & \footnotesize Ja & \footnotesize Positiv-/Negativ-Sonden (\tagLIVE{}). \\
+  \scriptsize\ttfamily specs/NNN/live-qa-report.json & \footnotesize\code{live-check} & \footnotesize\code{hone} (\code{critic-a}) & \footnotesize Ja & \footnotesize Protokoll echter Prozessproben. \\
+  \scriptsize\ttfamily specs/NNN/autoresearch-<T>.tsv & \footnotesize\code{labcoat} & \footnotesize\code{quench}, Mensch & \footnotesize Ja & \footnotesize \tagHARD{}-Metrikprotokoll. \\
+  \scriptsize\ttfamily specs/NNN/diff-bundle.md & \footnotesize\code{hone} & \footnotesize\code{hone-critic} & \footnotesize Opt. & \footnotesize Blindes Diff-Bundle je Einheit. \\
+  \scriptsize\ttfamily specs/NNN/cases.json & \footnotesize\code{hone} & \footnotesize\code{revert-proof} & \footnotesize Ja & \footnotesize Fix-Commit und zugehörige Tests. \\
+  \scriptsize\ttfamily specs/NNN/revert-proof-report.json & \footnotesize\code{revert-proof} & \footnotesize\code{proof-coverage} & \footnotesize Ja & \footnotesize RED/GREEN/INCONCLUSIVE-Ergebnisse. \\
+  \scriptsize\ttfamily specs/NNN/code-review.md & \footnotesize\code{hone} & \footnotesize\code{smithy}, Mensch & \footnotesize Ja & \footnotesize Diff-Review-Verlauf bis A++. \\
+  \scriptsize\ttfamily specs/NNN/smithy-log.md & \footnotesize\code{smithy} & \footnotesize\code{smithy}, Mensch & \footnotesize Ja & \footnotesize Stopps, Resumes, Bypasses, \code{FINISH:}. \\
+  \scriptsize\ttfamily specs/NNN/cost-estimate.md & \footnotesize\code{assay} & \footnotesize Mensch, \code{smithy} & \footnotesize Opt. & \footnotesize P25/P50/P80-Schätzung (optional). \\
+  \scriptsize\ttfamily tests/features/<slug>.feature & \footnotesize\code{quench} & \footnotesize\code{bdd-check}, Runner & \footnotesize Ja & \footnotesize Gebundene Gherkin-Szenarien. \\
+  \scriptsize\ttfamily tests/e2e/<slug>.spec.ts & \footnotesize\code{quench} & \footnotesize Playwright & \footnotesize Ja & \footnotesize Browser-E2E-Tests (\tagUX{}). \\
+  \scriptsize\ttfamily .damascus/locks/amber-tests.sha256.json & \footnotesize\code{test-lock} & \footnotesize\code{test-lock}, \code{hook-guard} & \footnotesize Nein & \footnotesize Aktives Amber-SHA-256-Manifest. \\
+  \scriptsize\ttfamily .damascus/addenda/<stage>.md & \footnotesize Mensch & \footnotesize jeweilige Phase & \footnotesize Ja & \footnotesize Dauerhafte Regeln oder \code{critic-d}. \\
+  \scriptsize\ttfamily .damascus/experience.md & \footnotesize\code{smithy} & \footnotesize alle Phasen & \footnotesize Ja & \footnotesize Auslöser-Lektionen ($\leq 25$). \\
+  \scriptsize\ttfamily .damascus/models.conf & \footnotesize Mensch & \footnotesize\code{agent-run} & \footnotesize Team & \footnotesize Loopback-sicheres Rollen-Routing. \\
+  \scriptsize\ttfamily \textasciitilde/.config/damascus/pricing.json & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize Nie & \footnotesize Lokale Preisliste (\code{0600}). \\
+  \scriptsize\ttfamily \textasciitilde/.cache/damascus/costing.db & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize Nie & \footnotesize Lokale PR-/Token-DB (\code{0600}). \\
+\end{longtable}
+\endgroup
+{\sffamily\scriptsize\color{damSlateMuted}Hinweis: \code{NNN} steht unter \file{specs/} stellvertretend für \code{NNN-<slug>}.\par}

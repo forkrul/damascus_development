@@ -1,0 +1,75 @@
+% =============================================================================
+% Apéndice B — Hoja de referencia de CLI y puertas
+% =============================================================================
+\chapter{Hoja de referencia de CLI y puertas}
+\label{app:cli}
+
+Desde la raíz de tu repositorio, ejecuta todos estos comandos mediante el instalador (\code{install.sh <cmd>} dentro de \file{vendor/damascus/}). Dentro del propio repositorio de Damascus, usa \code{./install.sh}. Todos los scripts de puerta emplean solo la biblioteca estándar de Python 3.9+ y aceptan \code{--help}.
+
+\section{Opciones del instalador (\chcode{install.sh})}
+
+\begin{tabularx}{\linewidth}{@{}L{40mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Comando} & \textbf{\sffamily\small Acción} \\
+  \midrule
+  \code{install.sh [--install]} & Enlaza habilidades, agentes y habilidades KEEP de superpowers en los entornos activos. \\
+  \code{install.sh --all-harnesses} & También crea \file{.agents/} y \file{.gemini/}, y enlaza en esas carpetas. \\
+  \code{install.sh --verify} & Audita el estado de los enlaces; termina con código \code{1} si alguno necesita reparación. \\
+  \code{install.sh --dry-run} & Muestra las acciones previstas sin tocar el disco. \\
+  \code{install.sh --uninstall} & Retira únicamente los enlaces simbólicos que apuntan a \file{vendor/damascus}. \\
+  \code{install.sh --print-root} & Muestra la ruta raíz canónica de Damascus y termina. \\
+  \bottomrule
+\end{tabularx}
+
+\section{Puertas automatizadas y utilidades}
+
+\begin{fullwidthblock}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{62mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Subcomando} & \textbf{\sffamily\small Uso habitual} & \textbf{\sffamily\small Comportamiento y códigos de salida} \\
+  \midrule
+  \code{agent-run} & \code{--probe} o \code{--role critic-a --input-file bundle.md} [\code{--no-fallback}] [\code{--allow-remote}] & Ejecuta un modelo local o una CLI y elimina cabeceras de identidad. Con \code{--no-fallback}, termina con código \code{3} si no encuentra ningún modelo. \\
+  \code{test-lock} & \code{lock --task T001 [--path f]} \newline \code{verify [--allow-new]} \newline \code{unlock --reason "SCR-001"} & Registra los hashes SHA-256 en Ámbar (congelación); termina con código \code{1} si se edita o borra un archivo congelado. \\
+  \code{bdd-check} & \code{[--feature-dir tests/features]} & Termina con código \code{1} si algún \file{.feature} carece de escenario o vinculación ejecutable. \\
+  \code{revert-proof} & \code{--cases cases.json --report-out out.json} [\code{--allow-shell}] [\code{--timeout 180}] & Revierte archivos de producción del arreglo en un \emph{worktree} aislado; termina con código \code{0} solo si la prueba pasa a \textbf{RED}. \\
+  \code{proof-coverage} & \code{--base-ref SHA --fix-ref HEAD --report out.json} [\code{--exempt-glob pat}] & Termina con código \code{1} si algún archivo de producción modificado carece de una prueba RED. \\
+  \code{live-check} & \code{--manifest live-checks.json --report-out live-qa-report.json} & Lanza sondas de proceso real/loopback; exige $\geq 1$ sonda positiva y $\geq 1$ negativa por superficie. \\
+  \code{hook-guard} & Registrado como hook \code{PreToolUse} en \code{Edit|Write} & Termina con código \code{2} para bloquear ediciones en \file{vendor/damascus/}, \file{.damascus/locks/} o pruebas congeladas. \\
+  \code{upgrade-consumers} & \code{--scan-dir ~/src --check} o \code{--repo path} [\code{--dry-run}] [\code{--json}] & Audita o vuelve a enlazar repos consumidores según su propio submódulo fijado. \\
+  \code{eval} & \code{./install.sh eval} [\code{--live-llm --backend b}] [\code{--check-corpus}] & Comando para colaboradores que puntúa el propio Damascus (\code{J\_damascus} $\geq 95$). \\
+  \bottomrule
+\end{tabularx}
+\end{fullwidthblock}
+
+\section{CLI opcional de \chcode{assay}}
+
+Invócala así (también está enlazada en \file{.agents/} y \file{.gemini/}):
+\begin{terminal}
+python3 .claude/skills/assay/scripts/assay_cli.py <subcmd>
+\end{terminal}
+
+\begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Subcomando} & \textbf{\sffamily\small Acción} \\
+  \midrule
+  \code{pricing init} & Crea el archivo editable \file{\textasciitilde/.config/damascus/pricing.json} (\code{0600}). \\
+  \code{sync --org ORG --logs} & Recopila fechas de PR en GitHub y tokens locales en \file{costing.db}. \\
+  \code{estimate <path>} & Estima un PRD o una tríada A++ sin conexión (añade \code{--write-report} o \code{--if-configured}). \\
+  \code{churn [--repo-dir .]} & Muestra rondas limpias frente a retrabajo, exenciones, atascos (\code{STALL:}) y reparto real de tokens. \\
+  \code{status} & Muestra el estado de calibración y las rutas de BD/configuración (\code{--format text|json}). \\
+  \bottomrule
+\end{tabularx}
+
+\section{Opciones de \code{smithy}}
+
+\begin{tabularx}{\linewidth}{@{}L{38mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Opción} & \textbf{\sffamily\small Efecto} \\
+  \midrule
+  \code{smithy --resume} & Detecta la fase actual a partir del disco y continúa. \\
+  \code{smithy --start-from <s>} & Arranca en la fase \code{<s>} anotando \code{OVERRIDE:}. \\
+  \code{smithy --skip <s>} & Omite la fase \code{<s>} anotando \code{BYPASS:}. \\
+  \code{smithy --auto-after-temper} & Ejecuta \code{quench} $\to$ \code{hone} sin pausa tras aprobar A++. \\
+  \code{smithy --dry-run} & Muestra la siguiente acción prevista sin tocar el disco. \\
+  \bottomrule
+\end{tabularx}

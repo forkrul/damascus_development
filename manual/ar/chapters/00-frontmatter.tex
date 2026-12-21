@@ -1,0 +1,145 @@
+% =============================================================================
+% التمهيد: الغلاف / صفحة العنوان + مخطط المسار + دليل القراءة
+% =============================================================================
+
+\newgeometry{margin=20mm}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{3mm}
+
+  % الشريط العلوي مع البيانات الوصفية
+  {\sffamily\footnotesize\bfseries\color{damPlanBlue}\en{DAMASCUS\enspace\textbar\enspace STRUCTURED PROMPT-DRIVEN DEVELOPMENT (SPDD)}}%
+  \hfill
+  {\sffamily\footnotesize\color{damSlateMuted}\en{MANUAL v0.0.1}}
+  \par\vspace{2mm}
+  {\color{damSteel}\hrule height 1.2pt}
+
+  \vspace*{9mm}
+
+  % العنوان الرئيسي
+  \begin{flushright}
+  {\sffamily\bfseries\fontsize{34}{44}\selectfont\color{damInk}دليل مستخدم\\ \en{Damascus}\par}
+  \vspace{4mm}
+  {\sffamily\Large\color{damSteel}دليل عملي للمطوّرين لإدارة وكلاء البرمجة\\بالذكاء الاصطناعي من الفكرة حتى دمج الشيفرة\par}
+
+  \vspace{5mm}
+  {\color{damAmber}\rule{42mm}{2pt}}
+  \end{flushright}
+  \vspace{6mm}
+
+  % مخطط خط العمل المرئي
+  \begin{center}
+    \includegraphics[width=0.92\textwidth]{assets/pipeline-map.png}
+  \end{center}
+  \vspace{2mm}
+  {\centering\sffamily\scriptsize\color{damSlateMuted}%
+  المراحل الخمس المُقيَّدة ببوابات في \en{Damascus}: \code{forge} و\code{anvil} و\code{temper} و\code{quench} و\code{hone}، بإدارة \code{smithy}.\par}
+
+  \vfill
+
+  % شريط البيانات السفلي
+  {\color{damRule}\hrule height 0.6pt}
+  \vspace{4mm}
+  \begin{tabularx}{\textwidth}{@{}L{50mm} L{54mm} Y@{}}
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}الجمهور المستهدف}\newline
+    {\sffamily\small المطوّرون الذين يديرون وكلاء الذكاء الاصطناعي} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}المثال التطبيقي}\newline
+    {\sffamily\small \code{examples/cart-discounts/}} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}نسخة المصدر المرجعية}\newline
+    {\sffamily\small \en{Damascus v0.2.0 (0cf10ee)}\newline ديسمبر 2026}
+  \end{tabularx}
+  \vspace{2mm}
+\end{titlepage}
+\restoregeometry
+
+% --- صفحة البيانات / عن هذا الدليل ------------------------------------------
+\thispagestyle{empty}
+\vspace*{12mm}
+{\sffamily\bfseries\large\color{damInk}عن هذا الدليل}\par
+\vspace{2mm}
+{\color{damRule}\hrule height 0.6pt}
+\vspace{4mm}
+
+يعلّمك هذا الكتاب كيفية توجيه وكلاء البرمجة بالذكاء الاصطناعي باستخدام \en{Damascus}. ولا يتناول كيفية تطوير \en{Damascus} نفسه؛ فتلك مهمّة دليل المساهمين في المستودع (\file{AGENTS.md}) ومرجع \en{Sphinx} (\file{docs/}).
+
+هذا هو الإصدار \code{0.0.1} من الدليل. كل أمر، وخيار، ومسار مُخرَج، ومثال في هذه الصفحات مأخوذ مباشرةً من إصدار \en{Damascus} رقم \code{v0.2.0} (الإيداع \code{0cf10ee}). والمثال التطبيقي الممتد عبر الجزأين الأول والثاني هو الأثر الحقيقي للميزة \code{001-cart-discount-codes} المُرفَق ضمن \file{examples/cart-discounts/}.
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}اصطلاحات الكتابة}\par
+\vspace{2mm}
+\begin{tabularx}{\linewidth}{@{}L{36mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small الرمز} & \textbf{\sffamily\small المعنى} \\
+  \midrule
+  \code{smithy --resume} & أمر أو خيار تكتبه في الطرفية أو المحادثة. \\
+  \file{specs/NNN-slug/} & مسار ملف أو مجلد داخل مستودعك. \\
+  \tagP{} \tagLIVE{} \tagHARD{} & وسوم مهام تكتبها مرحلة \code{anvil} داخل \file{tasks.md}. \\
+  \textcolor{damPlanBlue}{\faCompass}\enspace الصندوق الأزرق & سبب وجود المرحلة، ونمط الإخفاق الذي تمنعه. \\
+  \textcolor{damAmber}{\faClipboardCheck}\enspace الصندوق الكهرماني & قائمة تحقّق تراجعها بنفسك قبل أن تكتب \code{y}. \\
+  \textcolor{damRed}{\faExclamationTriangle}\enspace الصندوق الأحمر & تحذير يستدعي إيقاف خط العمل فوراً، أو تنبيه إلى فخّ شائع. \\
+  \textcolor{damGreen}{\faCheckCircle}\enspace الصندوق الأخضر & ملخّص في دقيقة واحدة للمدخلات والمخرجات والخطوة التالية. \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}ما تحتاجه قبل القراءة}\par
+\begin{itemize}
+  \item إلمام جيّد بفروع \en{Git} والإيداعات (\en{commits}) والوحدات الفرعية (\en{submodules}).
+  \item منصّة تشغيل لوكيل برمجة بالذكاء الاصطناعي مثل \en{Claude Code} أو \en{Gemini CLI} أو \en{OpenCode}.
+  \item \en{Git 2.13} أو أحدث، و\en{Bash 3.2} أو أحدث، و\en{Python 3.9} أو أحدث.
+\end{itemize}
+
+\vfill
+{\sffamily\scriptsize\color{damSlateMuted}%
+يُوزَّع \en{Damascus} بموجب ترخيص \en{MIT}. وتحتفظ الوحدات الفرعية المُضمَّنة (\code{obra/superpowers} عند \code{v7.0.2} و\code{github/spec-kit} عند \code{v1.5.0}) بتراخيصها الأصلية.\par}
+
+\clearpage
+
+% --- كيف تقرأ هذا الدليل (موجِّه من صفحة واحدة) ------------------------------
+\chapter*{كيف تقرأ هذا الدليل}
+\addcontentsline{toc}{chapter}{كيف تقرأ هذا الدليل}
+
+لست بحاجة إلى قراءة هذا الدليل من الدفّة إلى الدفّة في يومك الأول. استعن بالجدول التالي للانتقال مباشرةً إلى الفصول التي تطابق مهمّتك اليوم.
+
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}L{32mm} L{23mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize هدفك} & \textbf{\sffamily\footnotesize اقرأ} & \textbf{\sffamily\footnotesize ما ستتعلّمه} \\
+  \midrule
+  أول مرّة مع \en{Damascus} & الفصول \en{1--3} & لماذا يفشل الوكلاء غير الموجَّهين، وكيف تثبّت \code{vendor/damascus}، وكيف تتدفّق ميزة واحدة من الفكرة إلى طلب الدمج. \\
+  تنفيذ ميزة الآن & الفصول \en{4--8} & ما الذي تنجزه كل مرحلة، وما أهميتها، وما الذي تفحصه قبل اعتماد كل بوابة. \\
+  التوجيه أثناء التنفيذ & الفصل 9 & كيف يتعقّب \code{smithy} الحالة على القرص، ومتى يتوقّف، وكيف تتعامل مع تغيّرات النطاق. \\
+  إعداد مستودع لفريق & الفصل 10 & كيف تضيف ملحقات المراحل، وتوجّه النماذج المحلية، وتفعّل \code{hook-guard}، وتشغّل \code{assay}. \\
+  معالجة خط عمل متعثّر & الفصل 11 & حلول حالات التعثّر، وإثباتات \code{INCONCLUSIVE}، وأخطاء الأقفال، والترقيات الآمنة. \\
+  مرجع سريع & الملاحق \en{A--C} & كل مسار مُخرَج، وكل خيار في سطر الأوامر، وبطاقة اعتماد البوابات في صفحة واحدة. \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2mm}
+\begin{whybox}[القاعدة الواحدة التي يقوم عليها الكتاب كلّه]
+يتبع \en{Damascus} \textbf{القاعدة الذهبية لـ \en{SPDD}}: عندما يختلف الواقع عن الموجِّه، أصلِح الموجِّه قبل الشيفرة. وكل بوابة في هذا الدليل تضمن أن تروي مواصفاتك المكتوبة واختباراتك وشيفرتك القصة نفسها.
+\end{whybox}
+
+\vspace{2mm}
+\begin{fullwidthblock}
+{\sffamily\bfseries\footnotesize\color{damSteel}نظرة سريعة: المراحل الخمس}\par
+\vspace{1mm}
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{@{}L{12mm} L{18mm} L{42mm} L{42mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize المرحلة} & \textbf{\sffamily\footnotesize الاسم} & \textbf{\sffamily\footnotesize المُخرَج} & \textbf{\sffamily\footnotesize الحماية الأساسية} & \textbf{\sffamily\footnotesize البوابة البشرية} \\
+  \midrule
+  1 & \code{forge} & \file{.prd/NNN\_slug.md} & تمنع النطاق الضبابي & تأكيد أقسام \en{REASONS} السبعة \\
+  2 & \code{anvil} & \file{spec/plan/tasks.md} & تمنع الفروق المتشابكة & التحقق من الوسوم ومهام $\leq 400$ سطر \\
+  3 & \code{temper} & \file{review.md} & تكشف أخطاء المواصفة مبكراً & انتظار جولتين نظيفتين (\en{A++}) \\
+  4 & \code{quench} & اختبارات وشيفرة و\file{quench-log.md} & تجمّد الاختبارات في المرحلة الكهرمانية & مراجعة الإعفاءات والفحص الحيّ \\
+  5 & \code{hone} & \file{code-review.md} & تُثبت كل إصلاح على حدة & تأكيد \en{A++} والانتقال إلى خطوة الإنهاء \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+\end{fullwidthblock}

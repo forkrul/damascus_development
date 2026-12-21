@@ -1,0 +1,110 @@
+% =============================================================================
+% Chapter 9 — Working with smithy day to day
+% =============================================================================
+\chapter{日々の \chcode{smithy} 運用}
+\label{ch:smithy}
+
+\code{smithy}（別名 \code{/spdd-pipeline}）はパイプラインのステートレスな進行役です。セッション間の記憶を一切持ちません。起動するたびに \file{.prd/} と \file{specs/NNN-<slug>/} を読み込み、次のステージを判定し、実行し、ゲートで停止します。
+
+\section{ディスク駆動のステートマシン}
+
+図~\ref{fig:smithy-state}は、\code{smithy} がディスク上のファイルだけから次の行動をどう決めるかを示しています。成果物を手動で編集しても、ターミナルを閉じても、別のマシンに移っても、\code{smithy --resume} は正しい位置から再開できます。
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=6mm and 7mm]
+    % Row 1: Five gated stages
+    \node[damBox, minimum width=22mm, minimum height=10mm] (s0) {PRD未作成\\{\tiny \file{.prd/NNN\_*.md}}};
+    \node[damBlueBox, right=8mm of s0, minimum width=22mm, minimum height=10mm] (s1) {\textbf{forge}\\{\tiny 7項目ある？}};
+    \node[damBlueBox, right=8mm of s1, minimum width=22mm, minimum height=10mm] (s2) {\textbf{anvil}\\{\tiny 仕様三点セット？}};
+    \node[damAmberBox, right=8mm of s2, minimum width=22mm, minimum height=10mm] (s3) {\textbf{temper}\\{\tiny A++？}};
+    \node[damAmberBox, right=8mm of s3, minimum width=23mm, minimum height=10mm] (s4) {\textbf{quench}\\{\tiny 全件緑？}};
+    \node[damGreenBox, right=8mm of s4, minimum width=22mm, minimum height=10mm] (s5) {\textbf{hone}\\{\tiny A++？}};
+
+    % Row 2: Post-A++ Finish & PR handoff (ample vertical clearance)
+    \node[damGreenBox, below=8mm of s5, minimum width=22mm, minimum height=9.5mm] (fin) {\textbf{Finish}\\{\tiny \code{FINISH:} 行}};
+    \node[damStage, left=10mm of fin, fill=damTableAlt, draw=damSteel, minimum width=30mm, minimum height=9.5mm] (pr) {PR引き継ぎ\\{\tiny finishing-a-branch}};
+
+    \draw[damArr] (s0) -- (s1);
+    \draw[damArr] (s1) -- node[above=1pt, font=\sffamily\tiny] {ゲート} (s2);
+    \draw[damArr] (s2) -- node[above=1pt, font=\sffamily\tiny] {ゲート} (s3);
+    \draw[damArr] (s3) -- node[above=1pt, font=\sffamily\tiny] {ゲート} (s4);
+    \draw[damArr] (s4) -- node[above=1pt, font=\sffamily\tiny] {ゲート*} (s5);
+    \draw[damArr] (s5) -- node[right=2pt, font=\sffamily\tiny] {ゲート} (fin);
+    \draw[damGreenArr] (fin) -- (pr);
+
+    % Row 3: Six mandatory halts banner placed cleanly BELOW Row 2
+    \coordinate (haltsMid) at ($(s0.west |- pr.south)!0.5!(s5.east |- pr.south) + (0,-7mm)$);
+    \node[damBox, anchor=north, text width=156mm, align=left, inner sep=4.5pt,
+      font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts) at (haltsMid)
+      {\textbf{\color{damAmber}6つの必須停止条件：}(1) ステージ終了（*\code{--auto-after-temper} 使用時のクリーンな \code{quench} 直後を除く）、(2) ラウンド上限（\code{temper} 5回・\code{hone} 3回）、(3) 実装途中のスコープ変更、(4) 仕様の曖昧さ、(5) ドリフト検知の発動、(6) 3連続 \code{STALL:} サーキットブレーカー};
+  \end{tikzpicture}%
+  }
+  \caption{\code{smithy} のステートレス判定グラフ。遷移はすべてディスク上の成果物だけを見て決まります。同じ失敗が3回続くと \code{STALL:} が暴走ループを止めます。}
+  \label{fig:smithy-state}
+  \end{fullwidthblock}
+\end{figure}
+
+\code{quench} の完了判定には、重要な点が1つあります。\code{smithy} は \file{tasks.md} の全チェックボックスが埋まっていることと、\file{quench-log.md} に各タスクの緑記録があることの\emph{両方}を確認します。また、Finishステップの完了は、\file{smithy-log.md} の末尾に \code{FINISH:} 行があるかで判定します。
+
+\section{6つの必須停止条件}
+
+ゲート間では \code{smithy} は止まらずに進みます。停止するのは次の6つの場面だけです。
+
+\begin{enumerate}
+  \item \textbf{ステージ終了：}次ステージを始める前に確認する（クリーンな \code{quench} と \code{hone} の間で \code{--auto-after-temper} が有効な場合を除く）。
+  \item \textbf{ラウンド上限到達：}\code{temper} の5ラウンドまたは \code{hone} の3ラウンドで止まる。自動リトライはしない。
+  \item \textbf{実装途中のスコープ変更：}\code{quench} の途中で「ついでにXも足そう」という要望が出たら止まる。
+  \item \textbf{仕様の曖昧さ：}テストやコードより先に \file{spec.md}/\file{tasks.md} を直すため止まる。
+  \item \textbf{ドリフト検知の発動：}\file{specs/**} を変更せずに \file{src/**} だけが変更されたことをpre-commitフックが警告したら止まる。
+  \item \textbf{停滞サーキットブレーカー（3ストライク）：}同じ失敗が3回連続したら \code{STALL: <stage> <reason>} を記録して止まり、人間に助けを求める。
+\end{enumerate}
+
+\section{フラグと回避手段}
+
+\code{smithy} は一度に1つの機能（\code{NNN}）を扱います。再開・ジャンプ・監査には表~\ref{tab:smithy-flags}のフラグを使います。
+
+\begin{table}[H]
+  \centering
+  \caption{\code{smithy} のフラグと \file{smithy-log.md} に残る記録}
+  \label{tab:smithy-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{39mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small フラグ} & \textbf{\sffamily\small 動作} & \textbf{\sffamily\small ログ記録} \\
+    \midrule
+    \code{--resume} & ディスクを読み、現在のステージから再開する。 & \code{RESUME: detected stage=<x>} \\
+    \code{--start-from <stage>} & 指定ステージより前を完了扱いにし、指定ステージから開始する。 & \code{OVERRIDE: started from <stage>} \\
+    \code{--skip <stage>} & 1ステージを飛ばし、QAギャップを明示的に記録する。 & \code{BYPASS: <stage> skipped ...} \\
+    \code{--auto-after-temper} & \code{temper} のA++承認後、\code{quench} $\to$ \code{hone} を無人で回す。 & \code{AUTO: auto-after-temper enabled ...} \\
+    \code{--dry-run} & ファイルを編集せず予定だけ表示する。 & \emph{（なし）} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[\code{--auto-after-temper} はA++確定後だけ使う]
+\code{--auto-after-temper} が省くのは、クリーンな \code{quench} と \code{hone} の間の1回の一時停止だけです。\code{forge}・\code{anvil} のゲート承認と \code{temper} のA++承認は決してスキップしません。\code{STALL:} を含む安全停止（条件2〜6）もすべて有効なままです。
+\end{warnbox}
+
+\section{途中の小変更：SCR-NNN と M0 Micro-Temper}
+
+実際の作業では、\code{quench} や \code{hone} の途中で小さな見落としが見つかることがあります。些細な明確化のためにフル \code{temper}（3ラウンド）をやり直さずに済むよう、Damascusには\textbf{M0 Micro-Temper}という軽量な変更手続きが用意されています。
+
+\begin{enumerate}
+  \item \file{spec.md} の末尾に\textbf{仕様変更記録（\code{SCR-NNN}）}を追加し、\code{Trigger}・\code{Changed FR/SC/Task}・\code{Blast Radius} を書く。
+  \item \code{SCR-NNN} と関係するFR・タスクだけを対象に、限定的な \code{temper} を1ラウンド実行する。
+  \item 3名の批評家の誰からも \code{BLOCKING} が出なければ、\code{SCR-NNN} を承認して作業を再開する。
+  \item 1件でも \code{BLOCKING} が出た場合（または中核設計が変わる場合）は、フル \code{temper} を回す。
+\end{enumerate}
+
+\mgnote{\file{smithy-log.md} は追記専用です。\code{BYPASS:}・\code{OVERRIDE:}・\code{STALL:} は記録に残り続けるため、どこで近道をしたかチーム全員が確認できます。}
+
+\begin{summarybox}[第9章のまとめ]
+\begin{itemize}
+  \item \code{smithy} はディスク上の状態だけを読むため、\code{smithy --resume} はクラッシュや再起動に強い。
+  \item 3連続 \code{STALL:} を含む6つの必須停止条件を持つ。
+  \item 黙って近道せず、\code{--skip} を使って \file{smithy-log.md} にバイパスを記録する。
+  \item 途中の小さな仕様調整は、\code{SCR-NNN} と1ラウンドのM0 Micro-Temperで扱う。
+\end{itemize}
+\end{summarybox}

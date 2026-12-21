@@ -1,0 +1,119 @@
+% =============================================================================
+% Chapitre 8 — Phase 5 : hone et l'étape Finish
+% =============================================================================
+\chapter{Phase 5~: \chcode{hone} et l'étape Finish}
+\label{ch:hone}
+
+\begin{whybox}[L'enjeu de cette phase]
+Des tests verts prouvent que le code fait ce que vérifient les tests. Ils ne détectent ni une dépendance d'authentification oubliée, ni un test qui abuse des simulacres, ni un correctif hâtif écrit en fin de longue session. \code{hone} braque le même jury de trois critiques en aveugle sur votre diff validé et exige la preuve mécanique que le test associé à chaque correctif échoue sans ce correctif.
+\end{whybox}
+
+Lancez-le avec \code{/hone} (alias \code{/code-review-loop}) ou approuvez le jalon \code{quench}. Il écrit \file{specs/NNN-<slug>/code-review.md}. Une fois \code{hone} parvenu à \textbf{A++}, \code{smithy} exécute Finish et passe la main à votre flux de PR.
+
+\beat{Point 1 sur 6}{Votre rôle et celui de l'agent}
+
+\begin{jobsplit}
+  Lire les constats rejetés, les NIT différés et tout point \code{UNCONFIRMED} resté ouvert. & Regrouper les commits en unités de revue de 400 lignes modifiées au maximum. \\
+  Confirmer que \code{revert-proof} et \code{proof-coverage} ont réussi sur chaque correctif. & Pour chaque unité, exécuter trois agents \code{hone-critic} en parallèle et un \code{review-judge} travaillant en aveugle. \\
+  Approuver toute nouvelle leçon ajoutée à \file{.damascus/experience.md}. & Relire, au tour suivant, chaque correctif apporté au tour précédent avant d'accorder A++. \\
+\end{jobsplit}
+
+\beat{Point 2 sur 6}{Unités de revue et trois angles d'analyse du code}
+
+La précision d'un relecteur chute fortement au-delà d'environ 400 lignes modifiées (en particulier avec des modèles locaux dotés d'un contexte de 8\,k à 32\,k jetons). \code{hone} regroupe les tâches consécutives de \file{quench-log.md} en unités ne dépassant pas 400 lignes environ. Si une tâche dépasse à elle seule 400 lignes, \code{hone} la découpe par commit et consigne une remarque à l'intention d'\code{anvil}.
+
+Chaque unité est confiée à trois sous-agents \code{hone-critic} en parallèle (80\,\% angle dédié, 20\,\% vérification d'exactitude commune), qui lisent uniquement le dossier de revue en aveugle \file{diff-bundle.md}~:
+
+\begin{table}[H]
+  \centering
+  \caption{Les trois angles de critique de \code{hone} et leurs preuves obligatoires.}
+  \label{tab:hone-lenses}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Angle de critique} & \textbf{\sffamily\small Artefact obligatoire et déclencheur de BLOCKING} \\
+    \midrule
+    \textbf{Conformité} (\code{critic-a}) & Double trace par FR/INV~: \emph{\file{fichier:ligne} en production} + \emph{assertion de test réfutatrice \file{fichier:ligne}}. Signale les traces incomplètes, les tests faussement verts ou les tâches \tagLIVE{} sans \file{live-qa-report.json} concluant. \\
+    \textbf{Sécurité} (\code{critic-b}) & Parcours de la source au point d'utilisation (\emph{source-to-sink}) pour chaque donnée externe~: validation, authentification, injection, secrets, fuites d'informations dans les messages d'erreur, nouvelles dépendances, caractères Unicode invisibles et modifications hors périmètre d'\file{AGENTS.md}, de \file{.damascus/} ou de la CI. \\
+    \textbf{Simplicité} (\code{critic-c}) & Liste concrète de suppressions ou de simplifications (code mort, surcouches inutiles, duplications), ou liste vide accompagnée d'une justification. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Les tests faussement verts sont toujours BLOCKING]
+\code{critic-a} signale quatre défauts de test, reproduction à l'appui~:
+\begin{itemize}
+  \item Un système testé remplacé par un simulacre (\emph{mock}).
+  \item Un test sans assertion ou tautologique (comme \code{assert True}).
+  \item Un test de propriété \code{INV-NNN} ignoré ou affaibli.
+  \item Un test E2E qui se contente de vérifier qu'un élément existe, ou une tâche \tagLIVE{} dépourvue de \file{live-qa-report.json}.
+\end{itemize}
+\end{warnbox}
+
+\beat{Point 3 sur 6}{Prouver chaque correctif~: \code{revert-proof} et \code{proof-coverage}}
+
+Le commit correctif écrit pendant une revue est souvent le changement le plus risqué d'une branche. Il est produit tard, sous pression, par le même agent qui a introduit le bug. Dans l'exécution de Damascus à l'origine de cette règle, quatre des six constats bloquants du tour 3 étaient des régressions introduites aux tours 1 et 2 --- dont trois fuites d'identifiants --- alors que la suite de tests restait verte.
+
+Deux règles mécaniques coupent court à ce schéma~:
+
+\begin{enumerate}
+  \item Exécuter \code{damascus revert-proof} sur un manifeste \file{cases.json}.
+  \item Exécuter \code{damascus proof-coverage} sur chaque fichier de production modifié.
+\end{enumerate}
+
+Pour chaque cas, \code{revert-proof} récupère le correctif dans un arbre de travail jetable et confirme que le test passe. Il annule ensuite uniquement les modifications des fichiers de production. Le test garant doit passer à \textbf{RED}, et non à \textbf{GREEN} ni à \textbf{INCONCLUSIVE} (erreur d'import). \code{proof-coverage} échoue ensuite si un seul fichier de production modifié est dépourvu de preuve RED vérifiée.
+
+\begin{terminal}[title={Vérifier mécaniquement un commit correctif de hone}]
+damascus revert-proof --cases specs/001-x/cases.json \
+  --report-out specs/001-x/revert-proof-report.json
+
+damascus proof-coverage --base-ref <round-base-sha> --fix-ref HEAD \
+  --report specs/001-x/revert-proof-report.json
+\end{terminal}
+
+Il vous revient en outre de faire respecter deux règles~: \textbf{remesurer dans les deux sens} dès qu'un correctif déplace un seuil (comme un masque ou un contrôle de permission), et veiller à ce que le tour $N+1$ relise les commits correctifs du tour $N$. Un tour propre ne cautionne jamais de correctifs non relus.
+
+\mgnote{Un correctif ne modifie jamais silencieusement un test verrouillé. Si un nouveau test doit être ajouté à un fichier figé en phase ambre, suivez la règle d'or~: mettez d'abord à jour \file{tasks.md}, lancez \code{test-lock unlock}, ajoutez le test puis reverrouillez.}
+
+\beat{Point 4 sur 6}{Parcours guidé~: \code{001-cart-discount-codes}}
+
+\code{hone} a regroupé les six tâches de Mara en trois unités~: \textbf{U1} (\code{T001}+\code{T002}, 246 lignes), \textbf{U2} (\code{T003}+\code{T004}+\code{T005}, 393 lignes) et \textbf{U3} (\code{T006}, 127 lignes).
+
+\begin{itemize}
+  \item \textbf{Tour 1 (C)~:} \code{security\#1} a débusqué un vrai bug. La route \code{DELETE /cart/\{id\}/discount} ne comportait pas la vérification \code{require\_cart\_owner} présente sur \code{POST}. N'importe quel client connecté pouvait effacer la remise d'un autre client. Tous les tests existants utilisaient la session du propriétaire~: la suite restait donc verte sans détecter le problème.
+  \item \textbf{Le correctif~:} la tâche \code{T004} de \file{tasks.md} a d'abord été complétée par un critère imposant de refuser l'accès depuis une session tierce. \code{tdd-test-generator} a déverrouillé le fichier sous \code{AMBER-AMEND}, ajouté le test (\code{test\_fr005\_...}), vérifié qu'il échouait bien en phase ambre (\code{expected 404, got 204}) puis reverrouillé. Le commit correctif \code{7c2e41d} a déplacé le contrôle au niveau du routeur (+2/\ensuremath{-}1 lignes). \code{revert-proof} a renvoyé \code{[PASS:RED]} et \code{proof-coverage} a atteint 100\,\%. Désormais, le propriétaire obtient \code{204}/\code{200} et la session tierce, \code{404}.
+  \item \textbf{Tour 2 (A+)~:} un point \code{UNCONFIRMED} reporté (fuite d'information par canal temporel sur le code) a été tranché par une mesure sur 1\,000 requêtes par cas (code valide, code invalide), avec des médianes de \textbf{2,1\,ms} et \textbf{2,1\,ms}. Point écarté. Les trois unités incluaient \code{7c2e41d} et ont obtenu leur premier tour propre (1 sur 2).
+  \item \textbf{Tour 3 (A++)~:} zéro constat, zéro NIT. Chaque unité a obtenu son second tour propre (2 sur 2). Passage à Finish.
+\end{itemize}
+
+\beat{Point 5 sur 6}{L'étape Finish (après A++)}
+
+Avant de passer le relais à \code{finishing-a-development-branch} (classée KEEP) pour ouvrir votre PR, \code{smithy} exécute quatre tâches de clôture~:
+
+\begin{enumerate}
+  \item Synchroniser \file{plan.md} avec toute refactorisation, puis mettre à jour \file{README.md} (si le changement est visible pour l'utilisateur) et \file{CHANGELOG.md} sous \code{[Unreleased]}.
+  \item Exécuter la compétence \code{atlas} sur le périmètre de la fonctionnalité \code{NNN}, si elle est installée. Sinon, passer cette étape sans le signaler.
+  \item Ajouter au maximum une leçon étayée par des preuves dans \file{.damascus/experience.md}, et la mentionner sous «~Votre décision est requise~».
+  \item Ajouter une ligne \code{FINISH:} dans \file{smithy-log.md} afin que les futurs appels \code{smithy --resume} sachent la fonctionnalité terminée.
+\end{enumerate}
+
+\beat{Point 6 sur 6}{Au jalon et quand tout dérape}
+
+\begin{gatebox}[Avant de saisir y au jalon hone]
+\begin{itemize}
+  \item Chaque unité se conclut-elle par \textbf{A++} (deux tours consécutifs à 0 BLOCKING), avec les correctifs du tour $N$ relus au tour $N+1$~?
+  \item \code{damascus revert-proof} a-t-il renvoyé RED et \code{proof-coverage} 100\,\% sur chaque correctif~?
+  \item Relisez tous les constats rejetés, les NIT différés et toute nouvelle entrée dans \file{.damascus/experience.md}.
+  \item Vérifiez qu'aucune modification non demandée d'\file{AGENTS.md} ou de \file{.damascus/} ne s'est glissée dans le diff.
+\end{itemize}
+\end{gatebox}
+
+\textbf{Plafond de trois tours~:} si \code{hone} n'atteint pas A++ au bout de trois tours, il s'arrête et vous soumet le problème. Cela traduit habituellement une spécification insuffisamment précise (retour à \code{temper}) ou une tâche trop grosse (retour à \code{anvil}).
+
+\begin{summarybox}[L'essentiel en une minute~: hone et Finish]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Entrée} & Diff vert validé + \file{quench-log.md} issus de \code{quench} \\
+  \textbf{\sffamily Sortie} & \file{code-review.md} (A++), rapport revert-proof, documentation à jour, ligne \code{FINISH:} \\
+  \textbf{\sffamily Règle de jalon} & Chaque unité $\leq 400$ lignes en A++, \code{proof-coverage} 100\,\%, documentation synchronisée \\
+  \textbf{\sffamily Étape suivante} & Ouvrir la PR via \code{finishing-a-development-branch} (après passage de l'intégration continue locale) \\
+\end{tabularx}
+\end{summarybox}

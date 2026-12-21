@@ -1,0 +1,112 @@
+% =============================================================================
+% Kapitel 5 — Phase 2: anvil (Spezifikations-Triplett & Task-Zerlegung)
+% =============================================================================
+\chapter{Phase 2: \chcode{anvil} -- Bestandsaufnahme, Spec und Task-Zuschnitt}
+\label{ch:anvil}
+
+\begin{whybox}[Wozu diese Phase dient]
+Ein gutes PRD beschreibt, \emph{was} du willst. Ein ungesteuerter Agent stolpert trotzdem bei der Übersetzung in Code: Er erfindet Dateipfade, ändert gemeinsame Schnittstellendateien parallel und produziert 900-Zeilen-Diffs, die niemand mehr sauber prüfen kann. \code{anvil} verankert den Entwurf im echten \code{HEAD}-Code und schneidet die Arbeit in kleine, gut prüfbare Tasks.
+\end{whybox}
+
+Starte die Phase über \code{/anvil} (Alias \code{/speckit-decomposition}) oder bestätige das \code{forge}-Gate in \code{smithy}. Das Ergebnis sind drei Dateien unter \file{specs/NNN-<slug>/}: \file{spec.md}, \file{plan.md} und \file{tasks.md}.
+
+\beat{Schritt 1 von 6}{Deine Aufgabe und die des Agenten}
+
+\begin{jobsplit}
+  Prüfe, ob \code{Recon \& Baseline} den tatsächlichen Aufbau deines Repos widerspiegelt. & Prüft Zieldateien, Schnittstellen und zentrale Dateien (Shared Hubs) in \code{HEAD}, bevor er entwirft. \\
+  Achte darauf, dass jeder Task unter etwa 400 geänderten Zeilen bleibt. & Erstellt \file{spec.md}, dann \file{plan.md}, dann \file{tasks.md} in strikter Reihenfolge. \\
+  Bestätige, dass \tagP{}-Tasks niemals dieselbe Datei oder einen Shared Hub anfassen. & Kennzeichnet jedes FR mit \tagDELTA{} oder \tagINV{} und verknüpft jeden Task über \code{Satisfies:} und \code{Gate:}. \\
+  Schließe PRD-Lücken, die \code{anvil} aufdeckt, sofort. & Korrigiert zuerst das PRD, statt Lücken stillschweigend in \file{spec.md} zu stopfen. \\
+\end{jobsplit}
+
+\beat{Schritt 2 von 6}{Bestandsaufnahme, Reihenfolge und die drei Dateien}
+
+Bevor \code{anvil} eine einzige Zeile Spezifikation schreibt, läuft \textbf{Recon \& Baseline}. Es schaut sich die vorhandenen Module in \code{HEAD} an, damit Pfade und Grenzen zur Realität passen. Nennt das PRD ein Performance- oder Größenziel (etwa „unter 100\,ms p95 Zusatzlatenz“), misst \code{anvil} den Ausgangswert und hält den genauen Messbefehl direkt in \file{plan.md} fest.
+
+Danach schreibt es die drei Artefakte in fester Reihenfolge. Wer die Reihenfolge umdreht, schleust ungeprüfte Annahmen in die nachgelagerten Dateien ein:
+
+\begin{enumerate}
+  \item \file{spec.md} schreiben: User Stories, FRs, INVs und falsifizierbare SCs.
+  \item \file{plan.md} schreiben: die sieben REASONS-Abschnitte und geordnete Phasen.
+  \item \file{tasks.md} schreiben: Tasks ab \code{T001}, Dateilisten und Gates.
+\end{enumerate}
+
+Jedes FR in \file{spec.md}, das bestehenden Code berührt, trägt ein Tag: \tagDELTA{} für neues Verhalten, das in Amber gegen \code{HEAD} fehlschlagen muss, oder \tagINV{} für bestehendes Verhalten, das unverändert bleiben muss. Jedes SC nennt sowohl die Prüfung als auch eine einzeilige Mutation oder einen Stub, der sie widerlegen würde. Jeder Task in \file{tasks.md} listet alle betroffenen Dateien, eine \code{Satisfies:}-Zeile und eine konkrete \code{Gate:}-Zeile auf.
+
+\mgnote{Sind GitHub-\code{spec-kit}-Slash-Befehle (\code{/speckit.specify}, \code{.plan}, \code{.tasks}) installiert, nutzt \code{anvil} sie. Andernfalls greift es automatisch auf \file{vendor/spec-kit/templates/} zurück.}
+
+\beat{Schritt 3 von 6}{Task-Tags und das 400-Zeilen-Budget}
+
+Jeder Task in \file{tasks.md} bleibt klein genug, damit ein Prüfer -- Mensch oder lokales Modell -- ihn sauber überblickt. Die Obergrenze liegt bei \textbf{etwa 400 geänderten Zeilen} je Task. Alles Größere wird vor \code{temper} weiter aufgeteilt.
+
+\begin{table}[H]
+  \centering
+  \caption{Task-Tags, die \code{anvil} in \file{tasks.md} setzt, und ihre Wirkung in \code{quench}.}
+  \label{tab:task-tags}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Tag} & \textbf{\sffamily\small Bedeutung und nachgelagerte Wirkung} \\
+    \midrule
+    \tagP{} & Parallelisierbar. Getrennte Dateien, keine Shared Hubs, keine Abhängigkeit von einem anderen offenen Task derselben Phase. Läuft im eigenen Git-Worktree. \\
+    \tagUX{} & Browser-relevante Änderung. Löst in \code{quench} Playwright-E2E-Tests in Chromium und Firefox aus. \\
+    \tagLIVE{} & Legt eine echte Laufzeitgrenze an oder ändert sie (CLI, HTTP/RPC-Server, Daemon, DB-Migration, Container). Löst \code{damascus live-check} aus. \\
+    \tagREF{} & Ändert bestehenden Code mit Fachlogik. Zuerst Charakterisierungstests schreiben, um das aktuelle Verhalten festzunageln. \\
+    \tagINV{} & Muss bestehendes Verhalten unverändert erhalten. Vor den Änderungen mit eingefrorenen Golden-Master-Tests absichern. \\
+    \tagHARD{} & Knifflige Logik, Mathematik oder Performance-Ziel. Schaltet Sample-and-Select, begrenztes \code{autoresearch} oder gewählte formale Modellprüfungen frei. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Shared Hubs dürfen niemals \tagP{} tragen]
+Lass \code{anvil} keinen Task mit \tagP{} markieren, der eine zentrale Datei anfasst -- etwa Barrel-/Index-Dateien, Router-Registrierungen, gemeinsame Schemas, DB-Migrationen, Lockfiles, \file{conftest.py}, \file{install.sh} oder \file{CHANGELOG.md}. Lagere solche Verdrahtung stattdessen in einen einzelnen sequenziellen Vorbereitungs- oder Zusammenführungs-Task aus.
+\end{warnbox}
+
+\beat{Schritt 4 von 6}{Praxisbeispiel: \code{001-cart-discount-codes}}
+
+\code{anvil} übersetzte Maras PRD in drei User Stories (US1 Code anwenden, US2 unbekannte/abgelaufene Codes abweisen, US3 Einmalnutzung pro Kunde), fünf FRs, zwei INVs und sechs kompakte Tasks:
+
+\begin{terminal}[title={Auszug aus examples/cart-discounts/specs/001-cart-discount-codes/tasks.md}]
+## Phase 1: Foundation
+- [ ] T001 [US1] Add DiscountCode and Redemption models + Alembic migration
+  - Files: models.py, alembic/versions/20260310_discount_codes.py, tests/unit/test_models.py
+  - Satisfies: FR-001, FR-004, INV-002
+
+## Phase 2: Core
+- [ ] T002 [P] [US1] Repository: case-insensitive lookup + redemption helpers
+- [ ] T003 [P] [US1] [HARD] Pure pricing function: integer minor-unit math, clamp
+- [ ] T004 [US1] [LIVE] FastAPI router: POST/DELETE /cart/{cart_id}/discount
+- [ ] T005 [US2] Expiry check against injected UTC clock
+- [ ] T006 [US3] Checkout hook: record Redemption in checkout transaction
+\end{terminal}
+
+Schau dir die sauberen Grenzen an: \code{T002} und \code{T003} bearbeiten völlig getrennte Module und laufen daher gefahrlos parallel. \code{T004} hängt den echten HTTP-Router ein und trägt deshalb \tagLIVE{}. Die Tasks umfassten später zwischen 74 und 171 geänderte Zeilen -- deutlich unter 400.
+
+\beat{Schritt 5 von 6}{Am Gate: „Entscheidung nötig“ prüfen}
+
+\begin{gatebox}[Bevor du am anvil-Gate y eingibst]
+\begin{itemize}
+  \item Hat \code{anvil} beim Zerlegen das PRD angepasst? Prüfe diese Änderungen nach der Goldenen Regel zuerst.
+  \item Zeigt jedes \code{FR-NNN} und \code{INV-NNN} auf mindestens einen Task?
+  \item Sind Laufzeitgrenzen mit \tagLIVE{} und Browser-Tasks mit \tagUX{} markiert?
+  \item Berühren alle \tagP{}-Tasks getrennte Dateien und keine Shared Hubs?
+  \item Bleibt jeder Task realistisch unter 400 geänderten Zeilen?
+  \item Sind \file{spec.md}, \file{plan.md} und \file{tasks.md} gestagt oder committet?
+\end{itemize}
+\end{gatebox}
+
+\beat{Schritt 6 von 6}{Wenn es hakt}
+
+\begin{itemize}
+  \item \textbf{\code{anvil} startet nicht:} Meist fehlt ein PRD-Abschnitt oder ein \code{[ASSUMED]}-Punkt ist noch offen. Geh zurück zu \code{forge}, schließe die Lücke und starte neu.
+  \item \textbf{Code oder Pseudocode taucht in \file{plan.md} auf:} Hake nach. Lass den Code entfernen -- Spezifikationen beschreiben Verhalten und Grenzen, keine Implementierung.
+  \item \textbf{Ein Task klingt nach „das ganze Backend bauen“:} Lass \code{anvil} ihn in Ein-Satz-Tasks zerschneiden, bevor es zu \code{temper} weitergeht.
+\end{itemize}
+
+\begin{summarybox}[Kurzüberblick (1 Minute): anvil]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Eingabe} & Vollständiges \file{.prd/NNN\_<slug>.md} (ohne offene \code{[ASSUMED]}-Punkte) \\
+  \textbf{\sffamily Ausgabe} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} \\
+  \textbf{\sffamily Gate-Regel} & Lückenlose FR/INV-Abdeckung, zutreffende Tags, disjunkte \tagP{}-Mengen, Tasks $\leq 400$ Zeilen \\
+  \textbf{\sffamily Nächste Phase} & \code{temper} (Kapitel~\ref{ch:temper}) \\
+\end{tabularx}
+\end{summarybox}

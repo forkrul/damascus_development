@@ -1,0 +1,75 @@
+% =============================================================================
+% Appendix B — CLI and gate cheat sheet
+% =============================================================================
+\chapter{CLIとゲートの早見表}
+\label{app:cli}
+
+利用側リポジトリでは、以下のコマンドをすべてルートからインストーラー経由（\file{vendor/damascus/} の \code{install.sh <cmd>}）で呼び出します。Damascusリポジトリ内では \code{./install.sh} です。各ゲートスクリプトはPython 3.9以上の標準ライブラリのみで動作し、\code{--help} に対応しています。
+
+\section{インストーラーのフラグ（\chcode{install.sh}）}
+
+\begin{tabularx}{\linewidth}{@{}L{40mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small コマンド} & \textbf{\sffamily\small 動作} \\
+  \midrule
+  \code{install.sh [--install]} & スキル、エージェント、KEEP対象のsuperpowersスキルを有効なハーネスへリンクする。 \\
+  \code{install.sh --all-harnesses} & \file{.agents/} と \file{.gemini/} も作成・配置する。 \\
+  \code{install.sh --verify} & リンク健全性を監査し、修復が必要なら終了コード \code{1} を返す。 \\
+  \code{install.sh --dry-run} & ディスクを変更せず、実行予定の操作を表示する。 \\
+  \code{install.sh --uninstall} & \file{vendor/damascus} を指すシンボリックリンクのみ削除する。 \\
+  \code{install.sh --print-root} & Damascusルートの正規パスを表示して終了する。 \\
+  \bottomrule
+\end{tabularx}
+
+\section{機械的なゲートと補助コマンド}
+
+\begin{fullwidthblock}
+\begin{tabularx}{\linewidth}{@{}L{33mm} L{60mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small サブコマンド} & \textbf{\sffamily\small 主な使い方} & \textbf{\sffamily\small 終了コードの意味（\code{0} / \code{1}）} \\
+  \midrule
+  \code{agent-run} & \code{--probe} または \code{--role critic-a --input-file bundle.md} [\code{--no-fallback}] [\code{--allow-remote}] & ローカル／CLIモデルを呼び出し、識別ヘッダーを除去する。\code{--no-fallback} でモデル不在なら終了コード \code{3}。 \\
+  \code{test-lock} & \code{lock --task T001 [--path f]} \newline \code{verify [--allow-new]} \newline \code{unlock --reason "SCR-001"} & AmberテストをSHA-256ハッシュで凍結。凍結中の編集・削除で終了コード \code{1}。 \\
+  \code{bdd-check} & \code{[--feature-dir tests/features]} & シナリオ欠落またはランナーに紐付いていない \file{.feature} があれば終了コード \code{1}。 \\
+  \code{revert-proof} & \code{--cases cases.json --report-out out.json} [\code{--allow-shell}] [\code{--timeout 180}] & 隔離ワークツリーで修正済み本番ファイルを戻し、防御テストが \textbf{RED} になった場合のみ \code{0}。 \\
+  \code{proof-coverage} & \code{--base-ref SHA --fix-ref HEAD --report out.json} [\code{--exempt-glob pat}] & \code{revert-proof} で RED を実証していない本番ファイルの変更があれば終了コード \code{1}。 \\
+  \code{live-check} & \code{--manifest live-checks.json --report-out live-qa-report.json} & 実プロセス／ループバックプローブを実行。対象ごとに正常系・異常系のプローブが各1件以上必要。 \\
+  \code{hook-guard} & Claude Codeの \code{PreToolUse}（\code{Edit|Write}）フックに登録 & \file{vendor/damascus/}・\file{.damascus/locks/}・凍結済みテストへの編集を終了コード \code{2} で遮断。 \\
+  \code{upgrade-consumers} & \code{--scan-dir ~/src --check} または \code{--repo path} [\code{--dry-run}] [\code{--json}] & 各利用側リポジトリの固定サブモジュールに対して監査・再リンクを実施。 \\
+  \code{eval} & \code{./install.sh eval} [\code{--live-llm --backend b}] [\code{--check-corpus}] & Damascus自身を採点するコントリビューター向けコマンド（\code{J\_damascus} $\geq 95$ が必須）。 \\
+  \bottomrule
+\end{tabularx}
+\end{fullwidthblock}
+
+\section{任意の \chcode{assay} CLI}
+
+以下の形式で呼び出します（\file{.agents/} および \file{.gemini/} にもリンクされます）。
+\begin{terminal}
+python3 .claude/skills/assay/scripts/assay_cli.py <subcmd>
+\end{terminal}
+
+\begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small サブコマンド} & \textbf{\sffamily\small 動作} \\
+  \midrule
+  \code{pricing init} & 編集可能な \file{\textasciitilde/.config/damascus/pricing.json}（\code{0600}）を作成する。 \\
+  \code{sync --org ORG --logs} & GitHub PR履歴とローカルハーネスのトークン記録を \file{costing.db} に取り込む。 \\
+  \code{estimate <path>} & PRDまたはA++仕様三点セットをオフラインで見積もる（\code{--write-report} / \code{--if-configured} 可）。 \\
+  \code{churn [--repo-dir .]} & クリーン／手戻りラウンド、免除、停止、実測トークン配分を報告する。 \\
+  \code{status} & キャリブレーション状態とDB・設定ファイルのパスを表示する（\code{--format text|json}）。 \\
+  \bottomrule
+\end{tabularx}
+
+\section{\code{smithy} のフラグ}
+
+\begin{tabularx}{\linewidth}{@{}L{38mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small フラグ} & \textbf{\sffamily\small 効果} \\
+  \midrule
+  \code{smithy --resume} & ディスクから現在ステージを判定して再開する。 \\
+  \code{smithy --start-from <s>} & \code{OVERRIDE:} を記録してステージ \code{<s>} から開始する。 \\
+  \code{smithy --skip <s>} & \code{BYPASS:} を記録してステージ \code{<s>} をスキップする。 \\
+  \code{smithy --auto-after-temper} & A++承認後に \code{quench} $\to$ \code{hone} を無人で実行する。 \\
+  \code{smithy --dry-run} & ディスクを変更せずに次の予定操作だけを表示する。 \\
+  \bottomrule
+\end{tabularx}

@@ -1,0 +1,85 @@
+% =============================================================================
+% დანართი C — ერთგვერდიანი კარიბჭის დადასტურების ბარათი (მკაცრად 1 გვერდი)
+% =============================================================================
+\clearpage
+\newgeometry{top=11mm, bottom=13mm, left=12mm, right=12mm, footskip=6mm}
+\chapter*{ერთგვერდიანი კარიბჭის დადასტურების ბარათი}
+\addcontentsline{toc}{chapter}{დანართი C: ერთგვერდიანი კარიბჭის დადასტურების ბარათი}
+\markboth{კარიბჭის დადასტურების ბარათი}{კარიბჭის დადასტურების ბარათი}
+\thispagestyle{plain}
+
+\vspace{-5.5mm}
+{\sffamily\scriptsize\color{damSlateMuted}ეს გვერდი ღიად გქონდეთ Damascus-ის ნებისმიერ კარიბჭეზე \code{y/N}-ის აკრეფისას. ყოველი გადაწყვეტილება იწყება ბლოკით „\textbf{საჭიროებს თქვენს გადაწყვეტილებას}“.\par}
+\vspace{1.2mm}
+
+\begin{tcolorbox}[damboxbase, colback=damPlanBg, colframe=damPlanBlue, coltitle=damPlanBlue,
+  title={SPDD-ის ოქროს წესი}, before skip=1pt, after skip=2.2pt, top=1.2mm, bottom=1.2mm, fontupper=\scriptsize]
+\textbf{როცა რეალობა პრომპტს სცდება, კოდის შეცვლამდე შეცვალეთ პრომპტი.}
+გაყინული ტესტების ან ქცევის შეცვლამდე ჯერ შეასწორეთ \file{spec.md}/\file{tasks.md}. სუფთა რეფაქტორინგი \file{plan.md}-ში ასახეთ.
+\end{tcolorbox}
+
+\newcommand{\chk}{{\color{damSteel}\tiny\faSquare[regular]}\hspace{2pt}}
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\textwidth}{@{}L{17mm} L{29mm} Y@{}}
+  \toprule
+  \textbf{\sffamily ეტაპი} & \textbf{\sffamily არტეფაქტი} & \textbf{\sffamily შეამოწმეთ \code{y}-ის აკრეფამდე} \\
+  \midrule
+  \textbf{1. \code{forge}} & \file{.prd/NNN\_slug.md} &
+  \chk ნედლი იდეა უცვლელად ციტირებულია \enspace \chk REASONS-ის 7-ვე ნაწილი შევსებულია \enspace \chk მკაფიო არამიზნები წერია \enspace \chk Norms რეალურ ხელსაწყოებს ასახელებს \enspace \chk ყველა \code{INV-NNN} ტესტირებადია \enspace \chk \code{Formal verification:} შევსებულია (პარალელიზმი/ფული) \enspace \chk არცერთი დაუდასტურებელი \code{[ASSUMED]} \enspace \chk ფაილი დასტეიჯ./დაკომიტ. \\
+  \midrule
+  \textbf{2. \code{anvil}} & \file{spec.md}, \file{plan.md}, \file{tasks.md} &
+  \chk \code{Recon \& Baseline}-მა შეამოწმა \code{HEAD} \enspace \chk ყველა FR მონიშნულია \tagDELTA{}/\tagINV{} \enspace \chk ყველა SC-ს აქვს ფალსიფიკატორი \enspace \chk ყველა FR/INV მიბმულია $\geq 1$ ამოცანაზე \enspace \chk ამოცანები $\leq 400$ ხაზი \enspace \chk \tagP{} გადაუკვეთავია, უკვანძოდ \enspace \chk \tagLIVE{}/\tagUX{}/\tagHARD{} მონიშნულია \enspace \chk ფაილები დასტეიჯ./დაკომიტ. \\
+  \midrule
+  \textbf{3. \code{temper}} & \file{review.md} &
+  \chk მთავრდება \textbf{A++}-ით (ზედიზედ ორი 0-BLOCKING რაუნდი) \enspace \chk არაა B+ გადაკვეთის ზღვარი \enspace \chk კრიტიკოსები ბრმები არიან \enspace \chk \code{rule-auditor fallback} არ ჩათვლილა \enspace \chk ყველა უარყოფილი აღმოჩენა გადახედილია \enspace \chk ღია \code{UNCONFIRMED} შემოწმებულია \enspace \chk ფორმალური ვერიფიკაციის არჩევანი დაფიქსირებულია \\
+  \midrule
+  \textbf{4. \code{quench}} & \file{quench-log.md},\newline ტესტები + კოდი &
+  \chk ყველა ამოცანა მონიშნულია red/amber/green ჩანაწერით \enspace \chk \code{bdd-check} სუფთაა \enspace \chk \code{test-lock verify} სუფთაა \enspace \chk 3$\times$ სტაბილური green \enspace \chk სტატ. + მუტაციური გავლილი ან გამონაკლ. \enspace \chk 0 \code{UNTESTED} FR/INV \enspace \chk \code{live-qa:} \code{ok} ან \code{skipped} \enspace \chk ყველა გამონაკლისი და \code{formal:} გადახედილია \\
+  \midrule
+  \textbf{5. \code{hone}} & \file{code-review.md},\newline\file{revert-proof.json} &
+  \chk თითოეული $\leq 400$-ხაზიანი ერთეული \textbf{A++}-ზეა \enspace \chk რაუნდ $N$-ის ფიქსები შემოწმებულია $N+1$-ში \enspace \chk ორმაგი კვალი (\code{prod+test}) თან ახლავს \enspace \chk ცრუ-მწვანე ტესტები არაა \enspace \chk \code{revert-proof} RED და \code{proof-coverage} 100\% \enspace \chk ორივე მიმართულება ხელახლა გაზომილია \enspace \chk \file{AGENTS.md}/\file{.damascus/} უცხო ცვლილების გარეშე \\
+  \midrule
+  \textbf{Finish} & \file{smithy-log.md},\newline\file{experience.md} &
+  \chk \code{plan.md} სინქრონიზებულია \enspace \chk \file{README.md} და \file{CHANGELOG.md} განახლებულია \enspace \chk Atlas გაშვებული ან გამოტოვებულია \enspace \chk \file{experience.md}-ის ახალი ჩანაწერი გადახედილია \enspace \chk \code{FINISH:} ხაზი ჩაწერილია \enspace \chk გადაცემულია PR პროცესზე \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2.0mm}
+\begin{tcolorbox}[damboxbase, colback=damAmberBg, colframe=damAmber, coltitle=damAmber,
+  title={ექვსი მომენტი, როცა smithy აუცილებლად ჩერდება}, before skip=1pt, after skip=2.0pt, top=1.1mm, bottom=1.1mm, fontupper=\scriptsize]
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  1. ეტაპიდან გასვლა (\code{--auto-after-temper} გამოტოვებს მხოლოდ \code{quench}$\to$\code{hone} პაუზას) &
+  4. \code{quench}-ის დროს გამოვლენილი სპეც-ბუნდოვანება \\
+  2. რაუნდების ლიმიტი (5 \code{temper}-ში, 3 \code{hone}-ში) &
+  5. დრიფტის დეტექტორი (\file{src/**} \file{specs/**}-ის გარეშე) \\
+  3. მოცულობის ცვლილება („X-იც დავამატოთ“) &
+  6. 3-შეცდომიანი \code{STALL:} გამომრთველი (3 იდენტური ჩავარდნა) \\
+\end{tabularx}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damRedBg, colframe=damRed, coltitle=damRed,
+  title={ოთხი მკაცრი აკრძალვა, რომელიც უნდა გახსოვდეთ}, before skip=1pt, after skip=2.0pt, top=1.1mm, bottom=1.1mm, fontupper=\scriptsize]
+\begin{itemize}[leftmargin=4mm, itemsep=0.4pt, topsep=0.4pt]
+  \item \textbf{ნუ გადახვალთ წინ (და ნუ შეურწყამთ კოდს) A ან A+ შეფასებაზე.} დაელოდეთ A++-ს (ზედიზედ ორი სუფთა გავლა).
+  \item \textbf{ნუ შეცვლით Amber-ზე დაბლოკილ ტესტებს ჩასაბარებლად.} გაასწორეთ კოდი, ან ჯერ შეცვალეთ \file{spec.md}/\file{tasks.md} და გაუშვით \code{test-lock unlock}.
+  \item \textbf{ნუ გაუშვებთ არასტაბილურ ტესტებს თავიდან გამწვანების იმედით.} არამდგრადი ტესტი (flake) ბაგია (გაიხსენეთ \code{T006}).
+  \item \textbf{ნუ შეცვლით \file{vendor/damascus/}-ს.} პროექტის წესები განათავსეთ \file{.damascus/addenda/<stage>.md}-ში.
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damCodeBg, colframe=damSteel, coltitle=damSteel,
+  title={ჯიბის ბრძანებები (მომხმარებლის რეპოზიტორიის ძირიდან)}, before skip=1pt, after skip=0pt, top=1.1mm, bottom=1.1mm, fontupper=\scriptsize\ttfamily]
+./vendor/damascus/install.sh --verify\hfill \# link health\\
+./vendor/damascus/install.sh test-lock verify\hfill \# Amber freeze\\
+./vendor/damascus/install.sh bdd-check\hfill \# .feature bindings\\
+./vendor/damascus/install.sh revert-proof --cases specs/NNN/cases.json --report-out specs/NNN/rp.json\\
+./vendor/damascus/install.sh proof-coverage --base-ref <SHA> --fix-ref HEAD --report specs/NNN/rp.json\\
+./vendor/damascus/install.sh agent-run --probe\hfill \# reachable models
+\end{tcolorbox}
+
+\restoregeometry

@@ -1,0 +1,109 @@
+% =============================================================================
+% Глава 3 — Ваша первая функция от начала до конца
+% =============================================================================
+\chapter{Ваша первая функция от идеи до PR (чтение на 15 минут)}
+\label{ch:first-feature}
+
+Эта глава читается примерно за 15 минут. Она проводит вас по одному реальному прогону от начала до конца, чтобы вы увидели картину целиком, прежде чем углубляться в каждый этап. Этот сквозной пример входит в поставку Damascus и лежит в каталоге \file{examples/cart-discounts/}.
+
+Не путайте время чтения со временем разработки. Мара работала над функцией \code{001-cart-discount-codes} три календарных дня (с \code{2026-03-09 09:12} по \code{2026-03-11 12:45}): 6 задач, 57 тестов и 6 раундов ревью (3 в \code{temper} и 3 в \code{hone}).
+
+\mgnote{\textbf{Чтение и выполнение:} сейчас вы потратите 15 минут на разбор артефактов. Реальная задача из 6 подзадач занимает несколько сессий; её можно безопасно прервать и продолжить командой \code{smithy --resume}.}
+
+\section{Сырая идея}
+
+Всё начинается с дословной цитаты Мары в самом верху PRD:
+
+\begin{terminal}[title={Сырая идея, записанная в .prd/001\_cart-discount-codes.md}]
+"we need discount codes on the cart -- percentage ones like SPRING20 and
+fixed ones like a fiver off. they should expire, and a customer should only
+get to use a code once. and it must never make the cart cheaper than free
+or, god forbid, more expensive."
+\end{terminal}
+
+Для человека звучит понятно, но здесь скрывается несколько подводных камней. Как округлять проценты? Истекает ли промокод ровно в секунду окончания срока или на секунду позже? Что будет, если код применит гость? Смогут ли два одновременных оформления заказа погасить один код дважды? Damascus поднимет каждый из этих вопросов ещё до слияния.
+
+\section{Запуск конвейера через \code{smithy}}
+
+В сессии агента вызовите \code{/smithy} (или попросите агента запустить навык \code{smithy} для этой функции). \code{smithy} сканирует \file{.prd/} и \file{specs/}, видит, что файлов ещё нет, и запускает \code{forge}.
+
+Вот настоящий \file{smithy-log.md} из прогона Мары. Обратите внимание, как работа растягивается на три календарных дня и без потерь переживает обрыв сессии посреди этапа:
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md}]
+2026-03-09 09:12  START: no .prd/001_*.md -> run forge
+2026-03-09 10:05  GATE: forge complete -- .prd/001_cart-discount-codes.md -- user: y (run anvil)
+2026-03-09 11:48  GATE: anvil complete -- specs/001-cart-discount-codes/{spec,plan,tasks}.md -- user: N (halt; "smithy --resume" to continue)
+2026-03-10 09:02  RESUME: detected stage=temper (triplet present, no review.md)
+2026-03-10 10:31  GATE: temper complete -- review.md A++ in 3 rounds -- user: y (run quench)
+2026-03-10 15:40  HALT: session ended mid-quench -- tasks.md T001-T004 checked, T005-T006 unchecked; resume with "smithy --resume"
+2026-03-11 08:15  RESUME: detected stage=quench (tasks.md has 2 unchecked items)
+2026-03-11 10:22  GATE: quench complete -- quench-log.md (6 tasks green, 57 tests, 0 UNTESTED FRs, CI #412) -- user: y (run hone)
+2026-03-11 12:30  GATE: hone complete -- code-review.md A++ in 3 rounds (1 blocking finding fixed via tasks.md -> test -> code) -- user: y (run finish step)
+2026-03-11 12:45  FINISH: docs updated · atlas skipped (atlas skill not available) · experience Gate every owner-only route with a foreign-session test
+2026-03-11 12:45  HANDOFF: superpowers:finishing-a-development-branch -- PR "feat(cart): discount codes (001)"
+\end{terminal}
+
+\mgnote{Посмотрите на строку 6: сессия Мары оборвалась после \code{T004}. На следующее утро \code{smithy --resume} прочитал \file{tasks.md} и спокойно продолжил с \code{T005}.}
+
+\section{Как читать передачу управления на шлюзе}
+
+В конце каждого этапа \code{smithy} выводит одну и ту же компактную сводку. Решения вынесены в самый верх, чтобы важное исключение никогда не затерялось в длинном отчёте.
+
+\begin{terminal}[title={Как выглядит типовая сводка на шлюзе}]
+[OK] Stage quench complete.
+  Needs your call: 1 mutation waiver (T004 log-string mutant, quench-log.md)
+  Changed: src/shop/discounts/*, alembic/versions/20260310_discount_codes.py, tests/*
+  Found: 6 tasks green, 57 tests passing, 0 UNTESTED FRs, CI #412 green
+  Next stage: hone -- run? (y/N)
+  To resume later: smithy --resume
+  To skip the next stage: smithy --skip hone
+\end{terminal}
+
+Вы можете заглянуть в \file{quench-log.md}, решить, разумно ли исключение для строкового мутанта, и ответить \code{y}, чтобы начать \code{hone}, или ответить \code{N}, закончить на сегодня и продолжить позже.
+
+\section{Что на самом деле поймал каждый этап}
+
+Посмотрите, какие дефекты попали бы в рабочую среду, если бы Мара сразу перешла от чата к коду:
+
+\begin{table}[H]
+  \centering
+  \caption{Реальные дефекты, пойманные Damascus на задаче \code{001-cart-discount-codes}.}
+  \label{tab:cart-catches}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Этап} & \textbf{\sffamily\small Что произошло} & \textbf{\sffamily\small Результат} \\
+    \midrule
+    \code{forge} & Зафиксированы non-goals и NFR & Исключены админка CRUD и суммирование кодов; запрещена арифметика с плавающей точкой. \\
+    \code{anvil} & Работа разбита на 6 задач & Самый крупный дифф занял 171 строку — заметно ниже бюджета ревью в 400 строк. \\
+    \code{temper} & Раунд 1 нашёл 3 пробела & Добавлено округление half-up, уточнён срок \code{expires\_at <= now}, закреплён путь хука оформления заказа. Отклонён лишний кэш Redis (YAGNI). \\
+    \code{quench} & Выбор варианта в \code{T003} и нестабильный тест в \code{T006} & Отклонён неверный вариант с \code{ROUND\_HALF\_EVEN} в \code{T003}. Поймано реальное состояние гонки в транзакции: \code{T006} прошёл только 2 из 3 прогонов. \\
+    \code{hone} & Аудит безопасности в раунде 1 & Обнаружено отсутствие проверки \code{require\_cart\_owner} на \code{DELETE /cart/\{id\}/discount}. Исправлено, добавлен тест с запросом из чужой сессии; исправление подтверждено красным прогоном \code{revert-proof}. \\
+    Finish & Записан 1 урок в журнал & Правило про тест с чужой сессией сохранено в \file{.damascus/experience.md} для будущих задач. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Девять файлов, которые вы встретите}
+
+После завершения функции остаётся аккуратный набор артефактов — готовый журнал аудита:
+
+\begin{itemize}
+  \item \file{.prd/001\_cart-discount-codes.md} — утверждённый REASONS PRD.
+  \item \file{specs/001-cart-discount-codes/spec.md}, \file{plan.md}, \file{tasks.md} — требования, план и список задач.
+  \item \file{review.md} — три раунда \code{temper}, завершившиеся оценкой A++.
+  \item \file{quench-log.md} — прогоны red, amber и green, исключения и проверки шлюзов для \code{T001}--\code{T006}.
+  \item \file{code-review.md} — три раунда \code{hone}, завершившиеся оценкой A++.
+  \item \file{smithy-log.md} — метки времени, остановки, возобновления и итоговая строка \code{FINISH:}.
+  \item \file{.damascus/experience.md} — один переиспользуемый урок из этого прогона.
+\end{itemize}
+
+\mgnote{Каждый файл — обычный Markdown. Коллега, проверяющий ваш pull request, сможет пройти всю цепочку доказательств за пять минут.}
+
+\begin{summarybox}[Резюме главы 3]
+\begin{itemize}
+  \item Начинайте функцию с \code{/smithy}; возобновляйте остановленную работу командой \code{smithy --resume}.
+  \item Состояние хранится на диске, поэтому пауза между сессиями ничего не стоит.
+  \item Ошибки ловятся на разных уровнях: рамки задачи — в \code{forge}, граничные случаи — в \code{temper}, гонки — в \code{quench}, права доступа — в \code{hone}.
+  \item В части~II мы подробно разберём каждый этап на том же примере.
+\end{itemize}
+\end{summarybox}

@@ -1,0 +1,10 @@
+build/
+output/damascus-user-manual-2*.pdf
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.out
+*.toc
+*.xdv
+*.synctex.gz

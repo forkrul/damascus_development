@@ -1,0 +1,119 @@
+% =============================================================================
+% الفصل 8 — المرحلة 5: hone وخطوة الإنهاء
+% =============================================================================
+\chapter{المرحلة 5: \chcode{hone} وخطوة الإنهاء}
+\label{ch:hone}
+
+\begin{whybox}[لماذا هذه المرحلة مهمة]
+تُثبت الاختبارات الخضراء أن الشيفرة تنفّذ ما تفحصه الاختبارات فقط. ولا تكشف تبعيةَ مصادقة (\en{dependency}) مفقودة، أو اختباراً يعتمد كلياً على المحاكاة (\en{mock})، أو إصلاحاً متسرّعاً كُتِب في نهاية جلسة طويلة. تُسلِّط \code{hone} اللجنة المحايدة ذاتها من النقّاد الثلاثة على الفروق المودَعة، وتشترط إثباتاً آلياً على أن الاختبار الحارس يفشل من دون الإصلاح.
+\end{whybox}
+
+ابدأها عبر \code{/hone} (الاسم البديل \code{/code-review-loop}) أو باعتماد بوابة \code{quench}. وهي تكتب \file{specs/NNN-<slug>/code-review.md}. وبمجرد بلوغ \code{hone} تقييم \textbf{\en{A++}}، يشغّل \code{smithy} خطوة الإنهاء ويسلّم العمل إلى مسار طلب الدمج (\en{PR}).
+
+\beat{القسم 1 من 6}{دورك مقابل دور الوكيل}
+
+\begin{jobsplit}
+  اقرأ الملاحظات المرفوضة و\code{NITs} المؤجَّلة وأي ملاحظات \code{UNCONFIRMED} مفتوحة. & يجمّع الإيداعات في وحدات مراجعة لا تتجاوز 400 سطر معدَّل. \\
+  أكِّد نجاح \code{revert-proof} و\code{proof-coverage} على كل إصلاح. & يشغّل لكل وحدة 3 وكلاء \code{hone-critic} يعملون بالتوازي، ومُحكِّماً محجوباً من نوع \code{review-judge}. \\
+  اعتمِد أي درس جديد أُلحق بملف \file{.damascus/experience.md}. & يعيد مراجعة إصلاحات كل جولة في الجولة التالية قبل منح \en{A++}. \\
+\end{jobsplit}
+
+\beat{القسم 2 من 6}{وحدات المراجعة وعدسات الشيفرة الثلاث}
+
+تتراجع دقّة المراجعة بشدّة حين يتجاوز الفرق نحو 400 سطر معدَّل (خصوصاً في النماذج المحلية ذات سياق \en{8k--32k}). لذا تجمع \code{hone} المهام المتتالية من \file{quench-log.md} في وحدات مراجعة لا تزيد على نحو 400 سطر معدَّل. وإن تجاوزت مهمة واحدة 400 سطر بمفردها، تقسمها \code{hone} بحسب الإيداعات وتسجّل ملاحظةً لمرحلة \code{anvil}.
+
+تحصل كل وحدة على ثلاثة وكلاء فرعيين من نوع \code{hone-critic} يعملون بالتوازي (80\% عدسة متخصّصة و20\% فحص صحة مشترك)، ولا يقرؤون سوى حزمة الفروق المحايدة \file{diff-bundle.md}:
+
+\begin{table}[H]
+  \centering
+  \caption{عدسات النقد الثلاث في \code{hone} ومُخرَجات الإثبات المطلوبة.}
+  \label{tab:hone-lenses}
+  \begin{tabularx}{\linewidth}{@{}L{30mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small عدسة الناقد} & \textbf{\sffamily\small المُخرَج الإلزامي وما يستوجب تصنيف \code{BLOCKING}} \\
+    \midrule
+    \textbf{المطابقة} (\code{critic-a}) & تتبّع مزدوج لكل \en{FR/INV}: \emph{\file{file:line} إنتاجي} + \emph{توكيد اختبار مفنِّد \file{file:line}}. يرصد غياب أحد شقَّي التتبّع، أو الاختبارات الخضراء الزائفة، أو مهام \tagLIVE{} التي تفتقر إلى \file{live-qa-report.json} ناجح. \\
+    \textbf{الأمان} (\code{critic-b}) & تتبّع من المصدر إلى المصبّ لكل مدخل خارجي: التحقق، والمصادقة، والحقن، والأسرار، وتسريب الأخطاء، والتبعيات الجديدة، ومحارف \en{Unicode} المخفية، والتعديلات خارج النطاق في \file{AGENTS.md} أو \file{.damascus/} أو إعدادات \en{CI}. \\
+    \textbf{البساطة} (\code{critic-c}) & قائمة حذف أو تبسيط ملموسة (شيفرة ميتة، وأغلفة غير ضرورية، وتكرار)، أو قائمة فارغة مع شرح سبب تعذّر حذف أي شيء. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[الاختبارات الخضراء الزائفة تُصنَّف دائماً \code{BLOCKING}]
+يرفض \code{critic-a} أربعة عيوب اختبارية مع إعادة إنتاجها:
+\begin{itemize}
+  \item نظام محلّ اختبار حلّت محلَّه محاكاة (\en{mock}).
+  \item اختبار خالٍ من التوكيدات أو ذو توكيد تافه (مثل \code{assert True}).
+  \item اختبار خصائص لـ \code{INV-NNN} جرى تخطّيه أو إضعافه.
+  \item فحص \en{E2E} يكتفي بالتحقق من وجود العنصر، أو مهمة \tagLIVE{} بلا \file{live-qa-report.json}.
+\end{itemize}
+\end{warnbox}
+
+\beat{القسم 3 من 6}{إثبات كل إصلاح: \code{revert-proof} و\code{proof-coverage}}
+
+غالباً ما يكون إيداع الإصلاح المكتوب أثناء المراجعة أخطرَ ما في الفرع كلّه؛ فهو يُكتَب متأخراً وتحت الضغط وبيد الوكيل نفسه الذي تسبّب في العطل. في تجربة \en{Damascus} التي صاغت هذه القاعدة، كانت أربع من أصل ستّ ملاحظات مانِعة في الجولة 3 انحدارات أحدثتها الجولتان 1 و2 --- ثلاث منها تسرّبات لبيانات اعتماد --- رغم أن حزمة الاختبارات كانت خضراء بالكامل.
+
+تتصدّى قاعدتان آليتان لهذا النمط:
+
+\begin{enumerate}
+  \item \code{damascus revert-proof}: تُشغَّل على بيان \file{cases.json}.
+  \item \code{damascus proof-coverage}: تُشغَّل على كل ملف إنتاجي معدَّل.
+\end{enumerate}
+
+لكل حالة، تسحب \code{revert-proof} نسخة الإصلاح (\en{checkout}) إلى شجرة عمل مؤقّتة وتتأكّد من نجاح الاختبار. ثم تُعيد الملفات الإنتاجية وحدها إلى حالتها السابقة للإصلاح. عندها يجب أن يتحوّل الاختبار الحارس إلى \textbf{\en{RED}} --- لا \textbf{\en{GREEN}} ولا خطأ استيراد بحالة \textbf{\en{INCONCLUSIVE}}. وتفشل \code{proof-coverage} بعدها إن افتقر أي ملف إنتاجي معدَّل إلى إثبات \en{RED} موثَّق.
+
+\begin{terminal}[title={التحقق الآلي من إيداع إصلاح في hone}]
+damascus revert-proof --cases specs/001-x/cases.json \
+  --report-out specs/001-x/revert-proof-report.json
+
+damascus proof-coverage --base-ref <round-base-sha> --fix-ref HEAD \
+  --report specs/001-x/revert-proof-report.json
+\end{terminal}
+
+ويلتزم المراجع البشري بقاعدتين كلّما غيّر إصلاحٌ عتبةً (مثل قناع أو فحص صلاحيات): \textbf{أعد القياس في الاتجاهين}، وتأكّد أن الجولة \en{\textit{N}+1} تُراجِع إيداعات إصلاح الجولة \en{\textit{N}}. لا تُحتسَب الجولة النظيفة أبداً مع وجود إصلاحات غير مراجَعة.
+
+\mgnote{لا تعدّل الإصلاحات الاختبارات المجمّدة بصمت أبداً. إن احتجت إلى إضافة اختبار جديد إلى ملف مجمّد في المرحلة الكهرمانية، فاتبع القاعدة الذهبية: حدّث \file{tasks.md} أولاً، ثم شغّل \code{test-lock unlock}، وأضف الاختبار، ثم أعد التجميد.}
+
+\beat{القسم 4 من 6}{جولة تطبيقية: \code{001-cart-discount-codes}}
+
+جمّعت \code{hone} مهام مارا الستّ في ثلاث وحدات: \textbf{\en{U1}} (\code{T001}+\code{T002}، 246 سطراً)، و\textbf{\en{U2}} (\code{T003}+\code{T004}+\code{T005}، 393 سطراً)، و\textbf{\en{U3}} (\code{T006}، 127 سطراً).
+
+\begin{itemize}
+  \item \textbf{الجولة 1 (\en{C}):} كشف \code{security\#1}\allowbreak{} عطلاً حقيقياً: افتقر المسار \code{DELETE /cart/\{id\}/discount} إلى فحص \code{require\_cart\_owner} الموجود في مسار \code{POST}. كان يمكن لأي متسوّق مسجّل حذف خصم متسوّق آخر. ولأنّ الاختبارات القائمة كلّها استخدمت جلسة المالك، لم تكشف حزمة الاختبارات العطل رغم اخضرارها.
+  \item \textbf{الإصلاح:} أُضيف أولاً إلى المهمة \code{T004} في \file{tasks.md} شرطُ بوابة يختبر جلسة مستخدم آخر. فكّ \code{tdd-test-generator} قفل الملف بموجب \code{AMBER-AMEND}، وأضاف الاختبار الجديد (\code{test\_fr005\_...})، وتحقّق من فشله في المرحلة الكهرمانية (\code{expected 404, got 204})، ثم أعاد التجميد. نقل الإيداعُ الإصلاحي \code{7c2e41d} الفحصَ إلى طبقة التوجيه (\en{router})، بتعديل \en{+2/-1} سطر. أعادت \code{revert-proof} النتيجة \code{[PASS:RED]}، وبلغت \code{proof-coverage} نسبة \en{100\%}. وتلقّت جلسة المالك \code{204}/\code{200}، وجلسة المستخدم الآخر \code{404}.
+  \item \textbf{الجولة 2 (\en{A+}):} للتحقق من ملاحظة \code{UNCONFIRMED} مُرحَّلة (تسرّب معلومات عبر التوقيت)، قِيسَ زمن الاستجابة على 1000 طلب لكل حالة، وبلغ الوسيط \textbf{2.1 ملّي ثانية} في الحالتين. أُسقِطت الملاحظة. شملت الوحدات الثلاث كلّها الإيداع \code{7c2e41d} وحقّقت الجولة النظيفة 1 من 2.
+  \item \textbf{الجولة 3 (\en{A++}):} لا ملاحظات، ولا \code{NITs}. بلغت كل وحدة الجولة النظيفة 2 من 2. خروج إلى خطوة الإنهاء.
+\end{itemize}
+
+\beat{القسم 5 من 6}{خطوة الإنهاء (بعد \en{A++})}
+
+قبل التسليم إلى \code{finishing-a-development-branch} (المدرجة في \en{KEEP}) لفتح طلب الدمج، ينفّذ \code{smithy} أربع مهام ختامية:
+
+\begin{enumerate}
+  \item مزامنة \file{plan.md} لمطابقة أي إعادة هيكلة، ثم تحديث \file{README.md} (إن كانت الميزة موجَّهة للمستخدم) و\file{CHANGELOG.md} ضمن \code{[Unreleased]}.
+  \item تشغيل مهارة \code{atlas} لنطاق الميزة \code{NNN} إن كانت مثبّتة، وإلّا فتُتخطّى بصمت.
+  \item إلحاق درس واحد على الأكثر، مدعوم بالدليل، بملف\newline \file{.damascus/experience.md}، وإدراجه تحت قسم «\textbf{يتطلّب قرارك}».
+  \item إلحاق سطر \code{FINISH:} بملف \file{smithy-log.md} كي تعلم استدعاءات \code{smithy --resume} اللاحقة أن الميزة قد اكتملت.
+\end{enumerate}
+
+\beat{القسم 6 من 6}{عند البوابة وعندما تسوء الأمور}
+
+\begin{gatebox}[قبل أن تكتب y عند بوابة hone]
+\begin{itemize}
+  \item هل تنتهي كل وحدة بـ \textbf{\en{A++}} (جولتان متتاليتان بصفر \code{BLOCKING}) مع مراجعة إصلاحات الجولة \en{\textit{N}} في الجولة \en{\textit{N}+1}؟
+  \item هل نجحت \code{damascus revert-proof} بحالة \en{RED} و\code{proof-coverage} بنسبة \en{100\%} لكل إصلاح؟
+  \item راجع جميع الملاحظات المرفوضة، و\code{NITs} المؤجَّلة، وأي بند جديد في \file{.damascus/experience.md}.
+  \item تأكّد من عدم تسلّل أي تعديلات غير مطلوبة على \file{AGENTS.md} أو \file{.damascus/}.
+\end{itemize}
+\end{gatebox}
+
+\textbf{سقف الجولات (3 جولات):} إذا عجزت \code{hone} عن بلوغ \en{A++} بعد ثلاث جولات، تتوقّف وتُصعِّد الأمر. وغالباً ما يشير ذلك إلى مواصفة ناقصة (عُد إلى \code{temper}) أو مهمة متضخّمة (عُد إلى \code{anvil}).
+
+\begin{summarybox}[ملخّص في دقيقة واحدة: hone والإنهاء]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily المدخل} & فرق مُودَع أخضر + ملف \file{quench-log.md} من \code{quench} \\
+  \textbf{\sffamily المخرج} & \file{code-review.md} (\en{A++})، تقرير \code{revert-proof}، توثيق محدَّث، سطر \code{FINISH:} \\
+  \textbf{\sffamily شرط البوابة} & كل وحدة $\leq 400$ سطر بتقييم \en{A++}، تغطية \code{proof-coverage} بنسبة \en{100\%}، الوثائق مُزامَنة \\
+  \textbf{\sffamily الخطوة التالية} & فتح طلب الدمج عبر \code{finishing-a-development-branch} (وتشغيل \en{CI} المحلي) \\
+\end{tabularx}
+\end{summarybox}

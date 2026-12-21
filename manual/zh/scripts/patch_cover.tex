@@ -1,0 +1,64 @@
+% =============================================================================
+% Deterministic patch for manual/assets/pipeline-map.png (1600 x 900 px)
+% Reconciles the left sidebar's unnumbered post-A++ Finish handoff with the
+% "5 Gated Stages" guarantee badge directly below it, without modifying
+% docs/assets/pipeline-map.png outside manual/.
+%
+% Coordinate system: 1 TikZ unit = 1 pt; page = 1600 pt x 900 pt.
+% Rendered via Ghostscript at 72 DPI (-r72 -g1600x900) => exact 1600 x 900 px.
+% =============================================================================
+\documentclass[tikz]{standalone}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\setsansfont{Fira Sans}
+\setmonofont{Fira Mono}
+
+\definecolor{sideBg}{HTML}{0C0F13}
+\definecolor{cardBg}{HTML}{12161E}
+\definecolor{cardBorder}{HTML}{242C38}
+\definecolor{inkLight}{HTML}{F1F5F9}
+\definecolor{inkMuted}{HTML}{8592A3}
+\definecolor{finishGreen}{HTML}{5E8B4F}
+\definecolor{finishBorder}{HTML}{82B072}
+\definecolor{ruleDim}{HTML}{2A3342}
+
+\begin{document}
+\begin{tikzpicture}[x=1pt, y=-1pt]
+  % Base frame (exact 1600 x 900 pt => 1600 x 900 px at 72 DPI)
+  \useasboundingbox (0,0) rectangle (1600,900);
+  \node[anchor=north west, inner sep=0pt] at (0,0)
+    {\includegraphics[width=1600pt,height=900pt]{pipeline-map-orig.png}};
+
+  % -------------------------------------------------------------------------
+  % 1. Replace "06 Ship | Finish & PR" (y=407..440) with a subtle divider +
+  %    unnumbered "Finish | Handoff & PR" pill (post-A++ step, not Stage 06).
+  % -------------------------------------------------------------------------
+  \fill[sideBg] (24, 405) rectangle (330, 444);
+
+  % Thin separator marking transition from the 5 gated stages to post-A++ Finish
+  \draw[ruleDim, line width=0.9pt, dashed] (29, 408.5) -- (320, 408.5);
+
+  % Unnumbered rounded pill with right arrow (matching the 01-05 badge center x=42, y=426)
+  \draw[draw=finishBorder, fill=finishGreen, line width=1pt, rounded corners=4pt]
+    (31, 417) rectangle (53, 435);
+  \draw[inkLight, line width=1.4pt, line cap=round, line join=round]
+    (37.5, 426) -- (46.5, 426)
+    (43.2, 422.5) -- (46.7, 426) -- (43.2, 429.5);
+
+  % Label & right-aligned role
+  \node[anchor=west, inner sep=0pt, text=inkLight,
+    font=\sffamily\bfseries\fontsize{12.5}{12.5}\selectfont] at (66, 426.5) {Finish};
+  \node[anchor=east, inner sep=0pt, text=inkMuted,
+    font=\ttfamily\fontsize{9.8}{9.8}\selectfont] at (320, 426.5) {Handoff \& PR};
+
+  % -------------------------------------------------------------------------
+  % 2. Update top-left GUARANTEES card (x=28..169, y=552..605) from
+  %    "5 Stages / Disk-resumable" to "5 Gated Stages / + Finish handoff".
+  % -------------------------------------------------------------------------
+  \fill[cardBg] (30, 554) rectangle (167, 603);
+  \node[anchor=west, inner sep=0pt, text=inkLight,
+    font=\sffamily\bfseries\fontsize{12.2}{12.2}\selectfont] at (42, 571.5) {5 Gated Stages};
+  \node[anchor=west, inner sep=0pt, text=inkMuted,
+    font=\ttfamily\fontsize{9.2}{9.2}\selectfont] at (42, 589.5) {+ Finish handoff};
+\end{tikzpicture}
+\end{document}

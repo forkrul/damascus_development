@@ -1,0 +1,143 @@
+% =============================================================================
+% Elementos pré-textuais: Capa + Ficha técnica + Como ler este manual
+% =============================================================================
+
+\newgeometry{margin=20mm}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{6mm}
+
+  % Linha de destaque superior + faixa de metadados
+  {\sffamily\footnotesize\bfseries\color{damPlanBlue}DAMASCUS\enspace\textbar\enspace STRUCTURED PROMPT-DRIVEN DEVELOPMENT (SPDD)}%
+  \hfill
+  {\sffamily\footnotesize\color{damSlateMuted}MANUAL v0.0.1}
+  \par\vspace{2mm}
+  {\color{damSteel}\hrule height 1.2pt}
+
+  \vspace*{16mm}
+
+  % Título principal
+  {\sffamily\bfseries\fontsize{34}{38}\selectfont\color{damInk}Manual do Usuário\\do Damascus\par}
+  \vspace{5mm}
+  {\sffamily\Large\color{damSteel}Um guia prático para desenvolvedores que conduzem\\agentes de IA da ideia ao código mesclado\par}
+
+  \vspace{8mm}
+  {\color{damAmber}\rule{42mm}{2pt}}
+  \vspace{12mm}
+
+  % Mapa visual do pipeline
+  \begin{center}
+    \includegraphics[width=0.98\textwidth]{assets/pipeline-map.png}
+  \end{center}
+  \vspace{2mm}
+  {\centering\sffamily\scriptsize\color{damSlateMuted}%
+  As cinco fases com gates do Damascus: \textbf{forge}, \textbf{anvil}, \textbf{temper}, \textbf{quench} e \textbf{hone}, conduzidas pelo \textbf{smithy}.\par}
+
+  \vfill
+
+  % Barra inferior de metadados
+  {\color{damRule}\hrule height 0.6pt}
+  \vspace{4mm}
+  \begin{tabularx}{\textwidth}{@{}L{48mm} L{54mm} Y@{}}
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}PÚBLICO-ALVO}\newline
+    {\sffamily\small Desenvolvedores que guiam agentes de IA} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}EXEMPLO PRÁTICO}\newline
+    {\sffamily\small \code{examples/cart-discounts/}} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}BASE DE ORIGEM}\newline
+    {\sffamily\small Damascus \code{v0.2.0} (\code{0cf10ee})\newline dezembro de 2026}
+  \end{tabularx}
+  \vspace{2mm}
+\end{titlepage}
+\restoregeometry
+
+% --- Ficha técnica / Sobre este manual ---------------------------------------
+\thispagestyle{empty}
+\vspace*{12mm}
+{\sffamily\bfseries\large\color{damInk}Sobre este manual}\par
+\vspace{2mm}
+{\color{damRule}\hrule height 0.6pt}
+\vspace{4mm}
+
+Este livro ensina você a conduzir agentes de codificação com IA usando o Damascus. Ele não explica como alterar o próprio Damascus: esse papel cabe ao guia para contribuidores do repositório (\file{AGENTS.md}) e à referência em Sphinx (\file{docs/}).
+
+Esta é a versão \code{0.0.1} do manual. Cada comando, flag, caminho de artefato e exemplo nestas páginas vem diretamente do Damascus \code{v0.2.0} (commit \code{0cf10ee}). O exemplo prático que percorre a Parte~I e a Parte~II é a trilha real \code{001-cart-discount-codes}, distribuída em \file{examples/cart-discounts/}.
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}Convenções tipográficas}\par
+\vspace{2mm}
+\begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Indicação} & \textbf{\sffamily\small Significado} \\
+  \midrule
+  \code{smithy --resume} & Um comando ou flag que você digita. \\
+  \file{specs/NNN-slug/} & Um caminho de arquivo ou pasta dentro do seu repositório. \\
+  \tagP{} \tagLIVE{} \tagHARD{} & Tags de tarefa gravadas pelo \code{anvil} em \file{tasks.md}. \\
+  \textcolor{damPlanBlue}{\faCompass}\enspace Caixa azul & Por que uma fase existe e qual falha ela bloqueia. \\
+  \textcolor{damAmber}{\faClipboardCheck}\enspace Caixa âmbar & Lista de verificação de gate humano antes de digitar \code{y}. \\
+  \textcolor{damRed}{\faExclamationTriangle}\enspace Caixa vermelha & Um alerta de parada obrigatória ou de armadilha comum. \\
+  \textcolor{damGreen}{\faCheckCircle}\enspace Caixa verde & Um resumo de um minuto com entradas, saídas e próximos passos. \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}O que você precisa antes de ler}\par
+\begin{itemize}
+  \item Familiaridade com branches, commits e submódulos no Git.
+  \item Um ambiente (harness) de agente de IA, como Claude Code, Gemini CLI ou OpenCode.
+  \item Git 2.13 ou superior, Bash 3.2 ou superior e Python 3.9 ou superior.
+\end{itemize}
+
+\vfill
+{\sffamily\scriptsize\color{damSlateMuted}%
+O Damascus é distribuído sob a licença MIT. Os submódulos incluídos (\code{obra/superpowers}, fixado na tag \code{v7.0.2}, e \code{github/spec-kit}, na tag \code{v1.5.0}) mantêm suas licenças originais.\par}
+
+\clearpage
+
+% --- Como ler este manual (roteiro de 1 página) ------------------------------
+\chapter*{Como ler este manual}
+\addcontentsline{toc}{chapter}{Como ler este manual}
+
+Você não precisa ler este manual de capa a capa no primeiro dia. Use a tabela abaixo para ir direto aos capítulos que correspondem à sua tarefa de hoje.
+
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\linewidth}{@{}L{32mm} L{23mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize Seu objetivo} & \textbf{\sffamily\footnotesize Leia} & \textbf{\sffamily\footnotesize O que você vai aprender} \\
+  \midrule
+  Usar o Damascus pela primeira vez & Capítulos 1--3 & Por que agentes sem direção falham, como instalar \code{vendor/damascus} e como uma funcionalidade vai da ideia ao PR. \\
+  Conduzir uma funcionalidade agora & Capítulos 4--8 & O que cada fase faz, por que ela importa e o que conferir antes de aprovar cada gate. \\
+  Ajustar o rumo em andamento & Capítulo 9 & Como o \code{smithy} rastreia o estado em disco, quando ele para e como lidar com mudanças de escopo. \\
+  Configurar um repositório de equipe & Capítulo 10 & Como criar adendos por fase, rotear modelos locais, ativar \code{hook-guard} e usar o \code{assay}. \\
+  Destravar uma execução parada & Capítulo 11 & Como resolver travamentos, provas \code{INCONCLUSIVE} e erros do \code{test-lock}, e como atualizar com segurança. \\
+  Consulta rápida & Apêndices A--C & Todos os caminhos de artefato, todas as flags de CLI e um cartão de aprovação de gates em uma página. \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2mm}
+\begin{whybox}[A única regra por trás do livro inteiro]
+O Damascus segue a \textbf{Regra de Ouro do SPDD}: quando a realidade diverge do prompt, corrija o prompt antes do código. Cada gate deste manual garante que sua intenção escrita, seus testes e seu código estejam alinhados.
+\end{whybox}
+
+\vspace{2mm}
+\begin{fullwidthblock}
+{\sffamily\bfseries\footnotesize\color{damSteel}Visão geral: as cinco fases}\par
+\vspace{1mm}
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.06}
+\begin{tabularx}{\linewidth}{@{}L{11mm} L{18mm} L{42mm} L{42mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize Fase} & \textbf{\sffamily\footnotesize Nome} & \textbf{\sffamily\footnotesize Arquivo de saída} & \textbf{\sffamily\footnotesize Proteção principal} & \textbf{\sffamily\footnotesize Gate humano} \\
+  \midrule
+  1 & \code{forge} & \file{.prd/NNN\_slug.md} & Bloqueia escopo vago & Confirmar as 7 seções REASONS \\
+  2 & \code{anvil} & \file{spec/plan/tasks.md} & Evita diffs emaranhados & Validar tags e tarefas $\leq 400$ linhas \\
+  3 & \code{temper} & \file{review.md} & Detecta cedo bugs na spec & Esperar duas rodadas limpas (A++) \\
+  4 & \code{quench} & testes, código, \file{quench-log.md} & Congela testes em Amber & Revisar dispensas e QA ao vivo \\
+  5 & \code{hone} & \file{code-review.md} & Prova correções isoladas & Confirmar A++ e passagem ao Finish \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+\end{fullwidthblock}

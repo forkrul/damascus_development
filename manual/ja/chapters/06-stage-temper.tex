@@ -1,0 +1,127 @@
+% =============================================================================
+% Chapter 6 — Stage 3: temper (Adversarial spec review)
+% =============================================================================
+\chapter{ステージ3：\chcode{temper} ―― コードを書く前に仕様バグを潰す}
+\label{ch:temper}
+
+\begin{whybox}[このステージが重要な理由]
+曖昧な要件をMarkdown上で直すなら1文で済みます。同じ曖昧さをコード・マイグレーション・テストが揃った後で直すと、数時間単位の手戻りになります。\code{temper} は仕様三点セットに3名の敵対的批評家をぶつけ、2回連続で \code{BLOCKING} 指摘がゼロになるまで実装へ進ませません。
+\end{whybox}
+
+\code{temper} は \code{/temper}（別名 \code{/adversarial-review-loop}）で起動できるほか、\code{anvil} ゲートを承認すると自動的に始まります。セッション内のサブエージェント（\code{temper-critic} と \code{review-judge}）だけで完全にローカルで完結するため、APIキーもネットワーク接続も不要です。別のローカルモデルやクラウドモデルに振り分けたい場合は、第\ref{ch:customizing}章を参照してください。
+
+\beat{ステップ 1 / 6}{人間の役割とエージェントの役割}
+
+\begin{jobsplit}
+  却下された指摘と未解決の \code{UNCONFIRMED} 項目に目を通す。 & ラウンド番号や過去の評価を完全に伏せたブラインドの \file{critic-bundle.md} を作る。 \\
+  \code{critic-b} が挙げた未記入の形式検証判断に答える。 & 3名の批評家（専門視点80\%＋共通精査20\%）と1名のブラインド審査員を並列実行する。 \\
+  上限の5ラウンドに達したら上流の修正方針を決める。 & 残った \code{BLOCKING} 指摘を反映して \file{review.md} に追記し、A++になるまで回す。 \\
+\end{jobsplit}
+
+\beat{ステップ 2 / 6}{敵対的レビュー1ラウンドの中身}
+
+各ラウンドは\textbf{加熱（Heat）}・\textbf{裁定（Adjudicate）}・\textbf{冷却（Cool）}の3段階で進みます。批評家を呼ぶ前にラウンド番号と前回の評価を取り除くのには理由があります。「ラウンド3、前回A+」と知ってしまうと批評家が甘くなり、ただの追認に堕してしまうからです。ブラインドにすることで、批判的な視点を保てます。
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=24mm, minimum height=12mm] (bundle) {\textbf{critic-bundle.md}\\{\tiny 仕様三点セット＋前回差分}\\{\tiny （回数・評価なし）}};
+
+    \node[damBlueBox, right=8mm of bundle, yshift=11mm, minimum width=32mm] (ca) {\textbf{critic-a：網羅性}\\{\tiny EntitiesとOpsを再導出}};
+    \node[damBlueBox, right=8mm of bundle, minimum width=32mm] (cb) {\textbf{critic-b：実現性}\\{\tiny データフローを端まで追跡}};
+    \node[damBlueBox, right=8mm of bundle, yshift=-11mm, minimum width=32mm] (cc) {\textbf{critic-c：テスト可能性}\\{\tiny テスト骨格＋空疎なSCの検出}};
+
+    \node[damAmberBox, right=9mm of cb, minimum width=27mm, minimum height=18mm] (judge) {\textbf{review-judge}\\{\tiny （新規・ブラインド）}\\{\tiny 重複排除・形だけの指摘を却下}\\{\tiny 重複率検査}\\{\tiny ラウンド格付け}};
+
+    \node[damBox, right=8mm of judge, minimum width=25mm, minimum height=12mm] (cool) {\textbf{冷却（Cool）}\\{\tiny BLOCKINGを反映}\\{\tiny \file{review.md}に記録}};
+
+    \node[damGreenBox, below=9mm of cool, minimum width=29mm] (pass) {\textbf{A++（通過）}\\{\tiny 2回連続}\\{\tiny BLOCKINGゼロ}};
+
+    \draw[damArr] (bundle.east) |- (ca.west);
+    \draw[damArr] (bundle.east) -- (cb.west);
+    \draw[damArr] (bundle.east) |- (cc.west);
+    \draw[damArr] (ca.east) -| (judge.north);
+    \draw[damArr] (cb.east) -- (judge.west);
+    \draw[damArr] (cc.east) -| (judge.south);
+    \draw[damArr] (judge.east) -- (cool.west);
+    \draw[damGreenArr] (cool.south) -- node[right, font=\sffamily\tiny\color{damGreen}] {クリーン $\times 2$} (pass.north);
+    \draw[damAmberArr, rounded corners=4pt] (cool.north) -- ++(0,9mm) -| node[pos=0.25, above, font=\sffamily\tiny\color{damAmber}] {A++未満かつラウンド $< 5$：直ちに次ラウンドへ（A+ 後の確認ラウンドでは批評枠をローテーション）} (bundle.north);
+  \end{tikzpicture}%
+  }
+  \caption{\code{temper} の敵対的レビュー1ラウンド。批評家は仕様三点セットの反証を試み、その裏付けとなる成果物を添付しなければなりません。裏付けのない意見は審査員に却下されます。}
+  \label{fig:adversarial-round}
+  \end{fullwidthblock}
+\end{figure}
+
+各批評家は労力の80\%を自身の専門視点に、残り20\%を共通精査（FRとタスクの対応付け、仕様全体に関わる矛盾）に充てます。この20\%の重なりが、統計的な安全弁として働きます。
+
+\begin{itemize}
+  \item \textbf{必須の裏付け成果物：}批評家は証拠を添付しなければなりません。\code{critic-a} はEntitiesとOperationsを再導出し、\code{critic-b} はデータフローを1本選んで端から端まで追跡し、\code{critic-c} は各SCのテスト骨格と反証方法を提出します。成果物のない指摘は審査員が切り捨てます。
+  \item \textbf{BLOCKING・NIT・UNCONFIRMED：}\code{BLOCKING} には、実装者が仕様作成者に確認せざるを得ない具体的な疑問点を明記します。\code{NIT} は体裁や軽微な改善提案です。\code{UNCONFIRMED} は批評家がその場で検証できなかった懸念で、審査員が解決・却下・持ち越し・人間確認待ちのいずれかに仕分けます。
+  \item \textbf{重複率キャップ：}重複排除後の \code{BLOCKING} 件数を $D_B$、そのうち2名以上が共通して指摘した件数を $m_B$ とします。$D_B \geq 4$ かつ $m_B / D_B < 25\%$ の場合、批評家たちが互いに無関係な穴ばかり見つけており、まだ見落としが潜んでいる可能性が高いと判断して、そのラウンドの上限を \textbf{B+} に抑えます。$D_B = 0$ のときは、\code{NIT} の指摘がばらばらでも上限は掛かりません。
+\end{itemize}
+
+\mgnote{\textbf{A+} 後の確認ラウンドでは、過去の評価を一切見せずに批評モデルをローテーションするか、「欠陥が潜んでいる前提で疑え」というレッドチーム指示を加えます。}
+
+\beat{ステップ 3 / 6}{評価ラダーと、A++に2回連続のクリーンが必要な理由}
+
+クリーンなラウンドが1回だけでは、評価は最大でも \textbf{A+} 止まりです。1回だけなら、偶然クリーンだった可能性を否定できないからです。\textbf{A++} を得るには、\code{BLOCKING} ゼロ・持ち越し \code{UNCONFIRMED} ゼロ・重複率キャップなしのラウンドを2回連続で通す必要があります。
+
+\begin{table}[H]
+  \centering
+  \caption{\code{temper} の評価ラダー}
+  \label{tab:temper-ladder}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 評価} & \textbf{\sffamily\small 意味} \\
+    \midrule
+    \textbf{F / D} & 一貫性を欠き、自己矛盾しているか、主要な意図が欠落している。 \\
+    \textbf{C / B} & 曖昧またはテスト可能性が不足し、実装者が推測せざるを得ない。 \\
+    \textbf{B+} & 概ね堅牢だが小さな穴が残る。または \code{BLOCKING} 重複率シグナル（$D_B \geq 4$、$m_B/D_B < 25\%$）により上限が掛かっている。 \\
+    \textbf{A} & 明瞭で対応付けもできているが、いくつかの穴や \code{BLOCKING} 指摘が残っている。 \\
+    \textbf{A+} & クリーン1回目（1/2）：\code{BLOCKING} ゼロ、SCは空疎でない。 \\
+    \textbf{A++} & クリーン2回目（2/2）：出口ゲート開放。\code{quench} へ進行可能。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\beat{ステップ 4 / 6}{実例：\code{001-cart-discount-codes}}
+
+Maraの機能について、\file{review.md} が3ラウンドで実際に記録した内容は以下のとおりです。
+
+\begin{itemize}
+  \item \textbf{ラウンド1（A）：}3件の \code{BLOCKING} 指摘が本物の穴を突きました。\code{FR-002} からPRDの四捨五入ルール（\code{151.5} $\to$ \code{152}）が抜け落ちており、\code{FR-003} では \code{expires\_at == now} の扱いが未定義（\code{expires\_at <= now} に修正）で、\code{T006} ではチェックアウト側のファイルパスと二重利用防止ゲートが抜けていました。一方、Redisキャッシュ追加の指摘はYAGNIとして\emph{却下}し、ラウンド2で蒸し返されないよう理由付きで記録しました。
+  \item \textbf{ラウンド2（A+）：}\code{BLOCKING} 指摘はゼロでした。2件の \code{NIT}（レート制限FRとテスト名変更）はスコープ外、または体裁上の問題にすぎないとして、審査員が却下しました。これがクリーン1回目（1/2）です。
+  \item \textbf{ラウンド3（A++）：}\code{BLOCKING} 指摘も \code{NIT} もゼロでした。批評家たちは4つの攻撃の切り口（ゲストカート、小計の途中変更、削除済みコード、割引率0）を試みましたが、仕様の穴は見つかりませんでした。こうして \code{temper} は A++ で終了し、\code{quench} へ進みました。
+\end{itemize}
+
+\beat{ステップ 5 / 6}{ゲート確認：「判断が必要な項目」の読み方}
+
+\begin{gatebox}[temperゲートで y を入力する前に]
+\begin{itemize}
+  \item \file{review.md} の末尾が \textbf{A++}（2回連続で \code{BLOCKING} ゼロ）になっているか？
+  \item すべての\textbf{却下された指摘}を読み、却下理由に納得できるか？
+  \item \textbf{未解決（open）}として記録された \code{UNCONFIRMED} 項目を自分で検証できるか？
+  \item 並行処理やプロトコルに関わる場合、\code{Formal verification:} を記入したか？
+  \item 任意の \code{assay} を設定済みなら、引き継ぎに添えられたP50の所要時間・コスト見積りに目を通したか？
+\end{itemize}
+\end{gatebox}
+
+\beat{ステップ 6 / 6}{うまくいかないとき}
+
+\begin{warnbox}[ラウンド5を超えて粘らない]
+\code{temper} の上限は\textbf{5ラウンド}です。ラウンド5でA++に届かない場合、原因は批評家ではなく、曖昧なPRDか大きすぎる仕様であることがほとんどです。\code{anvil} や \code{forge} に戻って設計を単純化し、\code{temper} をやり直してください。
+\end{warnbox}
+
+批評家の出力に \code{> rule-auditor fallback} と表示されたら、そこで止めてください。\code{damascus agent-run --backend auto} が有効なモデルを見つけられず、簡易な正規表現チェックで代替したサインです。本物のサブエージェントかモデルに再割り当てするまで、そのラウンドは数えません。
+
+\begin{summarybox}[1分サマリー：temper]
+\begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+  \textbf{\sffamily 入力} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md}（ステージング／コミット済み） \\
+  \textbf{\sffamily 出力} & 末尾が \textbf{A++} の追記専用 \file{review.md}（最大5ラウンド） \\
+  \textbf{\sffamily ゲート条件} & 2回連続 \code{BLOCKING} ゼロ、持ち越し \code{UNCONFIRMED} ゼロ、B+重複率キャップなし \\
+  \textbf{\sffamily 次ステージ} & \code{quench}（第\ref{ch:quench}章） \\
+\end{tabularx}
+\end{summarybox}

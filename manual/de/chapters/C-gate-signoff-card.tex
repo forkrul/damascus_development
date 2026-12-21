@@ -1,0 +1,85 @@
+% =============================================================================
+% Anhang C — Einseitige Gate-Freigabekarte (STRIKT 1 SEITE)
+% =============================================================================
+\clearpage
+\newgeometry{top=11mm, bottom=11mm, left=13mm, right=13mm}
+\chapter*{Gate-Freigabekarte (1 Seite)}
+\addcontentsline{toc}{chapter}{Anhang C: Gate-Freigabekarte (1 Seite)}
+\markboth{Gate-Freigabekarte}{Gate-Freigabekarte}
+\thispagestyle{plain}
+
+\vspace{-5mm}
+{\sffamily\footnotesize\color{damSlateMuted}Halte dieses Blatt bereit, wenn du an einem Damascus-Gate mit \code{y} oder \code{N} antwortest. Alle offenen Entscheidungen findest du unter „Entscheidung nötig“.\par}
+\vspace{1.5mm}
+
+\begin{tcolorbox}[damboxbase, colback=damPlanBg, colframe=damPlanBlue, coltitle=damPlanBlue,
+  title={Goldene Regel von SPDD}, before skip=1pt, after skip=3pt, top=1.4mm, bottom=1.4mm, fontupper=\footnotesize]
+\textbf{Wenn die Realität vom Prompt abweicht, korrigiere erst den Prompt, dann den Code.}
+Passe zuerst \file{spec.md}/\file{tasks.md} an, bevor du gesperrte Tests oder Verhalten änderst. Trage saubere Refactorings in \file{plan.md} nach.
+\end{tcolorbox}
+
+\newcommand{\chk}{{\color{damSteel}\tiny\faSquare[regular]}\hspace{1pt}}
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}L{18mm} L{29mm} Y@{}}
+  \toprule
+  \textbf{\sffamily Phase} & \textbf{\sffamily Artefakt} & \textbf{\sffamily Prüfen, bevor du \code{y} eingibst} \\
+  \midrule
+  \textbf{1. \code{forge}} & \file{.prd/NNN\_slug.md} &
+  \chk Grobe Idee wortwörtlich \enspace \chk Alle 7 REASONS-Abschnitte ausgefüllt \enspace \chk Nicht-Ziele benannt \enspace \chk Norms mit echten Werkzeugen \enspace \chk Jedes \code{INV-NNN} testbar \enspace \chk \code{Formal verification:} gesetzt (Nebenläufigkeit/Geld) \enspace \chk Keine offenen \code{[ASSUMED]} \enspace \chk Gestagt/committet \\
+  \midrule
+  \textbf{2. \code{anvil}} & \file{spec.md}, \file{plan.md}, \file{tasks.md} &
+  \chk \code{Recon \& Baseline} in \code{HEAD} geprüft \enspace \chk Jedes FR mit \tagDELTA{}/\tagINV{} \enspace \chk Jedes SC widerlegbar \enspace \chk Jedes FR/INV in $\geq 1$ Task \enspace \chk Tasks $\leq 400$ Zeilen \enspace \chk \tagP{} disjunkt, ohne Shared Hubs \enspace \chk \tagLIVE{}/\tagUX{}/\tagHARD{} gesetzt \enspace \chk Gestagt/committet \\
+  \midrule
+  \textbf{3. \code{temper}} & \file{review.md} &
+  \chk Endet mit \textbf{A++} (zwei 0-BLOCKING-Runden) \enspace \chk Kein B+-Deckel \enspace \chk Kritiker blind für Runde/Note \enspace \chk Kein \code{rule-auditor fallback} gezählt \enspace \chk Abgelehnte Befunde geprüft \enspace \chk Offene \code{UNCONFIRMED} geklärt \enspace \chk Entscheidung zur formalen Verifikation getroffen \\
+  \midrule
+  \textbf{4. \code{quench}} & \file{quench-log.md},\newline Tests + Code &
+  \chk Alle Tasks mit Rot/Amber/Grün abgehakt \enspace \chk \code{bdd-check} grün \enspace \chk \code{test-lock verify} sauber \enspace \chk 3$\times$ Stabil-Grün \enspace \chk Statische Gates + Mutation grün oder per Waiver begründet \enspace \chk 0 \code{UNTESTED} FR/INV \enspace \chk \code{live-qa:} \code{ok} oder \code{skipped} \enspace \chk Waiver \& \code{formal:}-Notizen geprüft \\
+  \midrule
+  \textbf{5. \code{hone}} & \file{code-review.md},\newline\file{revert-proof.json} &
+  \chk Jede $\leq 400$-Zeilen-Einheit mit \textbf{A++} \enspace \chk Fixes aus Runde $N$ in Runde $N+1$ geprüft \enspace \chk Dual-Trace (Produktivcode + Test) vorhanden \enspace \chk Keine scheingrünen Tests \enspace \chk \code{revert-proof} RED \& \code{proof-coverage} 100\,\% \enspace \chk Beide Richtungen gemessen \enspace \chk Keine unbefugten Änderungen an \file{AGENTS.md}/\file{.damascus/} \\
+  \midrule
+  \textbf{Finish} & \file{smithy-log.md},\newline\file{experience.md} &
+  \chk \code{plan.md} synchron \enspace \chk \file{README.md} \& \file{CHANGELOG.md} aktuell \enspace \chk \code{atlas} gelaufen/übersprungen \enspace \chk Neuer \file{experience.md}-Eintrag geprüft \enspace \chk \code{FINISH:}-Zeile protokolliert \enspace \chk An PR-Workflow übergeben \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2.5mm}
+\begin{tcolorbox}[damboxbase, colback=damAmberBg, colframe=damAmber, coltitle=damAmber,
+  title={Sechs Momente, in denen smithy stoppen muss}, before skip=1pt, after skip=2.5pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize]
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  1. Phasenende (\code{--auto-after-temper} überspringt nur \code{quench}$\to$\code{hone}) &
+  4. Spec-Unklarheit mitten in \code{quench} \\
+  2. Rundenlimit (5 in \code{temper}, 3 in \code{hone}) &
+  5. Drift-Erkennung (\file{src/**} ohne \file{specs/**}) \\
+  3. Scope-Änderung während der Umsetzung („bau noch X dazu“) &
+  6. \code{STALL:}-Sicherung nach 3 identischen Fehlschlägen \\
+\end{tabularx}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damRedBg, colframe=damRed, coltitle=damRed,
+  title={Vier klare Verbote für den Alltag}, before skip=1pt, after skip=2.5pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize]
+\begin{itemize}[leftmargin=4mm, itemsep=0.5pt, topsep=0.5pt]
+  \item \textbf{Nie bei A oder A+ mergen.} Warte auf A++ (zwei saubere Runden in Folge).
+  \item \textbf{Nie gesperrte Amber-Tests zurechtbiegen.} Korrigiere den Code -- oder passe erst \file{spec.md}/\file{tasks.md} an und führe \code{test-lock unlock} aus.
+  \item \textbf{Instabile Tests nie so lange neu starten, bis sie grün sind.} Instabilität ist ein Bug (denk an \code{T006}).
+  \item \textbf{Nie \file{vendor/damascus/} bearbeiten.} Projektregeln gehören in \file{.damascus/addenda/<stage>.md}.
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damCodeBg, colframe=damSteel, coltitle=damSteel,
+  title={Befehle auf einen Blick (aus dem Wurzelverzeichnis des Consumer-Repos)}, before skip=1pt, after skip=0pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize\ttfamily]
+./vendor/damascus/install.sh --verify\hfill \# Links prüfen\\
+./vendor/damascus/install.sh test-lock verify\hfill \# Amber-Sperre\\
+./vendor/damascus/install.sh bdd-check\hfill \# .feature-Bindungen\\
+./vendor/damascus/install.sh revert-proof --cases specs/NNN/cases.json --report-out specs/NNN/rp.json\\
+./vendor/damascus/install.sh proof-coverage --base-ref <SHA> --fix-ref HEAD --report specs/NNN/rp.json\\
+./vendor/damascus/install.sh agent-run --probe\hfill \# erreichbare Modelle
+\end{tcolorbox}
+
+\restoregeometry

@@ -1,0 +1,58 @@
+% =============================================================================
+% الملحق A — خريطة المُخرَجات (صفحة واحدة بدقة)
+% =============================================================================
+\clearpage
+\newgeometry{top=11mm, bottom=13mm, left=13mm, right=13mm, footskip=7mm}
+\chapter{خريطة المُخرَجات}
+\label{app:artifacts}
+\thispagestyle{plain}
+
+\vspace{-4mm}
+{\sffamily\footnotesize\color{damSlateMuted}تُحفَظ حالة \en{Damascus} كلّها في ملفات عادية. يسرد الجدول~\ref{tab:artifact-map} كل مسار ستقابله داخل مستودع مستهلِك.\par}
+\vspace{1.5mm}
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.04}
+\renewcommand{\baselinestretch}{1.08}\selectfont
+\begin{table}[H]
+  \centering
+  \caption{الخريطة الكاملة لمُخرَجات \en{Damascus} داخل مستودع مستهلِك.}
+  \label{tab:artifact-map}
+  \begin{tabularx}{\textwidth}{@{}L{58mm} L{20mm} L{24mm} L{14mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\scriptsize المسار} & \textbf{\sffamily\scriptsize يكتبه} & \textbf{\sffamily\scriptsize يقرؤه} & \textbf{\sffamily\scriptsize يُودَع؟} & \textbf{\sffamily\scriptsize الغرض} \\
+    \midrule
+    \en{\scriptsize\ttfamily .prd/NNN\_<slug>.md} & \code{forge} & \code{anvil}، \code{smithy} & نعم & وثيقة \en{REASONS PRD} والفكرة الخام. \\
+    \en{\scriptsize\ttfamily specs/NNN/spec.md} & \code{anvil} & \code{temper}، \code{quench}، \code{hone} & نعم & القصص ومتطلبات \en{FR} وثوابت \en{INV} ومعايير \en{SC} وسجلّات \code{SCR-NNN}. \\
+    \en{\scriptsize\ttfamily specs/NNN/plan.md} & \code{anvil} & \code{temper}، \code{quench}، \code{hone} & نعم & \en{REASONS Canvas} وخطوط الأساس والمراحل. \\
+    \en{\scriptsize\ttfamily specs/NNN/tasks.md} & \code{anvil} & \code{temper}، \code{quench}، \code{smithy} & نعم & مهام \code{T001+} والوسوم وقوائم الملفات والبوابات. \\
+    \en{\scriptsize\ttfamily specs/NNN/critic-bundle.md} & \code{temper} & \code{temper-critic} & اختياري & حزمة الجولة المحايدة (بلا تقييمات). \\
+    \en{\scriptsize\ttfamily specs/NNN/review.md} & \code{temper} & \code{quench}، \code{smithy} & نعم & سجلّ مراجعة المواصفة المنتهي بـ \en{A++}. \\
+    \en{\scriptsize\ttfamily specs/NNN/quench-log.md} & \code{quench} & \code{hone}، \code{smithy} & نعم & سجلّ أحمر/كهرماني/أخضر والإعفاءات. \\
+    \en{\scriptsize\ttfamily specs/NNN/live-checks.json} & \code{quench} & \code{live-check} & نعم & بيان المسابير الإيجابية والسلبية (\tagLIVE{}). \\
+    \en{\scriptsize\ttfamily specs/NNN/live-qa-report.json} & \code{live-check} & \code{hone} (\code{critic-a}) & نعم & تقرير مسابير العمليات الحقيقية. \\
+    \en{\scriptsize\ttfamily specs/NNN/autoresearch-<T>.tsv} & \code{labcoat} & \code{quench}، الإنسان & نعم & سجلّ مقاييس التحسين المتدرّج (\tagHARD{}). \\
+    \en{\scriptsize\ttfamily specs/NNN/diff-bundle.md} & \code{hone} & \code{hone-critic} & اختياري & حزمة فروق الوحدة المحايدة. \\
+    \en{\scriptsize\ttfamily specs/NNN/cases.json} & \code{hone} & \code{revert-proof} & نعم & إيداع الإصلاح وحالات الاختبار الحارسة. \\
+    \en{\scriptsize\ttfamily specs/NNN/revert-proof-report.json} & \code{revert-proof} & \code{proof-coverage} & نعم & نتائج \en{RED/GREEN/INCONCLUSIVE}. \\
+    \en{\scriptsize\ttfamily specs/NNN/code-review.md} & \code{hone} & \code{smithy}، الإنسان & نعم & سجلّ مراجعة الفروق المنتهي بـ \en{A++}. \\
+    \en{\scriptsize\ttfamily specs/NNN/smithy-log.md} & \code{smithy} & \code{smithy}، الإنسان & نعم & التوقّفات والاستئنافات والتجاوزات و\code{FINISH:}. \\
+    \en{\scriptsize\ttfamily specs/NNN/cost-estimate.md} & \code{assay} & الإنسان، \code{smithy} & اختياري & تقدير \en{P25/P50/P80} (اختياري). \\
+    \en{\scriptsize\ttfamily tests/features/<slug>.feature} & \code{quench} & \code{bdd-check}، المشغِّل & نعم & سيناريوهات \en{Gherkin} مربوطة بمشغِّل. \\
+    \en{\scriptsize\ttfamily tests/e2e/<slug>.spec.ts} & \code{quench} & \en{Playwright} & نعم & اختبارات المتصفح \en{E2E} (\tagUX{}). \\
+    \en{\scriptsize\ttfamily .damascus/locks/amber-tests.sha256.json} & \code{test-lock} & \code{test-lock}، \code{hook-guard} & لا & بيان بصمات \en{SHA-256} النشط للمرحلة الكهرمانية. \\
+    \en{\scriptsize\ttfamily .damascus/addenda/<stage>.md} & الإنسان & المرحلة المقابلة & نعم & قواعد دائمة أو عدسة \code{critic-d}. \\
+    \en{\scriptsize\ttfamily .damascus/experience.md} & \code{smithy} & جميع المراحل & نعم & دروس تُستدعى بمؤشّر ($\leq 25$). \\
+    \en{\scriptsize\ttfamily .damascus/models.conf} & الإنسان & \code{agent-run} & نعم (للفريق) & توجيه أدوار آمن محلياً (\en{loopback}). \\
+    \en{\scriptsize\ttfamily \textasciitilde/.config/damascus/pricing.json} & \code{assay} & \code{assay} & لا، أبداً & بطاقة الأسعار المحلية (\code{0600}). \\
+    \en{\scriptsize\ttfamily \textasciitilde/.cache/damascus/costing.db} & \code{assay} & \code{assay} & لا، أبداً & قاعدة بيانات \en{PR}/التوكنات المحلية (\code{0600}). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\endgroup
+\vspace{-2mm}
+{\sffamily\scriptsize\color{damSlateMuted}ملاحظة: يرمز \code{NNN} إلى المجلد \code{NNN-<slug>} تحت \file{specs/}.\par}
+
+\restoregeometry

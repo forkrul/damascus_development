@@ -1,0 +1,107 @@
+% =============================================================================
+% Kapitel 4 — Phase 1: forge (REASONS-Canvas-PRD)
+% =============================================================================
+\chapter{Phase 1: \chcode{forge} -- von der Idee zum PRD}
+\label{ch:forge}
+
+\begin{whybox}[Wozu diese Phase dient]
+Ungesteuerte Agenten stürzen sich sofort in Architektur und Code. Ist die Idee noch unscharf, vervielfacht dieses Tempo nur verschwendete Arbeit. \code{forge} bremst am Start für fünf Minuten ab, damit du Scope, Nicht-Ziele, Entitäten und harte Schutzregeln festzurrst, bevor die erste Zeile Spezifikation oder Code entsteht.
+\end{whybox}
+
+Du kannst \code{forge} direkt über \code{/forge} (oder den Alias \code{/prd-authoring}) starten oder \code{smithy} die Arbeit überlassen, wenn unter \file{.prd/} noch keine Datei für dein Feature liegt. Das Ergebnis ist eine einzige Datei: \file{.prd/NNN\_<feature-slug>.md}.
+
+\beat{Schritt 1 von 6}{Deine Aufgabe und die des Agenten}
+
+\begin{jobsplit}
+  Formuliere die grobe Idee in deinen eigenen Worten. & Übernimmt deine Worte wortwörtlich ganz oben ins PRD. \\
+  Beantworte kurze Auswahlfragen (a/b/c/sonstiges) je REASONS-Abschnitt. & Scannt den Bestandscode, damit vorhandene Module und Normen sofort sichtbar sind. \\
+  Lege explizite \textbf{Nicht-Ziele} fest (was du \emph{nicht} baust). & Übersetzt schwammige Adjektive in werkzeuggeprüfte Normen und testbare \code{INV-NNN}-Schutzregeln. \\
+  Bestätige oder korrigiere jedes \code{[ASSUMED]}-Feld vor dem Abschluss. & Zieht keine formalen \code{FR-NNN}-Specs oder Tasks vorzeitig ins PRD. \\
+\end{jobsplit}
+
+\mgnote{\textbf{Wortlaut-Regel:} Durch Paraphrasieren schleichen sich Vermutungen des Agenten schon in die erste Zeile ein. Lass dein Originalzitat unverändert stehen.}
+
+\beat{Schritt 2 von 6}{Die sieben REASONS-Abschnitte}
+
+\code{forge} schließt nicht ab, solange auch nur ein Abschnitt leer bleibt. Jeder Buchstabe beantwortet eine Frage, auf die sich spätere Phasen stützen:
+
+\begin{table}[H]
+  \centering
+  \caption{Die sieben REASONS-Canvas-Abschnitte, die \code{forge} anlegt.}
+  \label{tab:reasons-sections}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Abschnitt} & \textbf{\sffamily\small Was hineingehört} \\
+    \midrule
+    \textbf{R}equirements & Konkrete Ergebnisse mit Zahlenbeispielen, explizite \textbf{Nicht-Ziele} und NFRs (Performance, Sicherheit, Bedienbarkeit). \\
+    \textbf{E}ntities & Zentrale Datenstrukturen mit ihren Schlüsselfeldern; bereits vorhandene sind gekennzeichnet. \\
+    \textbf{A}pproach & Zwei bis vier Sätze zur groben Lösungsrichtung (kein Code). \\
+    \textbf{S}tructure & Vorgeschlagener Modul- oder Dateibaum, der zeigt, wo neuer Code liegt. \\
+    \textbf{O}perations & Aktionen, Methoden oder Routen samt Ein- und Ausgaben. \\
+    \textbf{N}orms & Qualitätsmaßstäbe, gekoppelt an die konkrete Werkzeugkonfiguration (etwa \code{mypy --strict} oder \code{ruff}). \\
+    \textbf{S}afeguards & Testbare \code{INV-NNN}-Verbote, Fehlerfälle, Sicherheitsregeln und die Entscheidung zur formalen Verifikation. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Schau bei \textbf{Norms} und \textbf{Safeguards} besonders genau hin. Vage Regeln wie „schreib sauberen Code“ verpuffen, sobald ein Agent die erste Datei öffnet. Nennst du dagegen \code{mypy --strict} und eine Lint-Regel gegen \code{float}, hat \code{quench} ein echtes Gate, das es ausführen kann.
+
+Dasselbe gilt für Safeguards: „Verliere niemals Geld“ ist ein Wunsch. „Ein Rabatt darf den Warenkorbwert niemals erhöhen oder negativ machen“ (\code{INV-001}) wird in \code{quench} zu einem Property-Test.
+
+\beat{Schritt 3 von 6}{Formale Verifikation bewusst wählen (oder ablehnen)}
+
+Berührt ein Feature Zustandsautomaten, Nebenläufigkeit, verteilte Protokolle, Retries, Idempotenz oder Geldbetrags-Invarianten, lässt dich \code{forge} unter \textbf{Safeguards} zwischen vier Optionen wählen:
+
+\begin{itemize}
+  \item \code{none} (Standard): Property-Tests und die normalen \code{quench}-Gates reichen aus.
+  \item \code{TLA+/TLC}: prüft Zustandsübergänge in einem begrenzten Zustandsraum und Deadlock-Freiheit.
+  \item \code{Lean 4}: beweist algebraische oder finanzielle Invarianten ohne \code{sorry}-Lücken.
+  \item \code{Z3/Alloy}: prüft begrenzte Constraint- oder Relationsmodelle.
+\end{itemize}
+
+Deine Wahl steht ausdrücklich als \code{Formal verification: none} (oder \code{<tool>} samt Ziel-Invarianten) im PRD. Formale Verifikation wird dir weder aufgezwungen, noch wird sie stillschweigend übergangen.
+
+\beat{Schritt 4 von 6}{Praxisbeispiel: \code{001-cart-discount-codes}}
+
+Maras Originalzitat erwähnte „percentage ones like \code{SPRING20} and fixed ones like a fiver off“ samt Ablauf und Einmalnutzung. Der Gang durch das REASONS-Canvas machte aus diesem lockeren Satz harte Rahmenbedingungen:
+
+\begin{itemize}
+  \item \textbf{Requirements:} konkretes Zahlenbeispiel (50,00\,\pounds{} Zwischensumme + \code{SPRING20} $\to$ 10,00\,\pounds{} Rabatt, 40,00\,\pounds{} Summe), Nicht-Ziele (keine Admin-CRUD-Oberfläche, keine kombinierbaren Codes) und stabile Fehlercodes wie \code{code\_not\_found} und \code{code\_expired}.
+  \item \textbf{Entities:} \code{DiscountCode}, \code{Redemption} (eindeutig über \code{code\_id} und \code{customer\_id}) sowie das bestehende \code{Cart} mit neuem Feld \code{discount\_code\_id}.
+  \item \textbf{Approach:} reine Ganzzahl-Berechnung in kleinsten Währungseinheiten, begrenzt auf \code{[0, subtotal]}; nirgends Gleitkommazahlen.
+  \item \textbf{Safeguards:} \code{INV-001} (begrenzter Rabatt), \code{INV-002} (eindeutige Einlösung) und \code{NFR-2} (kein Listen-Endpunkt, kein Einblick in Einlösungen anderer Kunden).
+\end{itemize}
+
+Achte auf ein Detail: Eine offene Frage -- wie prozentuale Rabatte gerundet werden -- wurde im PRD mit kaufmännischem Runden (\emph{half-up}) beantwortet, von \code{anvil} später aber versehentlich fallen gelassen. In Kapitel~\ref{ch:temper} siehst du, wie \code{temper} genau das abfängt.
+
+\beat{Schritt 5 von 6}{Am Gate: „Entscheidung nötig“ prüfen}
+
+\begin{gatebox}[Bevor du am forge-Gate y eingibst]
+\begin{itemize}
+  \item Sind alle sieben REASONS-Abschnitte ausgefüllt, inklusive mindestens eines klaren \textbf{Nicht-Ziels}?
+  \item Ist jede \code{[ASSUMED]}-Markierung geklärt oder ausdrücklich von dir abgenickt?
+  \item Verweisen \textbf{Norms} auf echte Werkzeuge statt auf schwammige Adjektive?
+  \item Lässt sich jede \code{INV-NNN}-Regel als Test oder Assertion prüfen?
+  \item Ist bei Nebenläufigkeit, Retries oder Geldbeträgen \code{Formal verification:} ausgefüllt?
+  \item Ist die PRD-Datei gestagt oder committet?
+\end{itemize}
+\end{gatebox}
+
+\textbf{Warnsignale:} Hake nach, wenn der Agent zwei getrennte Ideen in ein PRD geschmuggelt, vorzeitig \code{FR-001}-Spezifikationen entworfen oder „Entscheide du“-Platzhalter offen gelassen hat.
+
+\beat{Schritt 6 von 6}{Wenn es hakt}
+
+\begin{itemize}
+  \item \textbf{Der Agent weist einen zu knappen Prompt ab:} Ein Ein-Wort-Prompt löst eine Ablehnung aus. Gib ihm einen klaren Satz, der beschreibt, wer welches Ergebnis braucht.
+  \item \textbf{Der Scope wuchert im Gespräch:} Lagere die Zusatzidee in ein zweites PRD (\code{002\_...}) aus. Ein Feature entspricht einem PRD.
+  \item \textbf{Du hast „Entscheide du“ gesagt:} Der Agent markiert seine Annahme mit \code{[ASSUMED]}. \code{anvil} startet erst, wenn du jede dieser Annahmen bestätigt oder ersetzt hast.
+\end{itemize}
+
+\begin{summarybox}[Kurzüberblick (1 Minute): forge]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Eingabe} & Grobe Idee in eigenen Worten (plus \file{.damascus/addenda/forge.md}, falls vorhanden) \\
+  \textbf{\sffamily Ausgabe} & \file{.prd/NNN\_<slug>.md} mit allen 7 ausgefüllten REASONS-Abschnitten \\
+  \textbf{\sffamily Gate-Regel} & Keine leeren Abschnitte, keine unbestätigten \code{[ASSUMED]}-Punkte, Datei gestagt/committet \\
+  \textbf{\sffamily Nächste Phase} & \code{anvil} (Kapitel~\ref{ch:anvil}) \\
+\end{tabularx}
+\end{summarybox}

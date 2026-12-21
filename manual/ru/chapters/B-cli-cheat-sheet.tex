@@ -1,0 +1,75 @@
+% =============================================================================
+% Приложение B — Шпаргалка по CLI и шлюзам
+% =============================================================================
+\chapter{Шпаргалка по CLI и шлюзам}
+\label{app:cli}
+
+Из корня вашего репозитория вызывайте любую команду ниже через установщик (\code{install.sh <cmd>} внутри \file{vendor/damascus/}). Внутри самого Damascus используйте \code{./install.sh}. Все скрипты шлюзов используют только стандартную библиотеку Python 3.9+ и поддерживают \code{--help}.
+
+\section{Флаги установщика (\chcode{install.sh})}
+
+\begin{tabularx}{\linewidth}{@{}L{40mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Команда} & \textbf{\sffamily\small Действие} \\
+  \midrule
+  \code{install.sh [--install]} & Подключает навыки, агентов и KEEP-навыки superpowers в активных средах. \\
+  \code{install.sh --all-harnesses} & Дополнительно создаёт и заполняет \file{.agents/} и \file{.gemini/}. \\
+  \code{install.sh --verify} & Проверяет целостность ссылок; код выхода \code{1}, если ссылки нужно исправить. \\
+  \code{install.sh --dry-run} & Выводит план действий без записи на диск. \\
+  \code{install.sh --uninstall} & Удаляет только символические ссылки, указывающие внутрь \file{vendor/damascus}. \\
+  \code{install.sh --print-root} & Выводит канонический путь к корню Damascus и завершается. \\
+  \bottomrule
+\end{tabularx}
+
+\section{Автоматизированные шлюзы и утилиты}
+
+\begin{fullwidthblock}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{62mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Подкоманда} & \textbf{\sffamily\small Типичный вызов} & \textbf{\sffamily\small Действие и коды выхода} \\
+  \midrule
+  \code{agent-run} & \code{--probe} или \code{--role critic-a --input-file bundle.md} [\code{--no-fallback}] [\code{--allow-remote}] & Запускает локальную/CLI-модель и удаляет заголовки с её именем. Код \code{3}, если при \code{--no-fallback} модель не найдена. \\
+  \code{test-lock} & \code{lock --task T001 [--path f]} \newline \code{verify [--allow-new]} \newline \code{unlock --reason "SCR-001"} & Записывает хеши SHA-256 тестов в фазе Amber; код \code{1}, если замороженный файл изменён или удалён. \\
+  \code{bdd-check} & \code{[--feature-dir tests/features]} & Код \code{1}, если в любом \file{.feature} нет сценария или исполняемой привязки. \\
+  \code{revert-proof} & \code{--cases cases.json --report-out out.json} [\code{--allow-shell}] [\code{--timeout 180}] & Откатывает рабочие файлы исправления в отдельном рабочем дереве; код \code{0}, только если защищающий тест становится \textbf{RED}. \\
+  \code{proof-coverage} & \code{--base-ref SHA --fix-ref HEAD --report out.json} [\code{--exempt-glob pat}] & Код \code{1}, если хотя бы один изменённый рабочий файл не имеет доказательства RED. \\
+  \code{live-check} & \code{--manifest live-checks.json --report-out live-qa-report.json} & Запускает реальные пробы процесса/loopback; требует не менее одной позитивной и одной негативной пробы на каждую точку входа. \\
+  \code{hook-guard} & Подключается как хук \code{PreToolUse} в Claude Code для \code{Edit|Write} & Блокирует правку \file{vendor/damascus/}, \file{.damascus/locks/} и замороженных тестов (код \code{2}). \\
+  \code{upgrade-consumers} & \code{--scan-dir ~/src --check} или \code{--repo path} [\code{--dry-run}] [\code{--json}] & Проверяет целевые репозитории или переподключает их к закреплённому в них подмодулю. \\
+  \code{eval} & \code{./install.sh eval} [\code{--live-llm --backend b}] [\code{--check-corpus}] & Самопроверка для разработчиков Damascus (требуется \code{J\_damascus} $\geq 95$). \\
+  \bottomrule
+\end{tabularx}
+\end{fullwidthblock}
+
+\section{Опциональный CLI \chcode{assay}}
+
+Вызов (ссылки также созданы в \file{.agents/} и \file{.gemini/}):
+\begin{terminal}
+python3 .claude/skills/assay/scripts/assay_cli.py <subcmd>
+\end{terminal}
+
+\begin{tabularx}{\linewidth}{@{}L{42mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Подкоманда} & \textbf{\sffamily\small Действие} \\
+  \midrule
+  \code{pricing init} & Создаёт редактируемый \file{\textasciitilde/.config/damascus/pricing.json} (\code{0600}). \\
+  \code{sync --org ORG --logs} & Собирает с GitHub данные о длительности PR и локальную телеметрию токенов в \file{costing.db}. \\
+  \code{estimate <path>} & Офлайн-оценка PRD или триплета A++ (флаги \code{--write-report}, \code{--if-configured}). \\
+  \code{churn [--repo-dir .]} & Отчёт о чистых/повторных раундах, исключениях, \code{STALL:} и доле токенов по этапам. \\
+  \code{status} & Показывает статус калибровки и пути к БД и файлу конфигурации (\code{--format text|json}). \\
+  \bottomrule
+\end{tabularx}
+
+\section{Флаги \chcode{smithy}}
+
+\begin{tabularx}{\linewidth}{@{}L{38mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Флаг} & \textbf{\sffamily\small Эффект} \\
+  \midrule
+  \code{smithy --resume} & Определяет текущий этап по файлам на диске и продолжает работу. \\
+  \code{smithy --start-from <s>} & Начинает с этапа \code{<s>}, записывая \code{OVERRIDE:}. \\
+  \code{smithy --skip <s>} & Пропускает этап \code{<s>}, записывая \code{BYPASS:}. \\
+  \code{smithy --auto-after-temper} & После A++ выполняет \code{quench} $\to$ \code{hone} без промежуточной паузы. \\
+  \code{smithy --dry-run} & Показывает следующий запланированный шаг без записи на диск. \\
+  \bottomrule
+\end{tabularx}

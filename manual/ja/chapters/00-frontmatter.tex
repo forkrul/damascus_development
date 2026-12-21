@@ -1,0 +1,143 @@
+% =============================================================================
+% Front Matter: Cover / Title Page + Pipeline Map + How to Read This Manual
+% =============================================================================
+
+\newgeometry{margin=20mm}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{6mm}
+
+  % Top accent line + metadata strip
+  {\sffamily\footnotesize\bfseries\color{damPlanBlue}DAMASCUS\enspace\textbar\enspace 構造化プロンプト駆動開発（SPDD）}%
+  \hfill
+  {\sffamily\footnotesize\color{damSlateMuted}マニュアル v0.0.1}
+  \par\vspace{2mm}
+  {\color{damSteel}\hrule height 1.2pt}
+
+  \vspace*{16mm}
+
+  % Main Title
+  {\sffamily\bfseries\fontsize{30}{38}\selectfont\color{damInk}Damascus\\ユーザーマニュアル\par}
+  \vspace{5mm}
+  {\sffamily\Large\color{damSteel}アイデアからマージまで、AIコーディングエージェントを\\確実に導くための実践ガイド\par}
+
+  \vspace{8mm}
+  {\color{damAmber}\rule{42mm}{2pt}}
+  \vspace{12mm}
+
+  % Visual Pipeline Map
+  \begin{center}
+    \includegraphics[width=0.98\textwidth]{assets/pipeline-map.png}
+  \end{center}
+  \vspace{2mm}
+  {\centering\sffamily\scriptsize\color{damSlateMuted}%
+  Damascusを構成する5つのゲート付きステージ（\textbf{forge}・\textbf{anvil}・\textbf{temper}・\textbf{quench}・\textbf{hone}）と、全体を進行管理する\textbf{smithy}。\par}
+
+  \vfill
+
+  % Bottom metadata bar
+  {\color{damRule}\hrule height 0.6pt}
+  \vspace{4mm}
+  \begin{tabularx}{\textwidth}{@{}L{55mm} L{54mm} Y@{}}
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}対象読者}\newline
+    {\sffamily\small AIエージェントを運用する開発者} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}実例}\newline
+    {\sffamily\small \code{examples/cart-discounts/}} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}参照元バージョン}\newline
+    {\sffamily\small Damascus \code{v0.2.0}（\code{0cf10ee}）\newline 2026年12月}
+  \end{tabularx}
+  \vspace{2mm}
+\end{titlepage}
+\restoregeometry
+
+% --- Colophon / About This Manual --------------------------------------------
+\thispagestyle{empty}
+\vspace*{12mm}
+{\sffamily\bfseries\large\color{damInk}本書について}\par
+\vspace{2mm}
+{\color{damRule}\hrule height 0.6pt}
+\vspace{4mm}
+
+本書は、Damascusを使ってAIコーディングエージェントを適切に導く方法を解説するものです。Damascus自体を改修する手順は扱いません。そちらについては、リポジトリのコントリビューター向けガイド（\file{AGENTS.md}）およびSphinxリファレンス（\file{docs/}）を参照してください。
+
+本書のバージョンは \code{0.0.1} です。掲載しているコマンド、フラグ、成果物パス、実行例はすべてDamascus \code{v0.2.0}（コミット \code{0cf10ee}）に基づいています。第I部と第II部を通して取り上げる実例は、\file{examples/cart-discounts/} に同梱されている実際の \code{001-cart-discount-codes} の記録です。
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}表記ルール}\par
+\vspace{2mm}
+\begin{tabularx}{\linewidth}{@{}L{36mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small 表記} & \textbf{\sffamily\small 意味} \\
+  \midrule
+  \code{smithy --resume} & ユーザーが入力するコマンドまたはフラグ。 \\
+  \file{specs/NNN-slug/} & リポジトリ内のファイルまたはディレクトリパス。 \\
+  \tagP{} \tagLIVE{} \tagHARD{} & \code{anvil} が \file{tasks.md} に付与するタスクタグ。 \\
+  \textcolor{damPlanBlue}{\faCompass}\enspace 青色の囲み & そのステージが存在する理由と、防げる失敗パターン。 \\
+  \textcolor{damAmber}{\faClipboardCheck}\enspace 琥珀色の囲み & \code{y} を入力する前に人間が確認すべきゲートチェックリスト。 \\
+  \textcolor{damRed}{\faExclamationTriangle}\enspace 赤色の囲み & 作業停止が必要な警告や、陥りやすい落とし穴。 \\
+  \textcolor{damGreen}{\faCheckCircle}\enspace 緑色の囲み & 入力・出力・次ステップを1分で振り返るサマリー。 \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}前提知識と環境}\par
+\begin{itemize}
+  \item Gitのブランチ、コミット、サブモジュールの基本操作に慣れていること。
+  \item Claude Code、Gemini CLI、OpenCodeなどのAIコーディングハーネスを利用できること。
+  \item Git 2.13以上、Bash 3.2以上、Python 3.9以上が導入されていること。
+\end{itemize}
+
+\vfill
+{\sffamily\scriptsize\color{damSlateMuted}%
+DamascusはMITライセンスで公開されています。同梱のサブモジュール（\code{obra/superpowers} \code{v7.0.2} および \code{github/spec-kit} \code{v1.5.0}）は、それぞれ上流のライセンスに従います。\par}
+
+\clearpage
+
+% --- How to Read This Manual (1-page router) ---------------------------------
+\chapter*{本書の読み方}
+\addcontentsline{toc}{chapter}{本書の読み方}
+
+最初から最後まで通読する必要はありません。その時々の目的に合わせて、以下の表から必要な章へ直接進んでください。
+
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{23mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize 目的} & \textbf{\sffamily\footnotesize 読む章} & \textbf{\sffamily\footnotesize 学べること} \\
+  \midrule
+  Damascusを初めて使う & 第1章〜第3章 & 放任されたエージェントが失敗する理由、\code{vendor/damascus} の導入方法、1つの機能がアイデアからPRになるまでの流れ。 \\
+  今まさに機能開発を回している & 第4章〜第8章 & 各ステージの役割と存在意義、ゲート承認前に確認すべきチェック項目。 \\
+  途中で方針を調整したい & 第9章 & \code{smithy} によるディスク上の状態管理、停止条件、仕様変更への対処法。 \\
+  チームのリポジトリに組み込む & 第10章 & ステージ別追補（addenda）、ローカルモデルへの振り分け、\code{hook-guard}、\code{assay} の設定。 \\
+  停止やエラーから復旧したい & 第11章 & \code{STALL:}、\code{revert-proof} の \code{INCONCLUSIVE} 判定、凍結エラーの解決手順と安全なアップグレード方法。 \\
+  手元ですぐに参照したい & 付録A〜付録C & 全成果物のパス一覧、CLIフラグ早見表、1枚にまとめたゲート承認カード。 \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2mm}
+\begin{whybox}[本書を貫くたった1つの原則]
+Damascusが従う\textbf{SPDDの鉄則}は、「現実とプロンプトが食い違ったら、コードより先にプロンプトを直す」です。本書のすべてのゲートは、文書化された意図・テスト・コードの三者を常に一致させておくための仕組みです。
+\end{whybox}
+
+\vspace{2mm}
+\begin{fullwidthblock}
+{\sffamily\bfseries\footnotesize\color{damSteel}5つのステージ一覧}\par
+\vspace{1mm}
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}L{14mm} L{18mm} L{41mm} L{42mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize ステージ} & \textbf{\sffamily\footnotesize 名前} & \textbf{\sffamily\footnotesize 主な成果物} & \textbf{\sffamily\footnotesize 主な防御} & \textbf{\sffamily\footnotesize 人間のゲート} \\
+  \midrule
+  1 & \code{forge} & \file{.prd/NNN\_slug.md} & 曖昧なスコープを遮断 & REASONSの7項目すべてを確認 \\
+  2 & \code{anvil} & \file{spec/plan/tasks.md} & 絡み合った巨大差分を防止 & タグと400行以下の粒度を確認 \\
+  3 & \code{temper} & \file{review.md} & 仕様バグを早期に検出 & 2回連続クリーン（A++）を待つ \\
+  4 & \code{quench} & テスト・コード・\file{quench-log.md} & Amber段階でテストを凍結 & 免除判断とライブQAを確認 \\
+  5 & \code{hone} & \file{code-review.md} & 修正を隔離環境で実証 & A++とFinish引き継ぎを確認 \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+\end{fullwidthblock}

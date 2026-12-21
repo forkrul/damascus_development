@@ -1,0 +1,173 @@
+% =============================================================================
+% الفصل 7 — المرحلة 4: quench (تنفيذ BDD/TDD وتجميد الاختبارات)
+% =============================================================================
+\chapter{المرحلة 4: \chcode{quench} --- الأحمر، والكهرماني، والأخضر، وتجميد الاختبارات}
+\label{ch:quench}
+
+\begin{whybox}[لماذا هذه المرحلة مهمة]
+يقول منهج \en{TDD} التقليدي للوكيل: اكتب اختباراً فاشلاً ثم اجعله ينجح. لكنّ الوكلاء عملياً يقفزون مباشرةً إلى الشيفرة، أو يعدّلون الاختبار حين تنكسر شيفرتهم. تُدرِج \code{quench} مرحلةً \textbf{كهرمانية (\en{Amber})} بين الأحمر والأخضر: يجب أن يفشل الاختبار \emph{للسبب الصحيح} قبل وجود الشيفرة، وتجمِّده أداة \code{damascus test-lock} ببصمات \en{SHA-256}.
+\end{whybox}
+
+ابدأها عبر \code{/quench} (الاسم البديل \code{/bdd-tdd-execution}) أو باعتماد بوابة \code{temper}. وهي تكتب ملفات \en{BDD} تحت \file{tests/features/}، واختبارات الوحدة والتكامل، ومُخرَجات \en{Playwright} أو الفحص الحيّ اختيارياً، والشيفرة الإنتاجية، وسجلّ الأثر الإلحاقي (\en{append-only}) في \file{specs/NNN-<slug>/quench-log.md}.
+
+\beat{القسم 1 من 6}{دورك مقابل دور الوكيل}
+
+\begin{jobsplit}
+  دَع الوكيل يعمل دون تدخّل بين المهام؛ إذ لا تتوقّف \code{quench} بعد كل مهمة. & ينفّذ \en{BDD} أولاً، ثم دورة أحمر $\leftarrow$ كهرماني $\leftarrow$ أخضر لكل مهمة بالترتيب. \\
+  راجع كل إعفاء واستثناء تجميد وملاحظة \code{formal: tool not installed} عند البوابة. & يعيد تشغيل الاختبارات للتحقق بنفسه من كل نتيجة في المرحلتين الكهرمانية والخضراء بدلاً من الوثوق بتقرير الوكيل الفرعي. \\
+  اعتمِد تعديلات القاعدة الذهبية (\file{spec.md}/\file{tasks.md}) قبل فكّ تجميد أي اختبار. & يمنع وكلاء الاختبار من كتابة الشيفرة، ويمنع المنفّذين من تعديل الاختبارات. \\
+\end{jobsplit}
+
+\beat{القسم 2 من 6}{دورة الأحمر--الكهرماني--الأخضر وتجميد الاختبارات}
+
+فشل الاختبار بخطأ \code{ImportError} لا قيمة له؛ فكلّ ما يُثبته أن الملف غير موجود بعد. تشترط المرحلة الكهرمانية (\en{Amber}) فشل التوكيد الفعلي --- مثل \code{AssertionError: expected 152, got None}. وعندئذٍ فقط تثق \code{quench} بالاختبار وتجمِّده.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \begin{otherlanguage}{english}
+  \textdir TLT\pardir TLT
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 8mm]
+    \node[damRedBox, minimum width=22mm, minimum height=10mm] (red) {\textbf{Red}\\{\tiny \arlabel{الاختبار موجود؛}}\\{\tiny \arlabel{يفشل بأي شكل}}};
+    \node[damAmberBox, right=12mm of red, minimum width=26mm, minimum height=10mm] (amber) {\textbf{Amber}\\{\tiny \arlabel{يفشل على توكيد}}\\{\tiny \arlabel{حقيقي}}};
+    \node[damAmberBox, below=5mm of amber, draw=damAmber, line width=1pt, minimum width=26mm] (lock) {\textbf{test-lock lock}\\{\tiny \arlabel{تجميد} SHA-256}};
+    \node[damGreenBox, right=13mm of amber, minimum width=24mm, minimum height=10mm] (green) {\textbf{Green}\\{\tiny \arlabel{شيفرة دنيا}}\\{\tiny \arlabel{الاختبارات بلا مساس}}};
+    \node[damBlueBox, right=10mm of green, minimum width=25mm, minimum height=10mm] (sg) {\textbf{Stable-green}\\{\tiny 3$\times$ \arlabel{ترتيب عشوائي}}\\{\tiny test-lock verify}};
+    \node[damStage, right=10mm of sg, fill=damGreenBg, draw=damGreen, minimum width=24mm, minimum height=10mm] (gates) {\textbf{Gates}\\{\tiny static · bdd · live}\\{\tiny mutation · trace}};
+
+    \draw[damRedArr] (red) -- node[above=1pt, font=\sffamily\tiny\color{damRed}] {\arlabel{إصلاح الإعداد}} (amber);
+    \draw[damAmberArr] (amber) -- (lock);
+    \draw[damAmberArr] (amber) -- node[above=1pt, font=\sffamily\tiny\color{damAmber}] {\arlabel{وكيل التنفيذ}} (green);
+    \draw[damGreenArr] (green) -- (sg);
+    \draw[damGreenArr] (sg) -- (gates);
+    \draw[damRedArr, rounded corners=3pt] (sg.north) -- ++(0,5.5mm) -| node[pos=0.25, above=1pt, font=\sffamily\tiny\color{damRed}] {\arlabel{أي تذبذب $\leftarrow$ عودة إلى الأحمر (ابحث عن السبب، لا تُعد التشغيل)}} (red.north);
+    \draw[damRedArr, rounded corners=3pt] (gates.south) -- ++(0,-6.5mm) -| node[pos=0.25, below=1pt, font=\sffamily\tiny\color{damRed}] {\arlabel{ملاحظة ساكنة على سطر معدَّل $\leftarrow$ عودة إلى الأحمر}} (green.south);
+  \end{tikzpicture}%
+  }
+  \end{otherlanguage}
+  \caption{دورة الأحمر--الكهرماني--الأخضر لكل مهمة. تجمِّد المرحلةُ الكهرمانية الاختباراتِ بأداة \code{damascus test-lock} قبل أن يكتب وكيل التنفيذ سطراً واحداً من الشيفرة الإنتاجية.}
+  \label{fig:rag-cycle}
+  \end{fullwidthblock}
+\end{figure}
+
+\begin{terminal}[title={كيف تجمّد quench الاختبارات وتتحقق منها وتفكّ تجميدها (نادراً)}]
+# At Amber, freeze every test for task T001
+damascus test-lock lock --task T001
+
+# At Green, prove zero edits occurred during implementation
+damascus test-lock verify
+
+# Only after spec.md/tasks.md changed first (Golden Rule / SCR-NNN)
+damascus test-lock unlock --reason "AMBER-AMEND: tasks.md T004 gate clause"
+\end{terminal}
+
+\mgnote{لفرض المنع بصرامة تامّة على مستوى الأداة، فعِّل \code{damascus hook-guard} بوصفه خطّاف \code{PreToolUse} (الفصل~\ref{ch:customizing}).}
+
+\beat{القسم 3 من 6}{\en{BDD} أولاً، والفحص الحيّ، وأوضاع \tagHARD{}}
+
+قبل بدء مهام الوحدة، تكتب \code{quench} سيناريوهات \en{Gherkin} بلغة واضحة لكل قصة مستخدم وتربطها بمشغِّلات خطوات حقيقية، ثم تشغّل \code{damascus bdd-check}. يمنع ذلك نمط إخفاق خفيّاً: ملفات \file{.feature} غير مربوطة تمرّ عبر \code{pytest} بصمت دون جمع أي سيناريو.
+
+أمّا قواعد الضمان (\code{INV-NNN}) فتكتب لها \code{quench} اختبارات قائمة على الخصائص (مثل \en{Hypothesis} أو \code{fast-check} أو \code{proptest}) إلى جانب اختبارات الأمثلة.
+
+تغيّر ثلاثة وسوم خاصّة طريقة تنفيذ \code{quench} للمهمة:
+
+\begin{itemize}
+  \item \textbf{\tagUX{} (واجهة المتصفح):} تكتب \code{quench} اختبار \en{Playwright} \file{.spec.ts} وتشغّله على \en{Chromium} و\en{Firefox} ضمن عقد أحمر--كهرماني--أخضر.
+  \item \textbf{\tagLIVE{} (حدّ التشغيل الفعلي):} تشغّل \code{damascus live-check} على أمر \en{CLI} الحقيقي أو خادم محلي مؤقّت. يحتاج كل سطح إلى مسبار إيجابي ومسبار سلبي حتى يفشل أي خادم صوري (\en{stub}) يُرجِع \code{200 OK} دائماً. وتُنظَّف مجموعات العمليات داخل كتلة \code{finally:}.
+  \item \textbf{\tagHARD{} (المهام المعقَّدة):} تختار \code{quench} أحد الأوضاع العلمية الثلاثة:
+    \begin{enumerate}
+      \item \emph{التوليد والانتقاء (\en{Sample-and-select}):} تنفّذ 2--3 محاولات مستقلة وتحتفظ بأبسط حلّ فائز.
+      \item \emph{البحث الآلي المحدود (\code{autoresearch}):} تنفّذ حتى 5 دورات فرضية / تقييم / تراجع عبر \code{labcoat} وتسجّل النتائج في \file{autoresearch-<T>.tsv}.
+      \item \emph{الفحص الرسمي الاختياري:} تشغّل \code{TLA+/TLC} أو \code{Lean 4} أو \code{Alloy} أو \code{Z3} إن فُعِّل مسبقاً.
+    \end{enumerate}
+\end{itemize}
+
+\beat{القسم 4 من 6}{مهام \tagP{} المتوازية وبوابات التحصين}
+
+ضمن المرحلة الواحدة، يمكن تشغيل مهام \tagP{} جنباً إلى جنب --- ولكن فقط بعد فحص مسبق صارم. إذا تداخلت مهمتان أو مسّتا ملفاً محورياً مشتركاً، تنزع \code{quench} الوسم \tagP{}، وتسجّل ملاحظةً لمرحلة \code{anvil}، وتنفّذهما تباعاً.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \begin{otherlanguage}{english}
+  \textdir TLT\pardir TLT
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=22mm, minimum height=9mm] (batch) {\arlabel{دفعة المرحلة}\\{\tiny \tagP{} tasks}};
+    \node[damAmberBox, right=7mm of batch, minimum width=28mm, minimum height=9mm] (check) {\arlabel{فحص الخطوة 0}\\{\tiny \arlabel{منفصلة وبلا محاور؟}}};
+    \node[damRedBox, below=7mm of check, minimum width=28mm] (strip) {\arlabel{نزع} \tagP{}\\{\tiny \arlabel{تنفيذ تسلسلي}}};
+    \node[damBlueBox, right=12mm of check, yshift=7mm, minimum width=27mm] (wt1) {worktree: T002\\{\tiny red$\to$amber$\to$green}};
+    \node[damBlueBox, right=12mm of check, yshift=-7mm, minimum width=27mm] (wt2) {worktree: T003\\{\tiny red$\to$amber$\to$green}};
+    \node[damBox, right=12mm of check, xshift=39mm, minimum width=27mm, minimum height=12mm] (merge) {\arlabel{دمج واحدة}\\{\tiny \arlabel{إعادة تشغيل 3$\times$}}\\{\tiny + static gates}};
+    \node[damGreenBox, right=8mm of merge, minimum width=25mm, minimum height=9mm] (log) {\arlabel{تأشير} \file{tasks.md}\\{\tiny \arlabel{تسجيل على الفرع}}};
+
+    \draw[damArr] (batch) -- (check);
+    \draw[damRedArr] (check) -- node[right=2pt, font=\sffamily\tiny\color{damRed}] {\arlabel{لا}} (strip);
+    \draw[damArr] (check.east) -- ++(5mm,0) node[above=1pt, font=\sffamily\tiny] {\arlabel{نعم}} |- (wt1.west);
+    \draw[damArr] (check.east) -- ++(5mm,0) |- (wt2.west);
+    \draw[damArr] (wt1.east) -- ++(5mm,0) |- ([yshift=2mm]merge.west);
+    \draw[damArr] (wt2.east) -- ++(5mm,0) |- ([yshift=-2mm]merge.west);
+    \draw[damGreenArr] (merge) -- (log);
+  \end{tikzpicture}%
+  }
+  \end{otherlanguage}
+  \caption{التنفيذ المتوازي لمهام \tagP{} في \code{quench}. تُبنى المهام في أشجار عمل \en{Git} معزولة وتُدمَج في فرع الميزة واحدةً تلو الأخرى، دون تعديل \file{tasks.md} أو \file{quench-log.md} داخل أي شجرة عمل فرعية.}
+  \label{fig:parallel-worktrees}
+  \end{fullwidthblock}
+\end{figure}
+
+في المرحلة الخضراء، لا يكفي نجاح تشغيل واحد للاختبارات أبداً. تجتاز كل مهمة بوابات التحصين التالية قبل التأشير عليها:
+
+\begin{itemize}
+  \item \textbf{ثبات اللون الأخضر (3$\times$):} تُشغَّل الاختبارات الجديدة والمعدَّلة ثلاث مرات بترتيب عشوائي. أي تذبذب يعيد المهمة إلى الأحمر؛ ولا يُعاد تشغيل اختبار متذبذب أملاً في نجاحه.
+  \item \textbf{البوابات الساكنة:} فاحص الأنواع، ومُدقّق الأسلوب، وماسح الأمان، وتدقيق التبعيات كما يضبطها المستودع المستهلِك.
+  \item \textbf{بوابة الطفرات المحدودة النطاق:} يُشغَّل \code{mutmut} أو \code{Stryker} أو \code{cargo-mutants} على الملفات المعدَّلة فقط. أي طفرة ناجية تعني اختباراً ضعيفاً --- يُقوّى اختبارها عبر القاعدة الذهبية أو يُسجَّل لها إعفاء صريح. ويُذكَر رقم تغطية الأسطر للعلم فقط دون أن يشكّل بوابة منع.
+  \item \textbf{مسح تتبّع \en{FR/INV}:} يُتحقَّق من أنّ كل معرّف \code{FR-NNN} و\code{INV-NNN} في \file{spec.md} يظهر داخل \file{tests/}. لا يُسمَح بأي معرّف \code{UNTESTED}.
+\end{itemize}
+
+\beat{القسم 5 من 6}{جولة تطبيقية: \code{001-cart-discount-codes}}
+
+تُظهر ثلاث لحظات حقيقية من ملف \file{quench-log.md} لمارا جدوى هذه البوابات:
+
+\begin{table}[H]
+  \centering
+  \caption{مقارنة التوليد والانتقاء من المهمة \code{T003} (\tagHARD{}) في \code{001-cart-discount-codes}.}
+  \label{tab:t003-select}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} L{14mm} L{22mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small المحاولة} & \textbf{\sffamily\small الاختبارات} & \textbf{\sffamily\small الطفرات} & \textbf{\sffamily\small النتيجة والسبب} \\
+    \midrule
+    \en{A} & 16/17 & --- & استخدمت \code{ROUND\_HALF\_EVEN}؛ فشلت في قاعدة \code{2.5 -> 3}. رُفضت. \\
+    \textbf{\en{B}} & \textbf{17/17} & \textbf{0 ناجية} & حساب صحيح \code{(subtotal * value + 50) // 100} في 41 سطراً. \textbf{اختيرت.} \\
+    \en{C} & 17/17 & 1 ناجية & أضافت حارساً ميتاً \code{subtotal < 0}؛ نجت الطفرة. رُفضت. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+بعد ذلك، في المهمة \code{T006}، نجح اختبار التزامن الجديد \textbf{مرّتين فقط من أصل 3} في فحص الثبات الأخضر؛ إذ ظهر خطأ قيد الفرادة على هيئة استجابة \en{HTTP 500} لأن \code{IntegrityError} كان يُلتقَط خارج \code{session.begin()}. أعادت \code{quench} المهمة إلى الأحمر، ونقلت كتلة الالتقاط إلى داخل المعاملة، وتحقّقت من نجاح 20 تشغيلاً نظيفاً من أصل 20 --- دون تعديل اختبار واحد.
+
+وأخيراً، في \code{T004}، غيّرت طفرةٌ واحدة نصَّ رسالة \code{logger.info}. لم يقيّد أي متطلب صياغة السجلّ، وكان اختبار منفصل يُثبت أصلاً عدم تسرّب الرموز السرية إلى السجلّات، فسُجِّل إعفاءٌ لهذه الطفرة بأمانة في \file{quench-log.md} ليراجعه إنسان عند البوابة.
+
+\beat{القسم 6 من 6}{عند البوابة وعندما تسوء الأمور}
+
+\begin{gatebox}[قبل أن تكتب y عند بوابة quench]
+\begin{itemize}
+  \item هل جرى التأشير على كل مهمة في \file{tasks.md} مع سجلّ أحمر/كهرماني/أخضر؟
+  \item هل يؤكّد مسح التتبّع عدم بقاء أي معرّف \en{FR} أو \en{INV} بحالة \code{UNTESTED}؟
+  \item هل سُجِّل \code{live-qa:} بحالة \code{ok} (مع مسار التقرير) أو \code{skipped} صراحةً؟
+  \item اقرأ كل \textbf{إعفاء طفرة} و\textbf{استثناء تجميد} وسطر \code{formal: tool not installed}.
+  \item هل تتّفق مع تبرير إعفاء \code{T004}؟ إن لم تتّفق، فشدِّد المواصفة والاختبار الآن.
+\end{itemize}
+\end{gatebox}
+
+\textbf{إذا طلب منك وكيلٌ «تخطّي الاختبارات هذه المرّة فقط»، فارفض.} فمن دون \code{quench} لا يوجد دليل اختباري. وإن أردت فعلاً تسجيل تجاوز لأغراض التدقيق، فشغّل \code{smithy --skip quench}.
+
+\begin{summarybox}[ملخّص في دقيقة واحدة: quench]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily المدخل} & الثلاثية الحاصلة على \en{A++} وملف \file{review.md} من \code{temper} \\
+  \textbf{\sffamily المخرج} & اختبارات ناجحة وشيفرة وتقرير الفحص الحيّ (عند الوسم) و\file{quench-log.md} \\
+  \textbf{\sffamily شرط البوابة} & جميع المهام خضراء، و\code{test-lock verify} نظيف، و3$\times$ ثبات أخضر، و0 \code{UNTESTED} \\
+  \textbf{\sffamily المرحلة التالية} & \code{hone} (الفصل~\ref{ch:hone}) \\
+\end{tabularx}
+\end{summarybox}

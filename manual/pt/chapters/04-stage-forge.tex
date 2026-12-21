@@ -1,0 +1,107 @@
+% =============================================================================
+% Capítulo 4 — Fase 1: forge (PRD no formato Canvas REASONS)
+% =============================================================================
+\chapter{Fase 1: \chcode{forge} --- transformando uma ideia em PRD}
+\label{ch:forge}
+
+\begin{whybox}[Por que esta fase importa]
+Agentes sem direção correm direto para a arquitetura e o código. Quando a ideia ainda está nebulosa, essa velocidade só multiplica o retrabalho. O \code{forge} desacelera o começo por cinco minutos para você definir de vez o escopo, os não objetivos, as entidades e as salvaguardas antes de existir qualquer especificação ou código.
+\end{whybox}
+
+Você pode iniciar o \code{forge} diretamente com \code{/forge} (alias \code{/prd-authoring}) ou deixar que o \code{smithy} o acione quando \file{.prd/} ainda não tiver arquivo para a sua funcionalidade. Ele gera um único arquivo: \file{.prd/NNN\_<feature-slug>.md}.
+
+\beat{Passo 1 de 6}{Seu papel x o papel do agente}
+
+\begin{jobsplit}
+  Descrever a ideia bruta com suas próprias palavras. & Colar suas palavras exatas, literalmente, no topo do PRD. \\
+  Responder a perguntas curtas de múltipla escolha (a/b/c/outro) para cada seção REASONS. & Fazer uma varredura rápida no código existente (\emph{brownfield}) para já listar módulos e normas reais. \\
+  Definir explicitamente os \textbf{não objetivos} (o que você \emph{não} vai construir). & Converter adjetivos vagos em \textbf{Norms} verificadas por ferramenta e \textbf{Safeguards} \code{INV-NNN} testáveis. \\
+  Confirmar ou corrigir todo item \code{[ASSUMED]} antes de sair. & Impedir que especificações formais \code{FR-NNN} ou tarefas vazem para dentro do PRD. \\
+\end{jobsplit}
+
+\mgnote{\textbf{Regra literal:} parafrasear infiltra suposições do agente logo na primeira linha. Mantenha sua citação exata no topo do PRD.}
+
+\beat{Passo 2 de 6}{As sete seções REASONS}
+
+O \code{forge} se recusa a encerrar se alguma seção ficar em branco. Cada letra responde a uma pergunta da qual as fases seguintes dependem:
+
+\begin{table}[H]
+  \centering
+  \caption{As sete seções do Canvas REASONS gravadas pelo \code{forge}.}
+  \label{tab:reasons-sections}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Seção} & \textbf{\sffamily\small O que colocar nela} \\
+    \midrule
+    \textbf{R}equirements & Resultados para o usuário com números concretos, \textbf{não objetivos} explícitos e NFRs (desempenho, segurança, usabilidade). \\
+    \textbf{E}ntities & Estruturas centrais de dados e seus campos-chave, marcando quais já existem. \\
+    \textbf{A}pproach & Duas a quatro frases descrevendo a direção geral (sem código). \\
+    \textbf{S}tructure & Árvore proposta de módulos ou arquivos mostrando onde o código novo vai ficar. \\
+    \textbf{O}perations & Ações, métodos ou rotas com suas entradas e saídas. \\
+    \textbf{N}orms & Padrões de qualidade associados à configuração exata da ferramenta que os verifica (por exemplo, \code{mypy --strict} ou \code{ruff}). \\
+    \textbf{S}afeguards & Regras testáveis \code{INV-NNN} do que nunca pode acontecer, modos de falha, regras de segurança e a opção de verificação formal. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Preste atenção redobrada em \textbf{Norms} e \textbf{Safeguards}. Normas genéricas como ``escreva código limpo'' somem no instante em que o agente abre um arquivo. Citar \code{mypy --strict} e uma regra de lint que proíbe \code{float} entrega ao \code{quench} um gate real para executar.
+
+O mesmo vale para as \textbf{Safeguards}. ``Nunca perder dinheiro'' é um desejo. ``Um desconto nunca pode aumentar o preço do carrinho nem tornar o total negativo'' (\code{INV-001}) vira um teste de propriedade no \code{quench}.
+
+\beat{Passo 3 de 6}{Optar por verificação formal (ou dispensá-la)}
+
+Quando uma funcionalidade toca máquinas de estado, concorrência, protocolos distribuídos, retentativas, idempotência ou invariantes financeiros, o \code{forge} pede que você escolha uma opção em \textbf{Safeguards}:
+
+\begin{itemize}
+  \item \code{none} (padrão): confiar em testes de propriedade e nos gates normais do \code{quench}.
+  \item \code{TLA+/TLC}: verificar transições de estado limitadas e ausência de deadlock.
+  \item \code{Lean 4}: provar os invariantes algébricos ou financeiros sem nenhuma linha \code{sorry}.
+  \item \code{Z3/Alloy}: verificar modelos limitados de restrições ou relações.
+\end{itemize}
+
+A escolha fica registrada explicitamente como \code{Formal verification: none} (ou \code{<tool>} com os invariantes-alvo). A verificação formal nunca é imposta a você, e também nunca é pulada sem registro.
+
+\beat{Passo 4 de 6}{Exemplo prático: \code{001-cart-discount-codes}}
+
+A frase original de Mara citava ``percentuais como \code{SPRING20} e fixos como cinco libras de desconto'', além de expiração e uso único. Preencher o Canvas REASONS transformou aquela frase informal em restrições rígidas:
+
+\begin{itemize}
+  \item \textbf{Requirements:} exemplo concreto (subtotal de \pounds 50,00 + \code{SPRING20} $\to$ \pounds 10,00 de desconto, total de \pounds 40,00), não objetivos (sem UI administrativa de CRUD, sem cupons cumulativos) e códigos de erro estáveis como \code{code\_not\_found} e \code{code\_expired}.
+  \item \textbf{Entities:} \code{DiscountCode}, \code{Redemption} (única em \code{code\_id} e \code{customer\_id}) e o \code{Cart} existente, que ganha o campo \code{discount\_code\_id}.
+  \item \textbf{Approach:} cálculo puro com inteiros na menor unidade monetária (centavos/pence) limitado ao intervalo \code{[0, subtotal]}; sem ponto flutuante em nenhuma parte do código.
+  \item \textbf{Safeguards:} \code{INV-001} (desconto limitado), \code{INV-002} (resgate único) e \code{NFR-2} (sem endpoint de listagem e sem vazar resgates de outros clientes).
+\end{itemize}
+
+Note que uma pergunta em aberto --- como arredondar descontos percentuais --- foi respondida no PRD (\emph{half-up}), mas o \code{anvil} acabou descartando essa regra sem querer logo depois. Você verá o \code{temper} detectar essa omissão no Capítulo~\ref{ch:temper}.
+
+\beat{Passo 5 de 6}{No gate: lendo ``Precisa da sua decisão''}
+
+\begin{gatebox}[Antes de digitar y no gate do forge]
+\begin{itemize}
+  \item Todas as sete seções REASONS estão preenchidas, com pelo menos um \textbf{não objetivo} explícito?
+  \item Todo marcador \code{[ASSUMED]} foi resolvido ou aprovado por você?
+  \item As \textbf{Norms} apontam para nomes reais de ferramentas, e não para adjetivos vagos?
+  \item Cada regra \code{INV-NNN} pode virar um teste ou asserção?
+  \item Se a funcionalidade envolve concorrência, retentativas ou dinheiro, o campo \code{Formal verification:} foi preenchido?
+  \item O arquivo do PRD está em stage ou com commit feito?
+\end{itemize}
+\end{gatebox}
+
+\textbf{Sinais de alerta:} desconfie se o agente misturou duas ideias distintas em um único PRD, rascunhou especificações \code{FR-001} antes da hora ou deixou campos ``você decide'' em aberto.
+
+\beat{Passo 6 de 6}{Quando algo sai dos trilhos}
+
+\begin{itemize}
+  \item \textbf{O agente se recusa a começar:} uma ideia de uma única palavra não basta. Escreva uma frase simples dizendo quem quer qual resultado.
+  \item \textbf{O escopo continua crescendo durante o chat:} separe a ideia extra em um segundo PRD (\code{002\_...}). Uma funcionalidade equivale a um PRD.
+  \item \textbf{Você respondeu ``você decide'':} o agente marca o palpite como \code{[ASSUMED]}. O \code{anvil} se recusa a começar até você confirmar ou substituir cada um.
+\end{itemize}
+
+\begin{summarybox}[Resumo de um minuto: forge]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Entrada} & Ideia bruta em linguagem simples (mais \file{.damascus/addenda/forge.md}, se existir) \\
+  \textbf{\sffamily Saída} & \file{.prd/NNN\_<slug>.md} com as 7 seções REASONS preenchidas \\
+  \textbf{\sffamily Regra do gate} & Nenhuma seção em branco, nenhum item \code{[ASSUMED]} sem confirmação, arquivo em stage ou com commit feito \\
+  \textbf{\sffamily Próxima fase} & \code{anvil} (Capítulo~\ref{ch:anvil}) \\
+\end{tabularx}
+\end{summarybox}

@@ -1,0 +1,107 @@
+% =============================================================================
+% Chapter 4 — Phase 1: forge (REASONS Canvas PRD)
+% =============================================================================
+\chapter{Phase 1: \chcode{forge} --- turning an idea into a PRD}
+\label{ch:forge}
+
+\begin{whybox}[Why this phase matters]
+Unguided agents rush straight into architecture and code. When an idea is still fuzzy, that speed only multiplies wasted work. \code{forge} slows the start down for five minutes so you lock scope, non-goals, entities, and hard safeguards before any spec or code exists.
+\end{whybox}
+
+You can start \code{forge} directly with \code{/forge} (or its alias \code{/prd-authoring}), or let \code{smithy} launch it when \file{.prd/} has no file for your feature. It produces one file: \file{.prd/NNN\_<feature-slug>.md}.
+
+\beat{Beat 1 of 6}{Your job vs.\ the agent's job}
+
+\begin{jobsplit}
+  State the raw idea in your own words. & Paste your exact words verbatim at the top of the PRD. \\
+  Answer short menu questions (a/b/c/other) for each REASONS section. & Run a quick brownfield scan so existing modules and norms show up right away. \\
+  Decide explicit \textbf{Non-Goals} (what you will \emph{not} build). & Turn prose adjectives into tool-checked Norms and testable \code{INV-NNN} Safeguards. \\
+  Confirm or fix every \code{[ASSUMED]} item before exiting. & Refuse to leak formal \code{FR-NNN} specs or tasks into the PRD. \\
+\end{jobsplit}
+
+\mgnote{\textbf{Verbatim rule:} Paraphrasing leaks an agent's guesses into the very first line. Keep your exact quote at the top of the PRD.}
+
+\beat{Beat 2 of 6}{The seven REASONS sections}
+
+\code{forge} refuses to exit if any section is blank. Each letter answers one question that downstream stages depend on:
+
+\begin{table}[H]
+  \centering
+  \caption{The seven REASONS Canvas sections written by \code{forge}.}
+  \label{tab:reasons-sections}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Section} & \textbf{\sffamily\small What to put in it} \\
+    \midrule
+    \textbf{R}equirements & User outcomes with concrete numbers, explicit \textbf{Non-Goals}, and NFRs (speed, security, usability). \\
+    \textbf{E}ntities & Core data shapes and their key fields, marking which ones already exist. \\
+    \textbf{A}pproach & Two to four sentences naming the high-level direction (no code). \\
+    \textbf{S}tructure & Proposed module or file tree showing where new code lives. \\
+    \textbf{O}perations & Actions, methods, or routes with their inputs and outputs. \\
+    \textbf{N}orms & Quality bars paired with the exact tool config that enforces them (for example \code{mypy --strict} or \code{ruff}). \\
+    \textbf{S}afeguards & Testable \code{INV-NNN} must-not rules, failure modes, security rules, and the formal-verification choice. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Watch \textbf{Norms} and \textbf{Safeguards} most closely. Prose norms such as ``write clean code'' fade the instant a coding agent opens a file. Naming \code{mypy --strict} and a banned-\code{float} lint rule gives \code{quench} a real gate to run.
+
+The same goes for Safeguards. ``Never lose money'' is a wish. ``A discount must never increase the cart price or turn the total negative'' (\code{INV-001}) becomes a property test in \code{quench}.
+
+\beat{Beat 3 of 6}{Opting into formal verification (or out)}
+
+When a feature touches state machines, concurrency, distributed protocols, retries, idempotency, or money invariants, \code{forge} asks you to choose one option under \textbf{Safeguards}:
+
+\begin{itemize}
+  \item \code{none} (default): rely on property tests and \code{quench}'s normal gates.
+  \item \code{TLA+/TLC}: check bounded state transitions and deadlock freedom.
+  \item \code{Lean 4}: prove algebraic or financial invariants with zero \code{sorry} lines.
+  \item \code{Z3/Alloy}: check bounded constraint or relational models.
+\end{itemize}
+
+The choice is written out clearly as \code{Formal verification: none} (or \code{<tool>} with target invariants). You never get formal verification forced on you, and it is never skipped silently either.
+
+\beat{Beat 4 of 6}{Walkthrough: \code{001-cart-discount-codes}}
+
+Mara's raw quote mentioned ``percentage ones like \code{SPRING20} and fixed ones like a fiver off'' plus expiry and single use. Walking the REASONS Canvas turned that casual sentence into tight constraints:
+
+\begin{itemize}
+  \item \textbf{Requirements:} concrete example (\pounds 50.00 subtotal + \code{SPRING20} $\to$ \pounds 10.00 off, \pounds 40.00 total), non-goals (no admin CRUD UI, no stacked codes), and stable error codes such as \code{code\_not\_found} and \code{code\_expired}.
+  \item \textbf{Entities:} \code{DiscountCode}, \code{Redemption} (unique on \code{code\_id} and \code{customer\_id}), and existing \code{Cart} gaining \code{discount\_code\_id}.
+  \item \textbf{Approach:} pure integer minor-unit pricing clamped to \code{[0, subtotal]}; zero floats anywhere.
+  \item \textbf{Safeguards:} \code{INV-001} (clamped discount), \code{INV-002} (unique redemption), and \code{NFR-2} (no listing endpoint, no disclosure of other shoppers' redemptions).
+\end{itemize}
+
+Notice that one open question---how percentage discounts round---got answered as half-up in the PRD, then accidentally dropped later by \code{anvil}. You will see \code{temper} catch that drop in Chapter~\ref{ch:temper}.
+
+\beat{Beat 5 of 6}{At the gate: reading ``Needs your call''}
+
+\begin{gatebox}[Before typing y at the forge gate]
+\begin{itemize}
+  \item Are all seven REASONS sections filled, with at least one explicit \textbf{Non-Goal}?
+  \item Is every \code{[ASSUMED]} marker resolved or green-lit by you?
+  \item Are \textbf{Norms} wired to real tool names, not vague adjectives?
+  \item Can every \code{INV-NNN} must-not rule become a test or assertion?
+  \item If the feature involves concurrency, retries, or money math, is \code{Formal verification:} filled in?
+  \item Is the PRD file staged or committed?
+\end{itemize}
+\end{gatebox}
+
+\textbf{Red flags:} Push back if the agent snuck two separate ideas into one PRD, drafted \code{FR-001} specs early, or left ``you decide'' placeholders unresolved.
+
+\beat{Beat 6 of 6}{When things go sideways}
+
+\begin{itemize}
+  \item \textbf{Agent refuses a tiny prompt:} A one-word idea triggers a refusal. Give it one plain sentence describing who wants what outcome.
+  \item \textbf{Scope keeps growing mid-chat:} Split the extra idea into a second PRD (\code{002\_...}). One feature equals one PRD.
+  \item \textbf{You said ``you decide'':} The agent marks its guess \code{[ASSUMED]}. \code{anvil} will refuse to start until you confirm or replace every one.
+\end{itemize}
+
+\begin{summarybox}[One-minute summary: forge]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Input} & Raw idea in plain words (plus \file{.damascus/addenda/forge.md} if present) \\
+  \textbf{\sffamily Output} & \file{.prd/NNN\_<slug>.md} with all 7 REASONS sections populated \\
+  \textbf{\sffamily Gate rule} & Zero blank sections, zero unconfirmed \code{[ASSUMED]} items, file staged/committed \\
+  \textbf{\sffamily Next stage} & \code{anvil} (Chapter~\ref{ch:anvil}) \\
+\end{tabularx}
+\end{summarybox}

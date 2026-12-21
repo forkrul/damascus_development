@@ -1,0 +1,88 @@
+% =============================================================================
+% الملحق C — بطاقة اعتماد البوابات القابلة للطباعة (صفحة واحدة بدقة)
+% =============================================================================
+\clearpage
+\newgeometry{top=10mm, bottom=13mm, left=13mm, right=13mm, footskip=7mm}
+\chapter*{بطاقة اعتماد البوابات في صفحة واحدة}
+\addcontentsline{toc}{chapter}{الملحق C: بطاقة اعتماد البوابات في صفحة واحدة}
+\markboth{بطاقة اعتماد البوابات}{بطاقة اعتماد البوابات}
+\thispagestyle{plain}
+
+\vspace{-5mm}
+{\sffamily\footnotesize\color{damSlateMuted}أبقِ هذه الصفحة مفتوحةً عند الإجابة بـ \code{y/N} أمام أي بوابة في \en{Damascus}. ستجد كل قرار مطلوب منك في قسم «\textbf{يتطلّب قرارك}».\par}
+\vspace{1.2mm}
+
+\begin{tcolorbox}[damboxbase, colback=damPlanBg, colframe=damPlanBlue, coltitle=damPlanBlue,
+  title={القاعدة الذهبية لـ \en{SPDD}}, before skip=1pt, after skip=2.5pt, top=1.2mm, bottom=1.2mm, fontupper=\footnotesize]
+\textbf{عندما يختلف الواقع عن الموجِّه، أصلِح الموجِّه قبل الشيفرة.}
+عدِّل \file{spec.md}/\file{tasks.md} أولاً قبل تغيير الاختبارات المجمّدة أو السلوك. وزامِن \file{plan.md} مع عمليات إعادة الهيكلة النظيفة.
+\end{tcolorbox}
+
+\newcommand{\chk}{{\color{damSteel}\tiny\faSquare[regular]}\hspace{1.5pt}}
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.08}
+\renewcommand{\baselinestretch}{1.12}\selectfont
+\begin{tabularx}{\textwidth}{@{}L{18mm} L{29mm} Y@{}}
+  \toprule
+  \textbf{\sffamily المرحلة} & \textbf{\sffamily المُخرَج} & \textbf{\sffamily افحص قبل كتابة \code{y}} \\
+  \midrule
+  \textbf{1. \code{forge}} & \file{.prd/NNN\_slug.md} &
+  \chk الفكرة الخام مقتبسة حرفياً \enspace \chk جميع أقسام \en{REASONS} السبعة مكتملة \enspace \chk أهداف مستبعَدة صريحة \enspace \chk المعايير مرتبطة بأدوات حقيقية \enspace \chk كل \code{INV-NNN} قابل للاختبار \enspace \chk \code{Formal verification:} محدَّد للتزامن/الحسابات المالية \enspace \chk صفر \code{[ASSUMED]} غير مؤكَّد \enspace \chk الملف مجهَّز أو مُودَع \\
+  \midrule
+  \textbf{2. \code{anvil}} & \file{spec.md}، \file{plan.md}، \file{tasks.md} &
+  \chk فُحِص \code{HEAD} في \code{Recon \& Baseline} \enspace \chk كل \en{FR} موسوم بـ \tagDELTA{}/\tagINV{} \enspace \chk كل \en{SC} له مُفنِّد \enspace \chk كل \en{FR/INV} مرتبط بمهمة واحدة على الأقل \enspace \chk المهام $\leq 400$ سطر \enspace \chk مهام \tagP{} منفصلة وبلا محاور مشتركة \enspace \chk وسوم \tagLIVE{}/\tagUX{}/\tagHARD{} دقيقة \enspace \chk الملفات مجهَّزة أو مُودَعة \\
+  \midrule
+  \textbf{3. \code{temper}} & \file{review.md} &
+  \chk ينتهي بـ \textbf{\en{A++}} (جولتان متتاليتان بصفر \code{BLOCKING}) \enspace \chk بلا سقف تداخل \en{B+} \enspace \chk النقّاد محجوبون عن الجولة والتقييم \enspace \chk لم يُحتسَب أي \code{rule-auditor fallback} \enspace \chk روجعت جميع الملاحظات المرفوضة \enspace \chk فُحِصت بنود \code{UNCONFIRMED} المفتوحة \enspace \chk حُسِم خيار التحقق الرسمي \\
+  \midrule
+  \textbf{4. \code{quench}} & \file{quench-log.md}،\newline اختبارات + شيفرة &
+  \chk كل مهمة مؤشَّرة بسجلّ أحمر/كهرماني/أخضر \enspace \chk \code{bdd-check} نظيف \enspace \chk \code{test-lock verify} نظيف \enspace \chk 3$\times$ ثبات أخضر \enspace \chk الفحوص الساكنة والطفرات ناجحة أو مُعفَاة \enspace \chk 0 \code{UNTESTED} لـ \en{FR/INV} \enspace \chk \code{live-qa:} بحالة \code{ok} أو \code{skipped} \enspace \chk روجعت جميع الإعفاءات وملاحظات \code{formal:} \\
+  \midrule
+  \textbf{5. \code{hone}} & \file{code-review.md}،\newline\file{revert-proof.json} &
+  \chk كل وحدة $\leq 400$ سطر تنتهي بـ \textbf{\en{A++}} \enspace \chk إصلاحات الجولة \en{\textit{N}} روجعت في الجولة \en{\textit{N}+1} \enspace \chk تتبّع مزدوج (\code{prod+test}) مرفق \enspace \chk لا اختبارات خضراء زائفة \enspace \chk \code{revert-proof} بحالة \en{RED} و\code{proof-coverage} بنسبة \en{100\%} \enspace \chk أُعيد القياس في الاتجاهين \enspace \chk لا تعديلات غير مطلوبة على \file{AGENTS.md}/\file{.damascus/} \\
+  \midrule
+  \textbf{الإنهاء} & \file{smithy-log.md}،\newline\file{experience.md} &
+  \chk مزامنة \file{plan.md} \enspace \chk تحديث \file{README.md} و\file{CHANGELOG.md} \enspace \chk تشغيل \en{atlas} أو تخطّيها \enspace \chk مراجعة أي درس جديد في \file{experience.md} \enspace \chk تسجيل سطر \code{FINISH:} \enspace \chk التسليم إلى مسار طلب الدمج (\en{PR}) \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2mm}
+\begin{tcolorbox}[damboxbase, colback=damAmberBg, colframe=damAmber, coltitle=damAmber,
+  title={اللحظات الستّ التي يجب أن يتوقّف عندها smithy}, before skip=1pt, after skip=2pt, top=1.1mm, bottom=1.1mm, fontupper=\scriptsize]
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  1. خروج مرحلة (يتخطّى \code{--auto-after-temper} الوقفة بين \code{quench} و\code{hone} فقط) &
+  4. غموض مواصفة ظهر أثناء \code{quench} \\
+  2. بلوغ سقف الجولات (5 في \code{temper}، 3 في \code{hone}) &
+  5. تنبيه كاشف الانحراف (\file{src/**} دون \file{specs/**}) \\
+  3. تغيير نطاق أثناء التنفيذ («لنُضف أيضاً \en{X}») &
+  6. قاطع دائرة \code{STALL:} (3 إخفاقات متطابقة) \\
+\end{tabularx}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damRedBg, colframe=damRed, coltitle=damRed,
+  title={أربعة محظورات ينبغي تذكّرها}, before skip=1pt, after skip=2pt, top=1.1mm, bottom=1.1mm, fontupper=\scriptsize]
+\begin{itemize}[itemsep=0.5pt, topsep=0.5pt]
+  \item \textbf{لا تدمج عند \en{A} أو \en{A+}.} انتظر \en{A++} (جولتين نظيفتين متتاليتين).
+  \item \textbf{لا تعدّل الاختبارات المجمّدة في المرحلة الكهرمانية كي تنجح.} أصلِح الشيفرة، أو حدّث \file{spec.md}/\file{tasks.md} أولاً وشغّل \code{test-lock unlock}.
+  \item \textbf{لا تُعِد تشغيل الاختبارات المتذبذبة حتى تخضرّ.} التذبذب عطل (تذكّر \code{T006}).
+  \item \textbf{لا تعدّل \file{vendor/damascus/}.} ضع قواعد المشروع في \file{.damascus/addenda/<stage>.md}.
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damCodeBg, colframe=damSteel, coltitle=damSteel,
+  title={أوامر سريعة في متناول اليد (من جذر المستودع المستهلِك)}, before skip=1pt, after skip=0pt, top=1.1mm, bottom=1.1mm,
+  before upper={\selectlanguage{english}\textdir TLT\pardir TLT},
+  halign upper=left, rightrule=0.5pt, leftrule=2pt, fontupper=\scriptsize\ttfamily]
+./vendor/damascus/install.sh --verify\hfill \# link health\\
+./vendor/damascus/install.sh test-lock verify\hfill \# Amber freeze\\
+./vendor/damascus/install.sh bdd-check\hfill \# .feature bindings\\
+./vendor/damascus/install.sh revert-proof --cases specs/NNN/cases.json --report-out specs/NNN/rp.json\\
+./vendor/damascus/install.sh proof-coverage --base-ref <SHA> --fix-ref HEAD --report specs/NNN/rp.json\\
+./vendor/damascus/install.sh agent-run --probe\hfill \# reachable models
+\end{tcolorbox}
+
+\restoregeometry

@@ -1,0 +1,441 @@
+% =============================================================================
+% Damascus Benutzerhandbuch (DE) — preamble.tex
+% KOMA-Script scrbook + Tufte-inspired outer margin + LuaLaTeX + tcolorbox
+% Strictly SI units (mm, pt) everywhere.
+% =============================================================================
+
+% --- Page Geometry (A4: 210 mm x 297 mm, wide right margin for cues) ---------
+% 18 + 118 + 8 + 48 + 18 = 210 mm
+\usepackage[
+  a4paper,
+  top=22mm,
+  bottom=24mm,
+  left=18mm,
+  textwidth=118mm,
+  marginparsep=8mm,
+  marginparwidth=48mm,
+  headheight=14pt,
+  headsep=8mm,
+  footskip=12mm
+]{geometry}
+
+% --- Fonts, Language & Microtypography (LuaLaTeX) ----------------------------
+\usepackage{fontspec}
+\usepackage[ngerman,shorthands=off]{babel}
+\usepackage{microtype}
+\usepackage{unicode-math}
+
+\setmainfont{XCharter}[
+  Extension      = .otf,
+  UprightFont    = *-Roman,
+  BoldFont       = *-Bold,
+  ItalicFont     = *-Italic,
+  BoldItalicFont = *-BoldItalic
+]
+\setsansfont{Fira Sans}[Scale=MatchLowercase]
+\setmonofont{Fira Mono}[Scale=0.84]
+
+% --- Core Packages -----------------------------------------------------------
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{changepage}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{marginfix}
+\usepackage{fontawesome5}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{
+  arrows.meta,
+  positioning,
+  shapes.geometric,
+  fit,
+  backgrounds,
+  calc
+}
+\usepackage{scrlayer-scrpage}
+\usepackage{hyperref}
+
+% --- Forged-Steel Semantic Color Palette -------------------------------------
+\definecolor{damInk}{HTML}{1E293B}        % Primary text & headings
+\definecolor{damSteel}{HTML}{334155}      % Structural rules & table headers
+\definecolor{damSlateMuted}{HTML}{64748B} % Captions, running headers, margin notes
+\definecolor{damRule}{HTML}{CBD5E1}       % Hairline borders & dividers
+\definecolor{damTableAlt}{HTML}{F1F5F9}   % Subtle alternating table row tint
+
+\definecolor{damPlanBlue}{HTML}{1D4ED8}   % Planning / why-it-matters accent
+\definecolor{damPlanBg}{HTML}{EFF6FF}     % Planning box fill
+
+\definecolor{damAmber}{HTML}{B45309}      % Gate signoff / Amber freeze accent
+\definecolor{damAmberBg}{HTML}{FFFBEB}    % Gate box fill
+
+\definecolor{damRed}{HTML}{B91C1C}        % Warnings / Red failures / stop-the-line
+\definecolor{damRedBg}{HTML}{FEF2F2}      % Warning box fill
+
+\definecolor{damGreen}{HTML}{15803D}      % Verified Green / summary cards
+\definecolor{damGreenBg}{HTML}{F0FDF4}    % Summary box fill
+
+\definecolor{damCodeBg}{HTML}{F8FAFC}     % Code / terminal transcript fill
+\definecolor{damCodeBar}{HTML}{334155}    % Code header bar
+
+\pagecolor{white}
+\AtBeginDocument{\color{damInk}}
+
+% --- Hyperref & PDF Metadata -------------------------------------------------
+\hypersetup{
+  colorlinks = true,
+  linkcolor  = damPlanBlue,
+  urlcolor   = damSteel,
+  citecolor  = damSteel,
+  bookmarksnumbered = true,
+  bookmarksopen = true,
+  bookmarksdepth = 2,
+  pdftitle   = {Damascus Benutzerhandbuch v0.0.1: KI-Coding-Agenten mit SPDD steuern},
+  pdfauthor  = {Damascus-Dokumentation},
+  pdfsubject = {Structured Prompt-Driven Development (forge, anvil, temper, quench, hone, smithy)}
+}
+
+% --- Paragraph & Spacing Rhythm ----------------------------------------------
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.2pt plus 1.2pt minus 0.8pt}
+\renewcommand{\baselinestretch}{1.09}
+\setlist[itemize]{leftmargin=5mm, itemsep=1.5pt, topsep=2pt, parsep=0.5pt}
+\setlist[enumerate]{leftmargin=6mm, itemsep=1.8pt, topsep=2pt, parsep=0.5pt}
+
+% --- Headings (KOMA-Script scrbook) ------------------------------------------
+\setkomafont{disposition}{\sffamily\color{damInk}}
+\setkomafont{part}{\sffamily\bfseries\Huge\color{damInk}}
+\setkomafont{partnumber}{\sffamily\bfseries\normalsize\color{damPlanBlue}}
+\setkomafont{chapter}{\sffamily\bfseries\LARGE\color{damInk}}
+\setkomafont{section}{\sffamily\bfseries\large\color{damInk}}
+\setkomafont{subsection}{\sffamily\bfseries\normalsize\color{damSteel}}
+\setkomafont{subsubsection}{\sffamily\bfseries\small\color{damSlateMuted}}
+
+\RedeclareSectionCommand[
+  beforeskip=2pt,
+  afterskip=9pt
+]{chapter}
+\RedeclareSectionCommand[
+  beforeskip=10pt plus 3pt minus 2pt,
+  afterskip=3pt
+]{section}
+\RedeclareSectionCommand[
+  beforeskip=7pt plus 2pt minus 1pt,
+  afterskip=2pt
+]{subsection}
+
+% Clean chapter opener with accent bar
+\renewcommand*{\chapterformat}{%
+  \mbox{\color{damPlanBlue}\rule[-2pt]{3pt}{18pt}\hspace{3mm}%
+  \sffamily\fontsize{26}{26}\selectfont\color{damSlateMuted}\thechapter\hspace{4mm}}%
+}
+
+% Clean numbered/unnumbered chapter line rule underneath
+\renewcommand*{\chapterlinesformat}[3]{%
+  \raggedright
+  #2#3\par\vspace{2mm}%
+  {\color{damRule}\hrule height 0.7pt}\vspace{2mm}%
+}
+
+% Clean Part page styling
+\renewcommand*{\partformat}{%
+  {\sffamily\small\bfseries\color{damPlanBlue}\MakeUppercase{\partname~\thepart}}\par\vspace{4mm}%
+}
+\renewcommand*{\partlineswithprefixformat}[3]{%
+  \vspace*{30mm}%
+  \begin{flushleft}
+    #2
+    {\fontsize{28}{32}\selectfont #3}\par\vspace{6mm}%
+    {\color{damPlanBlue}\rule{36mm}{1.5pt}}%
+  \end{flushleft}
+}
+
+% --- Running Headers & Footers (scrlayer-scrpage) ----------------------------
+\clearpairofpagestyles
+\automark[chapter]{chapter}
+\setkomafont{pageheadfoot}{\sffamily\footnotesize\color{damSlateMuted}}
+\setkomafont{pagenumber}{\sffamily\bfseries\footnotesize\color{damSteel}}
+
+% Span header/footer across text + margin width for balanced page frame
+\KOMAoptions{headwidth=textwithmarginpar, footwidth=textwithmarginpar}
+\lehead{\headmark}
+\rohead{\headmark}
+\lohead{\textsf{\textcolor{damSteel}{Damascus Benutzerhandbuch}}\enspace\textbar\enspace v0.0.1}
+\rehead{\textsf{\textcolor{damSteel}{Damascus Benutzerhandbuch}}\enspace\textbar\enspace v0.0.1}
+\rofoot{\pagemark}
+\lefoot{\pagemark}
+\ofoot*{\pagemark}
+\renewcommand*{\chapterpagestyle}{plain}
+\cfoot*{}
+\KOMAoptions{headsepline=0.4pt, plainheadsepline=false}
+\setkomafont{headsepline}{\color{damRule}}
+
+% --- Table of Contents Depth & Styling ---------------------------------------
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
+
+% --- Captions ----------------------------------------------------------------
+\captionsetup{
+  font={small,sf},
+  labelfont={bf,color=damSteel},
+  textfont={color=damSlateMuted},
+  skip=5pt
+}
+
+% --- Helper Inline Macros ----------------------------------------------------
+% Allow line breaks cleanly inside file paths and use tight monospace
+\newcommand{\code}[1]{\texttt{\color{damInk}#1}}
+\newcommand{\file}[1]{\texttt{\small\color{damSteel}#1}}
+\newcommand{\cmd}[1]{\texttt{\small\color{damInk}#1}}
+% Allow \code inside PDF bookmark strings cleanly
+\newcommand{\chcode}[1]{\texorpdfstring{\code{#1}}{#1}}
+
+% Margin note (clean, right-hand outer margin)
+\newcommand{\mgnote}[1]{%
+  \marginpar{\raggedright\sffamily\scriptsize\color{damSlateMuted}%
+    {\color{damRule}\rule{\linewidth}{0.4pt}}\par\vspace{1.5pt}#1}%
+}
+
+% Inline semantic badge/tag chip
+\newcommand{\tagchip}[2][damSteel]{%
+  \begingroup\setlength{\fboxsep}{1.5pt}%
+  \colorbox{#1!12}{\sffamily\bfseries\scriptsize\color{#1}\,#2\,}%
+  \endgroup%
+}
+\newcommand{\tagP}{\tagchip[damPlanBlue]{[P]}}
+\newcommand{\tagUX}{\tagchip[damPlanBlue]{[UX]}}
+\newcommand{\tagLIVE}{\tagchip[damAmber]{[LIVE]}}
+\newcommand{\tagHARD}{\tagchip[damRed]{[HARD]}}
+\newcommand{\tagREF}{\tagchip[damSteel]{[REFACTOR]}}
+\newcommand{\tagINV}{\tagchip[damGreen]{[INVARIANT]}}
+\newcommand{\tagDELTA}{\tagchip[damAmber]{[DELTA]}}
+
+% Wide environment spanning prose + outer margin (174 mm total width)
+\newenvironment{fullwidthblock}{%
+  \begin{adjustwidth}{0mm}{-56mm}%
+}{%
+  \end{adjustwidth}%
+}
+
+% Styled table column helpers
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}
+
+% --- Listings Configuration (ASCII-safe + Unicode literate mapping) ----------
+\lstdefinelanguage{damsh}{
+  morekeywords={git,cd,ls,cp,rm,cat,grep,for,do,done,if,then,else,fi,python3,bash,sh,make,pytest,mypy,ruff,bandit,mutmut,damascus,smithy,wp-local,export},
+  sensitive=true,
+  morecomment=[l]{\#},
+  morestring=[b]"
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize\color{damInk},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=none,
+  aboveskip=2pt,
+  belowskip=2pt,
+  xleftmargin=0pt,
+  xrightmargin=0pt,
+  literate=
+    {→}{{$\rightarrow$}}1
+    {←}{{$\leftarrow$}}1
+    {↔}{{$\leftrightarrow$}}1
+    {≥}{{$\geq$}}1
+    {≤}{{$\leq$}}1
+    {×}{{$\times$}}1
+    {·}{{$\cdot$}}1
+    {—}{{---}}1
+    {–}{{--}}1
+    {£}{{\pounds}}1
+    {✓}{{\checkmark}}1
+    {≠}{{$\neq$}}1
+    {…}{{\ldots}}1
+    {−}{{-}}1
+    {α}{{$\alpha$}}1
+    {’}{{'}}1
+    {“}{{``}}1
+    {”}{{''}}1
+    {„}{{,,}}1
+}
+
+% --- 4 Semantic tcolorbox Callout Boxes + Prompt/Terminal Cards --------------
+\tcbset{
+  damboxbase/.style={
+    enhanced,
+    breakable,
+    boxrule=0pt,
+    leftrule=2.5pt,
+    arc=1.5pt,
+    outer arc=1.5pt,
+    left=3mm,
+    right=3mm,
+    top=2mm,
+    bottom=2mm,
+    before skip=5pt,
+    after skip=5pt,
+    fonttitle=\sffamily\bfseries\small,
+    attach title to upper={\par\vspace{1pt}},
+    fontupper=\small
+  }
+}
+
+% 1. Why This Phase Matters (Steel Blue)
+\newtcolorbox{whybox}[1][Wozu diese Phase dient]{
+  damboxbase,
+  colback=damPlanBg,
+  colframe=damPlanBlue,
+  coltitle=damPlanBlue,
+  title={\faCompass\enspace #1}
+}
+
+% 2. Gate Checklist — "Needs Your Call" (Amber)
+\newtcolorbox{gatebox}[1][Checkliste für deine Gate-Freigabe]{
+  damboxbase,
+  colback=damAmberBg,
+  colframe=damAmber,
+  coltitle=damAmber,
+  title={\faClipboardCheck\enspace #1}
+}
+
+% 3. Warning / Stop the Line (Red)
+\newtcolorbox{warnbox}[1][Stopp – erst prüfen]{
+  damboxbase,
+  colback=damRedBg,
+  colframe=damRed,
+  coltitle=damRed,
+  title={\faExclamationTriangle\enspace #1}
+}
+
+% 4. One-Minute Summary Card (Green)
+\newtcolorbox{summarybox}[1][Kurzüberblick (1 Minute)]{
+  damboxbase,
+  colback=damGreenBg,
+  colframe=damGreen,
+  coltitle=damGreen,
+  title={\faCheckCircle\enspace #1}
+}
+
+% Code / Prompt / Terminal output box
+\newtcblisting{terminal}[1][]{
+  enhanced,
+  breakable,
+  listing only,
+  colback=damCodeBg,
+  colframe=damRule,
+  boxrule=0.5pt,
+  leftrule=2pt,
+  borderline west={2pt}{0pt}{damSteel},
+  arc=1.5pt,
+  left=3mm,
+  right=3mm,
+  top=2mm,
+  bottom=2mm,
+  before skip=6pt,
+  after skip=6pt,
+  fonttitle=\sffamily\bfseries\scriptsize\color{damSteel},
+  colbacktitle=damTableAlt,
+  titlerule=0.4pt,
+  toptitle=1.5mm,
+  bottomtitle=1.5mm,
+  listing options={basicstyle=\ttfamily\scriptsize\color{damInk},breaklines=true,columns=fullflexible,keepspaces=true},
+  #1
+}
+
+% Clean Stage-Beat Subheading Macro (used inside Ch. 4–8 for 6-beat rhythm)
+\newcommand{\beat}[2]{%
+  \needspace{12mm}%
+  \section{#2}%
+  \mgnote{\textbf{\textcolor{damSteel}{#1}}}%
+}
+
+% Two-column Human vs. Agent table helper (uses \tabularx so LaTeX finds \endtabularx)
+\newenvironment{jobsplit}{%
+  \par\vspace{2pt}\noindent%
+  \tabularx{\linewidth}{@{}Y Y@{}}%
+  \rowcolor{damTableAlt}%
+  \textbf{\sffamily\small\color{damPlanBlue}\faUser\enspace Deine Aufgabe (Mensch)} &
+  \textbf{\sffamily\small\color{damSteel}\faRobot\enspace Aufgabe des Agenten} \\
+  \midrule
+}{%
+  \bottomrule
+  \endtabularx\par\vspace{4pt}%
+}
+
+% --- TikZ Shared Node Styles -------------------------------------------------
+\tikzset{
+  damStage/.style={
+    rectangle, rounded corners=2pt,
+    draw=damSteel, line width=0.7pt,
+    fill=white, text=damInk,
+    font=\sffamily\bfseries\scriptsize,
+    align=center, minimum height=9mm, minimum width=18mm,
+    inner sep=3pt
+  },
+  damGate/.style={
+    diamond, aspect=1.4,
+    draw=damAmber, line width=0.7pt,
+    fill=damAmberBg, text=damAmber,
+    font=\sffamily\bfseries\tiny,
+    align=center, inner sep=1pt
+  },
+  damBox/.style={
+    rectangle, rounded corners=2pt,
+    draw=damRule, line width=0.6pt,
+    fill=damCodeBg, text=damInk,
+    font=\sffamily\scriptsize,
+    align=center, inner sep=4pt
+  },
+  damBlueBox/.style={
+    damBox, draw=damPlanBlue, fill=damPlanBg, text=damInk
+  },
+  damAmberBox/.style={
+    damBox, draw=damAmber, fill=damAmberBg, text=damInk
+  },
+  damRedBox/.style={
+    damBox, draw=damRed, fill=damRedBg, text=damInk
+  },
+  damGreenBox/.style={
+    damBox, draw=damGreen, fill=damGreenBg, text=damInk
+  },
+  damArr/.style={
+    -{Stealth[length=2.2mm,width=1.6mm]},
+    line width=0.7pt, draw=damSteel
+  },
+  damDashArr/.style={
+    -{Stealth[length=2.2mm,width=1.6mm]},
+    line width=0.65pt, draw=damSlateMuted, dashed
+  },
+  damAmberArr/.style={
+    -{Stealth[length=2.2mm,width=1.6mm]},
+    line width=0.7pt, draw=damAmber
+  },
+  damRedArr/.style={
+    -{Stealth[length=2.2mm,width=1.6mm]},
+    line width=0.7pt, draw=damRed
+  },
+  damGreenArr/.style={
+    -{Stealth[length=2.2mm,width=1.6mm]},
+    line width=0.7pt, draw=damGreen
+  }
+}
+
+% --- Avoid Widow/Orphan Lines ------------------------------------------------
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000

@@ -1,0 +1,158 @@
+% =============================================================================
+% 第 2 章 — 在你的仓库中安装并接入 Damascus
+% =============================================================================
+\chapter{在你的仓库中安装并接入 Damascus}
+\label{ch:install-and-wire}
+
+Damascus 以 Git 子模块（submodule）的形式分发，而不是全局安装包。你把它放在 \file{vendor/damascus} 下并固定到某个发布标签，再运行 \code{install.sh}，在智能体宿主目录里创建相对路径的符号链接（symlink）。
+
+\begin{whybox}[为什么要固定到发布标签？]
+技能文件会直接影响智能体如何思考、规划和审查代码。如果你跟踪的是一个不断变动的分支，上游的一次修改可能一夜之间改变你的评审规则。固定到类似 \code{v0.2.0} 的标签，才能保证每次升级都是一次可审查、可回滚的明确提交。
+\end{whybox}
+
+\section{前置条件}
+
+添加子模块前，先确认四项基础条件：
+
+\begin{itemize}
+  \item \textbf{Git 2.13 或更高版本}，用于支持嵌套子模块。
+  \item \textbf{Bash 3.2 或更高版本}（macOS 自带的 Bash 可直接运行）。
+  \item \textbf{Python 3.9 或更高版本}，用于运行 \code{damascus} CLI 门禁脚本（仅依赖标准库，无需 pip 安装任何包）。
+  \item \textbf{文件系统支持符号链接}。
+\end{itemize}
+
+\textbf{Windows 用户提示：}建议在 \textbf{WSL2} 中使用，以获得原生的 POSIX 符号链接与 Bash 3.2+。如果不用 WSL2，请开启 Windows 开发者模式，并在克隆或运行 \code{install.sh} 前执行 \code{git config core.symlinks true}。
+
+\code{quench} 自带的默认派发智能体模板假定项目使用 Python、pytest 与 FastAPI，浏览器任务使用 Playwright。但流水线本身完全不限语言。第~\ref{sec:non-python}~节给出了 TypeScript + Playwright 示例，以及 Go 与 Rust 的对应配置。
+
+\section{五条命令完成安装}
+
+请在\textbf{你自己的业务仓库根目录}执行以下命令，不要在单独克隆的 Damascus 仓库里运行。
+
+\begin{enumerate}
+  \item 将 Damascus 添加为 \file{vendor/damascus} 子模块。
+  \item 检出固定发布标签 \code{v0.2.0}。
+  \item 初始化 Damascus 自身的嵌套子模块（\code{superpowers} 与 \code{spec-kit}）。
+  \item 运行安装脚本，生成相对路径符号链接。
+  \item 暂存并提交 \file{.gitmodules} 和 \file{vendor/damascus}。
+\end{enumerate}
+
+\begin{terminal}[title={在业务仓库中安装 Damascus v0.2.0}]
+git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
+git -C vendor/damascus checkout v0.2.0
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
+\end{terminal}
+
+\mgnote{第 3 步必须用 \code{git -C vendor/damascus}。如果在根目录直接跑 \code{git submodule update}，会把版本重置回旧提交（见第~\ref{sec:upgrading}~节）。}
+
+团队共用的宿主符号链接目录（例如 \file{.claude/}）一定要一并提交：\code{install.sh} 创建的全部是相对链接，没有写死本机的主目录路径，任何队友克隆后都能直接使用。
+
+\section{多宿主链接与健康检查}
+
+默认情况下，\code{install.sh} 会把技能和智能体链接到 \file{.claude/}。如果仓库里已经存在 \file{.agents/} 或 \file{.gemini/}，它也会自动一并填充。可以用以下参数预览、扩展、检查或卸载链接：
+
+\begin{table}[H]
+  \centering
+  \caption{\code{install.sh} 常用的安装与维护参数。}
+  \label{tab:install-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 参数} & \textbf{\sffamily\small 作用} \\
+    \midrule
+    \code{--dry-run} & 打印所有计划中的符号链接变更，不修改磁盘。 \\
+    \code{--all-harnesses} & 在 \file{.claude/} 之外，同时创建并填充 \file{.agents/} 与 \file{.gemini/}。 \\
+    \code{--verify} & 检查已启用宿主目录的链接健康状态；若有链接需要修复，则返回退出码 \code{1}。 \\
+    \code{--uninstall} & 仅删除指向 \file{vendor/damascus} 内部的符号链接。 \\
+    \code{--print-root} & 打印 Damascus 检出目录的规范路径后退出。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[绝不要修改 \file{vendor/damascus/} 内的文件]
+该目录归 Damascus 所有。本地改动会让后续升级无法干净完成，还会导致校验失败。项目级规范请放到 \file{.damascus/addenda/<stage>.md}，经验教训放到 \file{.damascus/experience.md}（见第~\ref{ch:customizing}~章）。
+\end{warnbox}
+
+安装脚本会严格检查文件归属。如果目标路径上已经存在同名文件，且它不是指向 \file{vendor/damascus} 的符号链接，\code{install.sh} 不会覆盖它，并返回非零退出码。
+
+\section{\code{damascus <cmd>} 到底该怎么调用}
+
+本手册中你会频繁看到 \code{damascus test-lock}、\code{damascus revert-proof} 这类写法。注意：Damascus 并\textbf{不会}往你的 \code{PATH} 里安装全局二进制文件。在业务仓库中，\code{damascus <cmd>} 始终等价于：
+
+\begin{terminal}[title={在业务仓库根目录运行 Damascus CLI 门禁}]
+./vendor/damascus/install.sh <cmd> [flags...]
+
+# 示例：探测 agent-run 当前能连通哪些本地模型和 CLI
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+在 Damascus 仓库自身内部，命令则是 \code{./install.sh <cmd>}。每个辅助脚本都是纯 Python 3.9+ 标准库实现，且支持 \code{--help}。
+
+\section{在非 Python 技术栈上使用 Damascus}
+\label{sec:non-python}
+
+流水线和每一项 \code{damascus} 门禁都是语言无关的，只有 \code{quench} 的默认智能体模板面向 Python 与 FastAPI。换成其他语言时，保持 \file{vendor/damascus/} 原封不动，直接在 \file{.damascus/addenda/quench.md} 里声明你的检查命令即可：
+
+\begin{terminal}[title={TypeScript + Playwright 的 .damascus/addenda/quench.md 示例}]
+# Quench gates (TypeScript / Next.js stack)
+- Dispatch general test-writer and implementer subagents under the
+  red-amber-green contract (tests frozen at Amber via test-lock).
+- Static typecheck: `npx tsc --noEmit`
+- Unit / integration tests: `npm test` (run 3x random order at green)
+- `[UX]` browser tasks: `npx playwright test` (Chromium + Firefox)
+- Scoped mutation gate: `npx stryker run --mutate <changed-files>`
+\end{terminal}
+
+Go 团队通常使用 \code{go test -race} 和 \code{golangci-lint}；Rust 团队则使用 \code{cargo test}、\code{cargo clippy} 和 \code{cargo-mutants}。
+
+\section{在 \file{AGENTS.md} 中加入路由说明}
+
+你需要给智能体一点简短提示，告诉它什么时候该进入流水线。把下面几行加到业务仓库的 \file{AGENTS.md} 里（如果用 Claude Code，可在 \file{CLAUDE.md} 中写入 \code{@AGENTS.md}）：
+
+\begin{terminal}[title={推荐写在业务仓库 AGENTS.md 中的入口指引}]
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
+\end{terminal}
+
+这几行说明能省去智能体反复猜测“这个需求要不要写 PRD，还是直接改代码”的麻烦。
+
+\section{哪些上游技能会被链接：Superpowers 策略}
+
+Damascus 内置了 \code{obra/superpowers} \code{v7.0.2} 作为通用工程纪律来源。但并非所有上游技能都适合和 Damascus 并列链接——有些技能会与流水线阶段重叠，或者把“来把 X 做出来”的需求带偏。
+
+表~\ref{tab:superpowers-policy} 说明了三类策略的划分逻辑。
+
+\begin{table}[H]
+  \centering
+  \caption{Damascus 对上游 \code{obra/superpowers} 技能的处理策略。}
+  \label{tab:superpowers-policy}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 分类} & \textbf{\sffamily\small 技能列表} & \textbf{\sffamily\small 原因} \\
+    \midrule
+    \textbf{DENY}（7）\newline\emph{不链接} &
+    \code{brainstorming}、\code{writing-plans}、\code{executing-plans}、\code{requesting-code-review}、\code{using-superpowers}、\code{subagent-driven-development}、\code{diagnosing-superpowers} &
+    与 Damascus 阶段职责重叠，或会把流程重新引向这些重叠技能。请改用 \code{forge}、\code{anvil}、\code{quench}、\code{hone} 与 \code{smithy}。 \\
+    \textbf{CONDITIONAL}（1）\newline\emph{已链接} &
+    \code{test-driven-development} &
+    保留其通用 TDD 习惯，但 \code{quench} 会用“红—琥珀—绿 + 冻结测试”取代其默认的红绿循环。 \\
+    \textbf{KEEP}（7）\newline\emph{原样链接} &
+    \code{systematic-debugging}、\code{dispatching-parallel-agents}、\code{verification-before-completion}、\code{receiving-code-review}、\code{finishing-a-development-branch}、\code{using-git-worktrees}、\code{writing-skills} &
+    与流水线形成良好互补，不会与任何门禁争抢控制权。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{Damascus 的 CI 会把每个上游技能与这张表逐一核对。升级版本时，任何新增的 superpowers 技能都无法未经审查悄悄混进来。}
+
+\begin{summarybox}[第 2 章要点]
+\begin{itemize}
+  \item 将 \file{vendor/damascus} 固定到发布标签（如 \code{v0.2.0}），并在其内部初始化嵌套子模块。
+  \item 运行 \code{./vendor/damascus/install.sh}，并用 \code{--verify} 检查链接健康状态。
+  \item 在 \file{AGENTS.md} 中加上简短入口指引，让智能体自动调用 \code{smithy}。
+  \item 项目规则放在 \file{.damascus/}，永远不要改动 \file{vendor/damascus/}。
+\end{itemize}
+\end{summarybox}

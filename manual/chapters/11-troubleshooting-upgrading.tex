@@ -1,0 +1,92 @@
+% =============================================================================
+% Chapter 11 — Troubleshooting and upgrading
+% =============================================================================
+\chapter{Troubleshooting and upgrading}
+\label{ch:troubleshooting}
+
+Most Damascus halts are doing their job. Use Table~\ref{tab:troubleshooting} to match what you see to the exact cause and fix.
+
+\section{Common halts and fixes}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{28mm} L{33mm} L{50mm}@{}}
+  \caption{Symptom-to-fix lookup for Damascus runs.}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize Symptom} & \textbf{\sffamily\footnotesize Likely cause} & \textbf{\sffamily\footnotesize Exact fix} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize Symptom} & \textbf{\sffamily\footnotesize Likely cause} & \textbf{\sffamily\footnotesize Exact fix} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{STALL:} after 3 tries & Identical failure repeated three times with no diff progress. & Read the reason in \file{smithy-log.md}, fix the root cause (or spec), then run \code{smithy --resume}. \\
+  \code{revert-proof} prints \code{INCONCLUSIVE} & Test broke on import, syntax, or collection instead of its assertion. & Repair test setup or \code{test\_cmd} so the test reaches its assertion, then re-run \code{revert-proof}. \\
+  \code{revert-proof} prints \code{GREEN} & Test still passes with the fix reverted. & Tighten the assertion via the Golden Rule path and re-run. \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto} found no model or timed out. & Do not count the round. Fix your server/CLI (\code{agent-run --probe}) or pass \code{--no-fallback}. \\
+  \tagP{} stripped in \code{quench} & Tasks overlap files or touch a shared hub. & Let \code{quench} run them sequentially; split hub wiring out next time in \code{anvil}. \\
+  \code{test-lock verify} fails & A locked test file changed during implementation. & Revert the edit. Update \file{spec.md}/\file{tasks.md} first and run \code{test-lock unlock}. \\
+  \code{bdd-check} fails & A \file{.feature} file lacks scenarios or a bound runner call. & Bind it with \code{scenarios("...")}, \code{@scenario(...)}, \code{loadFeature(...)}, or \code{defineFeature(...)}. \\
+  \code{hone} refuses to start & Working tree is dirty or diff is uncommitted. & Commit all \code{quench} code and tests first; \code{hone} reviews commits only. \\
+  \code{install.sh} exits \code{1} & Non-Damascus file at a symlink path, or empty nested submodules. & Run \code{install.sh --verify} to spot the conflict; move your file or init nested submodules. \\
+\end{longtable}
+\endgroup
+
+\section{Upgrading \file{vendor/damascus} safely}
+\label{sec:upgrading}
+
+Upgrade deliberately by moving the pinned tag. Always run the submodule update \emph{inside} \file{vendor/damascus}.
+
+\begin{enumerate}
+  \item Fetch release tags inside \file{vendor/damascus}.
+  \item Check out the new release tag (for example \code{vX.Y.Z}).
+  \item Update Damascus's nested submodules inside \file{vendor/damascus}.
+  \item Re-run \code{install.sh} from your repository root to refresh and prune symlinks.
+  \item Verify link health with \code{--verify}.
+  \item Commit the bumped submodule pointer and any updated harness links.
+\end{enumerate}
+
+\begin{terminal}[title={Upgrading a pinned Damascus submodule}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[Do not run \code{git submodule update} from the repo root]
+Running plain \code{git submodule update} from your root directory resets \file{vendor/damascus} back to the old commit recorded in your repo, undoing the tag checkout. Always pass \code{-C vendor/damascus}.
+\end{warnbox}
+
+Read \file{CHANGELOG.md} before bumping. While Damascus is pre-1.0, breaking changes bump the minor version.
+
+\section{Checking multiple consumer repos}
+
+If you maintain several repos using Damascus, run \code{upgrade-consumers} to audit or re-link them in one shot. It never moves a repo's pinned tag; bump each pin first.
+
+\begin{terminal}[title={Auditing and re-linking consumer repositories}]
+# Report harnesses, pinned commit, and writability without changing anything
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Re-link one repository and verify it
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+Read-only checkouts and repos without \file{vendor/damascus} are skipped safely (\code{SKIPPED\_NO\_VENDOR}). Add \code{--dry-run} to preview or \code{--json} for machine output.
+
+\begin{summarybox}[Chapter 11 summary]
+\begin{itemize}
+  \item Treat \code{STALL:}, \code{INCONCLUSIVE}, and \code{test-lock} failures as real signals, not annoyances.
+  \item Never count a \code{> rule-auditor fallback} output as an adversarial review round.
+  \item Always update nested submodules with \code{git -C vendor/damascus}.
+  \item Use \code{upgrade-consumers --check} to audit fleets of repos using Damascus.
+\end{itemize}
+\end{summarybox}

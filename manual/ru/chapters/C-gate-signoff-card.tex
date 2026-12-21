@@ -1,0 +1,85 @@
+% =============================================================================
+% Приложение C — Одностраничная карточка проверки на шлюзах (СТРОГО 1 СТРАНИЦА)
+% =============================================================================
+\clearpage
+\newgeometry{top=11mm, bottom=11mm, left=13mm, right=13mm}
+\chapter*{Карточка проверки на шлюзах (1 страница)}
+\addcontentsline{toc}{chapter}{Приложение C: Карточка проверки на шлюзах}
+\markboth{Карточка шлюзов}{Карточка шлюзов}
+\thispagestyle{plain}
+
+\vspace{-5mm}
+{\sffamily\footnotesize\color{damSlateMuted}Держите этот лист под рукой, когда отвечаете \code{y/N} на любом шлюзе Damascus. Все решения собраны в разделе \textbf{«Требуется ваше решение»}.\par}
+\vspace{1.5mm}
+
+\begin{tcolorbox}[damboxbase, colback=damPlanBg, colframe=damPlanBlue, coltitle=damPlanBlue,
+  title={Золотое правило SPDD}, before skip=1pt, after skip=3pt, top=1.4mm, bottom=1.4mm, fontupper=\footnotesize]
+\textbf{Когда реальность расходится с промптом, сначала исправьте промпт, а потом код.}
+Править \file{spec.md}/\file{tasks.md} нужно до изменения замороженных тестов или поведения. После чистого рефакторинга обновите \file{plan.md}.
+\end{tcolorbox}
+
+\newcommand{\chk}{{\color{damSteel}\tiny\faSquare[regular]}\hspace{1pt}}
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabularx}{\textwidth}{@{}L{18mm} L{29mm} Y@{}}
+  \toprule
+  \textbf{\sffamily Этап} & \textbf{\sffamily Артефакт} & \textbf{\sffamily Что проверить до ввода \code{y}} \\
+  \midrule
+  \textbf{1. \code{forge}} & \file{.prd/NNN\_slug.md} &
+  \chk Сырая идея вставлена дословно \enspace \chk Все 7 разделов REASONS заполнены \enspace \chk Явные Non-Goals указаны \enspace \chk Norms привязаны к инструментам \enspace \chk Каждый \code{INV-NNN} можно проверить тестом \enspace \chk Поле \code{Formal verification:} заполнено для конкурентности/денег \enspace \chk Нет неподтверждённых \code{[ASSUMED]} \enspace \chk Файл в индексе/коммите \\
+  \midrule
+  \textbf{2. \code{anvil}} & \file{spec.md}, \file{plan.md}, \file{tasks.md} &
+  \chk \code{Recon \& Baseline} сверен с \code{HEAD} \enspace \chk Каждое FR помечено \tagDELTA{}/\tagINV{} \enspace \chk У каждого SC есть опровергающая мутация \enspace \chk Все FR/INV связаны хотя бы с одной задачей \enspace \chk Задачи $\leq 400$ строк \enspace \chk Задачи \tagP{} не пересекаются и не затрагивают общих узлов \enspace \chk Теги \tagLIVE{}/\tagUX{}/\tagHARD{} проставлены \enspace \chk Файлы в индексе/коммите \\
+  \midrule
+  \textbf{3. \code{temper}} & \file{review.md} &
+  \chk Итог — \textbf{A++} (два раунда подряд без BLOCKING) \enspace \chk Нет потолка B+ по пересечению \enspace \chk Рецензенты слепы к раунду/оценке \enspace \chk \code{rule-auditor fallback} не засчитан \enspace \chk Все отклонённые замечания проверены \enspace \chk Открытые \code{UNCONFIRMED} проверены \enspace \chk Решение по формальной верификации принято \\
+  \midrule
+  \textbf{4. \code{quench}} & \file{quench-log.md},\newline тесты + код &
+  \chk Все задачи отмечены, для каждой есть записи Red/Amber/Green \enspace \chk \code{bdd-check} чист \enspace \chk \code{test-lock verify} чист \enspace \chk 3$\times$ stable-green \enspace \chk Статические и мутационные проверки пройдены/согласованы \enspace \chk 0 \code{UNTESTED} FR/INV \enspace \chk \code{live-qa:} — \code{ok} или \code{skipped} \enspace \chk Все исключения и пометки \code{formal:} проверены \\
+  \midrule
+  \textbf{5. \code{hone}} & \file{code-review.md},\newline\file{revert-proof.json} &
+  \chk Каждый блок ($\leq 400$ строк) получил \textbf{A++} \enspace \chk Правки раунда $N$ проверены в раунде $N+1$ \enspace \chk Есть двойная трасса (код + тест) \enspace \chk Нет ложнозелёных тестов \enspace \chk \code{revert-proof} RED и \code{proof-coverage} 100\% \enspace \chk Обе стороны границы перепроверены \enspace \chk Нет скрытых правок \file{AGENTS.md}/\file{.damascus/} \\
+  \midrule
+  \textbf{Finish} & \file{smithy-log.md},\newline\file{experience.md} &
+  \chk \code{plan.md} синхронизирован \enspace \chk \file{README.md} и \file{CHANGELOG.md} обновлены \enspace \chk \code{atlas} запущен или пропущен \enspace \chk Новая запись в \file{experience.md} проверена (если есть) \enspace \chk Строка \code{FINISH:} записана \enspace \chk Передано в процесс PR \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2.5mm}
+\begin{tcolorbox}[damboxbase, colback=damAmberBg, colframe=damAmber, coltitle=damAmber,
+  title={Шесть ситуаций, когда smithy обязан остановиться}, before skip=1pt, after skip=2.5pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize]
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  1. Выход из этапа (\code{--auto-after-temper} снимает лишь паузу \code{quench}$\to$\code{hone}) &
+  4. Неоднозначность спецификации посреди \code{quench} \\
+  2. Лимит раундов (5 в \code{temper}, 3 в \code{hone}) &
+  5. Детектор дрейфа (\file{src/**} без \file{specs/**}) \\
+  3. Изменение рамок задачи на лету («ещё добавим X») &
+  6. Предохранитель \code{STALL:} (3 одинаковых сбоя подряд) \\
+\end{tabularx}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damRedBg, colframe=damRed, coltitle=damRed,
+  title={Четыре главных «нельзя»}, before skip=1pt, after skip=2.5pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize]
+\begin{itemize}[leftmargin=4mm, itemsep=0.5pt, topsep=0.5pt]
+  \item \textbf{Не сливайте ветку с оценкой A или A+.} Дождитесь A++ (два чистых прохода подряд).
+  \item \textbf{Не правьте замороженные тесты ради зелёного прогона.} Почините код либо сначала обновите \file{spec.md}/\file{tasks.md} и выполните \code{test-lock unlock}.
+  \item \textbf{Не перезапускайте нестабильный тест до победного.} Нестабильность — это ошибка (вспомните \code{T006}).
+  \item \textbf{Не редактируйте \file{vendor/damascus/}.} Правила проекта кладите в \file{.damascus/addenda/<stage>.md}.
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damCodeBg, colframe=damSteel, coltitle=damSteel,
+  title={Команды под рукой (из корня целевого репозитория)}, before skip=1pt, after skip=0pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize\ttfamily]
+./vendor/damascus/install.sh --verify\hfill \# целостность ссылок\\
+./vendor/damascus/install.sh test-lock verify\hfill \# заморозка Amber\\
+./vendor/damascus/install.sh bdd-check\hfill \# привязка .feature\\
+./vendor/damascus/install.sh revert-proof --cases specs/NNN/cases.json --report-out specs/NNN/rp.json\\
+./vendor/damascus/install.sh proof-coverage --base-ref <SHA> --fix-ref HEAD --report specs/NNN/rp.json\\
+./vendor/damascus/install.sh agent-run --probe\hfill \# доступные модели
+\end{tcolorbox}
+
+\restoregeometry

@@ -1,0 +1,111 @@
+% =============================================================================
+% Kapitel 3 — Dein erstes Feature von Anfang bis Ende (15 Min. Lesezeit)
+% =============================================================================
+\chapter{Dein erstes Feature von A bis Z (15 Min. Lesezeit)}
+\label{ch:first-feature}
+
+Dieses Kapitel führt dich einmal durch einen echten Lauf von Anfang bis Ende, damit du das Gesamtbild siehst, bevor wir in die einzelnen Phasen eintauchen. Damascus liefert dieses Praxisbeispiel unter \file{examples/cart-discounts/} mit.
+
+Verwechsle die Lesezeit nicht mit der Bauzeit. Mara hat das Feature \code{001-cart-discount-codes} über drei Kalendertage entwickelt (\code{2026-03-09 09:12} bis \code{2026-03-11 12:45}), mit sechs Tasks, 57 Tests und insgesamt sechs Review-Runden (drei in \code{temper}, drei in \code{hone}).
+
+\mgnote{Ein echtes Feature mit sechs Tasks verteilt sich auf mehrere Sitzungen und wird nach jeder Pause mit \code{smithy --resume} sauber fortgesetzt.}
+
+\section{Die grobe Idee}
+
+Alles beginnt mit Maras eigenen Worten, wortwörtlich an den Anfang des PRD kopiert:
+
+\begin{terminal}[title={Grobe Idee aus .prd/001\_cart-discount-codes.md}]
+"we need discount codes on the cart -- percentage ones like SPRING20 and
+fixed ones like a fiver off. they should expire, and a customer should only
+get to use a code once. and it must never make the cart cheaper than free
+or, god forbid, more expensive."
+\end{terminal}
+
+Sinngemäß heißt das: Rabattcodes für den Warenkorb -- prozentuale wie \code{SPRING20} und feste Beträge wie 5\,£ Nachlass. Sie sollen ein Ablaufdatum haben, pro Kunde nur einmal gelten und den Warenkorbwert weder ins Negative drücken noch gar erhöhen.
+
+Für Menschen klingt das eindeutig, birgt aber Stoff für sechs handfeste Bugs. Wie werden Prozente gerundet? Läuft ein Code genau in der Ablaufsekunde ab oder eine Sekunde später? Was passiert bei Gästen? Können zwei gleichzeitige Checkouts denselben Code zweimal einlösen? Damascus legt jede dieser Fragen vor dem Merge offen.
+
+\section{Die Pipeline mit \code{smithy} starten}
+
+Rufe in deiner Agenten-Sitzung \code{/smithy} auf (oder bitte den Agenten, den Skill \code{smithy} für dieses Feature auszuführen). \code{smithy} durchsucht \file{.prd/} und \file{specs/}, sieht, dass noch nichts existiert, und startet \code{forge}.
+
+Hier siehst du die echte \file{smithy-log.md} aus Maras Durchlauf. Achte darauf, wie sich die Arbeit über drei Kalendertage erstreckt und eine Unterbrechung mitten in einer Phase unbeschadet übersteht:
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md}]
+2026-03-09 09:12  START: no .prd/001_*.md -> run forge
+2026-03-09 10:05  GATE: forge complete -- .prd/001_cart-discount-codes.md -- user: y (run anvil)
+2026-03-09 11:48  GATE: anvil complete -- specs/001-cart-discount-codes/{spec,plan,tasks}.md -- user: N (halt; "smithy --resume" to continue)
+2026-03-10 09:02  RESUME: detected stage=temper (triplet present, no review.md)
+2026-03-10 10:31  GATE: temper complete -- review.md A++ in 3 rounds -- user: y (run quench)
+2026-03-10 15:40  HALT: session ended mid-quench -- tasks.md T001-T004 checked, T005-T006 unchecked; resume with "smithy --resume"
+2026-03-11 08:15  RESUME: detected stage=quench (tasks.md has 2 unchecked items)
+2026-03-11 10:22  GATE: quench complete -- quench-log.md (6 tasks green, 57 tests, 0 UNTESTED FRs, CI #412) -- user: y (run hone)
+2026-03-11 12:30  GATE: hone complete -- code-review.md A++ in 3 rounds (1 blocking finding fixed via tasks.md -> test -> code) -- user: y (run finish step)
+2026-03-11 12:45  FINISH: docs updated · atlas skipped (atlas skill not available) · experience Gate every owner-only route with a foreign-session test
+2026-03-11 12:45  HANDOFF: superpowers:finishing-a-development-branch -- PR "feat(cart): discount codes (001)"
+\end{terminal}
+
+\mgnote{Beachte Zeile 6: Maras Sitzung endete nach \code{T004}. Am nächsten Morgen las \code{smithy --resume} einfach \file{tasks.md} und machte sauber bei \code{T005} weiter.}
+
+\section{Eine Gate-Übergabe lesen}
+
+Am Ende jeder Phase gibt \code{smithy} dieselbe kompakte Übergabe aus. Entscheidungen stehen ganz oben, damit du keinen Waiver in einer langen Zusammenfassung übersiehst:
+
+\begin{terminal}[title={So sieht eine typische Gate-Übergabe aus}]
+[OK] Stage quench complete.
+  Needs your call: 1 mutation waiver (T004 log-string mutant, quench-log.md)
+  Changed: src/shop/discounts/*, alembic/versions/20260310_discount_codes.py, tests/*
+  Found: 6 tasks green, 57 tests passing, 0 UNTESTED FRs, CI #412 green
+  Next stage: hone -- run? (y/N)
+  To resume later: smithy --resume
+  To skip the next stage: smithy --skip hone
+\end{terminal}
+
+Du kannst jetzt \file{quench-log.md} öffnen, entscheiden, ob der Waiver für die Log-Zeichenkette sinnvoll ist, und mit \code{y} die Phase \code{hone} starten. Oder du antwortest mit \code{N}, machst Feierabend und arbeitest morgen weiter.
+
+\section{Was jede Phase tatsächlich abgefangen hat}
+
+Schau dir an, was ausgeliefert worden wäre, wenn Mara direkt vom Chat-Prompt zum Code gesprungen wäre:
+
+\begin{table}[H]
+  \centering
+  \caption{Reale Fehler, die Damascus in \code{001-cart-discount-codes} abgefangen hat.}
+  \label{tab:cart-catches}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{29mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Phase} & \textbf{\sffamily\small Was passiert ist} & \textbf{\sffamily\small Wirkung} \\
+    \midrule
+    \code{forge} & Nicht-Ziele und NFRs festgezurrt & Hielt Admin-CRUD und kombinierbare Codes aus dem Scope; verbot Gleitkommazahlen. \\
+    \code{anvil} & Arbeit in 6 Tasks zerlegt & Der größte Diff blieb bei 171 Zeilen -- weit unter dem 400-Zeilen-Limit. \\
+    \code{temper} & Runde 1 fand 3 Lücken & Ergänzte kaufmännisches Runden, setzte den Ablauf auf \code{expires\_at <= now} und legte den Pfad des Checkout-Hooks fest. Lehnte einen unnötigen Redis-Cache ab. \\
+    \code{quench} & Variantenwahl in \code{T003} + instabiler Test in \code{T006} & Verwarf in \code{T003} das falsche \code{ROUND\_HALF\_EVEN}. Fand eine echte Race-Condition in der Transaktion, als \code{T006} nur 2 von 3 Läufen bestand. \\
+    \code{hone} & Sicherheitsprüfung in Runde 1 & Entdeckte, dass \code{DELETE /cart/\{id\}/discount} ohne \code{require\_cart\_owner} lief. Behoben mit Fremdsitzungstest und verifiziertem \code{RED} in \code{revert-proof}. \\
+    Finish & 1 Erfahrungsnotiz angelegt & Speicherte die Lektion zu Fremdsitzungstests in \file{.damascus/experience.md} für künftige Features. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Die neun Dateien, denen du begegnest}
+
+Ein abgeschlossenes Feature hinterlässt eine aufgeräumte Spur aus Dateien, die zugleich als Prüfprotokoll dient:
+
+\begin{itemize}
+  \item \file{.prd/001\_cart-discount-codes.md}: das freigegebene REASONS-PRD.
+  \item \file{specs/001-cart-discount-codes/spec.md}, \file{plan.md}, \file{tasks.md}: Anforderungen, Plan und Aufgabenliste.
+  \item \file{review.md}: drei Runden \code{temper} bis A++.
+  \item \file{quench-log.md}: Rot, Amber, Grün, Waiver und Gates für \code{T001}--\code{T006}.
+  \item \file{code-review.md}: drei Runden \code{hone} bis A++.
+  \item \file{smithy-log.md}: Zeitstempel, Stopps, Wiederaufnahmen und die abschließende \code{FINISH:}-Zeile.
+  \item \file{.damascus/experience.md}: eine wiederverwendbare Lektion aus diesem Lauf.
+\end{itemize}
+
+\mgnote{Jede Datei ist schlichtes Markdown. Wer deinen Pull-Request prüft, kann die gesamte Beweiskette in fünf Minuten nachvollziehen.}
+
+\begin{summarybox}[Kapitel 3 auf einen Blick]
+\begin{itemize}
+  \item Starte ein Feature mit \code{/smithy}; führe jedes pausierte Feature mit \code{smithy --resume} fort.
+  \item Der Zustand liegt im Dateisystem -- Pausen über mehrere Sitzungen kosten nichts.
+  \item Echte Fehler fallen in verschiedenen Phasen auf: Scope in \code{forge}, Grenzfälle in \code{temper}, Race-Conditions in \code{quench} und Auth-Lücken in \code{hone}.
+  \item Teil~II geht jede Phase anhand genau dieses Features Schritt für Schritt durch.
+\end{itemize}
+\end{summarybox}

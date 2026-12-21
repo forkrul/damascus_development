@@ -1,0 +1,110 @@
+% =============================================================================
+% Глава 9 — Повседневная работа со smithy
+% =============================================================================
+\chapter{Повседневная работа со \chcode{smithy}}
+\label{ch:smithy}
+
+\code{smithy} (псевдоним \code{/spdd-pipeline}) — оркестратор без состояния. Между сессиями он ничего не запоминает. При каждом запуске он читает \file{.prd/} и \file{specs/NNN-<slug>/}, определяет следующий этап, выполняет его и останавливается на шлюзе.
+
+\section{Файловый автомат состояний}
+
+На рисунке~\ref{fig:smithy-state} показано, как \code{smithy} выбирает следующий шаг исключительно по файлам на диске. Благодаря этому вы можете вручную поправить артефакт, закрыть терминал или сменить машину — и \code{smithy --resume} всё равно продолжит с нужного места.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=6mm and 5.5mm]
+    % Row 1: Five gated stages
+    \node[damBox, minimum width=22mm, minimum height=10mm] (s0) {Нет PRD\\{\tiny \file{.prd/NNN\_*.md}}};
+    \node[damBlueBox, right=5.5mm of s0, minimum width=21mm, minimum height=10mm] (s1) {\textbf{forge}\\{\tiny 7 разделов?}};
+    \node[damBlueBox, right=5.5mm of s1, minimum width=21mm, minimum height=10mm] (s2) {\textbf{anvil}\\{\tiny триплет?}};
+    \node[damAmberBox, right=5.5mm of s2, minimum width=22mm, minimum height=10mm] (s3) {\textbf{temper}\\{\tiny A++?}};
+    \node[damAmberBox, right=5.5mm of s3, minimum width=23mm, minimum height=10mm] (s4) {\textbf{quench}\\{\tiny всё зелёное?}};
+    \node[damGreenBox, right=8mm of s4, minimum width=22mm, minimum height=10mm] (s5) {\textbf{hone}\\{\tiny A++?}};
+
+    % Row 2: Post-A++ Finish & PR handoff (ample vertical clearance)
+    \node[damGreenBox, below=8mm of s5, minimum width=22mm, minimum height=9.5mm] (fin) {\textbf{Finish}\\{\tiny строка \code{FINISH:}}};
+    \node[damStage, left=10mm of fin, fill=damTableAlt, draw=damSteel, minimum width=30mm, minimum height=9.5mm] (pr) {Передача в PR\\{\tiny finishing-a-branch}};
+
+    \draw[damArr] (s0) -- (s1);
+    \draw[damArr] (s1) -- node[above=1pt, font=\sffamily\tiny] {шлюз} (s2);
+    \draw[damArr] (s2) -- node[above=1pt, font=\sffamily\tiny] {шлюз} (s3);
+    \draw[damArr] (s3) -- node[above=1pt, font=\sffamily\tiny] {шлюз} (s4);
+    \draw[damArr] (s4) -- node[above=1pt, font=\sffamily\tiny] {шлюз*} (s5);
+    \draw[damArr] (s5) -- node[right=2pt, font=\sffamily\tiny] {шлюз} (fin);
+    \draw[damGreenArr] (fin) -- (pr);
+
+    % Row 3: Six mandatory halts banner placed cleanly BELOW Row 2
+    \coordinate (haltsMid) at ($(s0.west |- pr.south)!0.5!(s5.east |- pr.south) + (0,-7mm)$);
+    \node[damBox, anchor=north, text width=156mm, align=left, inner sep=4.5pt,
+      font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts) at (haltsMid)
+      {\textbf{\color{damAmber}Шесть обязательных остановок:} (1) выход из этапа (*кроме \code{--auto-after-temper} после чистого \code{quench}) \enspace\textbullet\enspace (2) лимит раундов (5 в \code{temper}, 3 в \code{hone}) \enspace\textbullet\enspace (3) изменение рамок задачи по ходу работы \enspace\textbullet\enspace (4) неоднозначность в спецификации \enspace\textbullet\enspace (5) сработавший детектор дрейфа \enspace\textbullet\enspace (6) предохранитель \code{STALL:} (3 попытки)};
+  \end{tikzpicture}%
+  }
+  \caption{Граф решений \code{smithy} без состояния. Каждый переход опирается только на файлы на диске. \code{STALL:} прерывает бесконечный цикл после трёх одинаковых сбоев подряд.}
+  \label{fig:smithy-state}
+  \end{fullwidthblock}
+\end{figure}
+
+Важная деталь: чтобы признать \code{quench} завершённым, \code{smithy} проверяет \emph{оба} условия — и то, что все пункты в \file{tasks.md} отмечены, и то, что в \file{quench-log.md} есть зелёная запись по каждой задаче. А выполнение шага Finish подтверждается только строкой \code{FINISH:} в конце \file{smithy-log.md}.
+
+\section{Шесть обязательных остановок}
+
+Между шлюзами \code{smithy} работает самостоятельно и останавливается лишь в шести ситуациях:
+
+\begin{enumerate}
+  \item \textbf{Выход из этапа:} спрашивает разрешения перед следующим этапом (если между чистым \code{quench} и \code{hone} не активен \code{--auto-after-temper}).
+  \item \textbf{Достигнут лимит раундов:} останавливается после 5 раундов в \code{temper} или 3 в \code{hone}. Повторно цикл сам не запускает.
+  \item \textbf{Изменение рамок задачи по ходу работы:} останавливается, если вы сказали «давай ещё добавим X» посреди \code{quench}.
+  \item \textbf{Неоднозначность в спецификации:} останавливается, чтобы сначала поправить \file{spec.md}/\file{tasks.md}, а не тесты или код.
+  \item \textbf{Сработал детектор дрейфа:} останавливается, если хук \code{pre-commit} предупредил, что \file{src/**} изменился без \file{specs/**}.
+  \item \textbf{Предохранитель зацикливания (3 попытки):} останавливается после трёх одинаковых сбоев подряд, пишет \code{STALL: <stage> <reason>} и зовёт человека.
+\end{enumerate}
+
+\section{Флаги и контролируемые обходы}
+
+\code{smithy} одновременно ведёт только одну функцию (\code{NNN}). Используйте флаги для возобновления, переходов и аудита:
+
+\begin{table}[H]
+  \centering
+  \caption{Флаги \code{smithy} и соответствующие записи в \file{smithy-log.md}.}
+  \label{tab:smithy-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{40mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Флаг} & \textbf{\sffamily\small Что делает} & \textbf{\sffamily\small Запись в журнале} \\
+    \midrule
+    \code{--resume} & Определяет этап по файлам на диске и продолжает с него. & \code{RESUME: detected stage=<x>} \\
+    \code{--start-from <stage>} & Начинает с указанного этапа, считая предыдущие выполненными. & \code{OVERRIDE: started from <stage>} \\
+    \code{--skip <stage>} & Пропускает один этап и явно фиксирует пробел в проверках. & \code{BYPASS: <stage> skipped ...} \\
+    \code{--auto-after-temper} & После A++ в \code{temper} прогоняет \code{quench} $\to$ \code{hone} без паузы. & \code{AUTO: auto-after-temper enabled ...} \\
+    \code{--dry-run} & Выводит план без изменения файлов. & \emph{(нет)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Включайте \code{--auto-after-temper} только после утверждения A++]
+\code{--auto-after-temper} убирает лишь одну паузу между чистым \code{quench} и \code{hone}. Он никогда не пропускает \code{forge}, \code{anvil} или подтверждение A++ в \code{temper}. Все защитные остановки (2--6, включая \code{STALL:}) остаются активными.
+\end{warnbox}
+
+\section{Правки на лету: SCR-NNN и M0 Micro-Temper}
+
+В реальной работе мелкие уточнения часто всплывают уже в \code{quench} или \code{hone}. Чтобы не перезапускать ради мелочи полный трёхраундовый цикл \code{temper}, в Damascus есть сокращённый путь \textbf{M0 Micro-Temper}:
+
+\begin{enumerate}
+  \item Добавьте запись \textbf{Spec Change Record (\code{SCR-NNN})} в конец \file{spec.md} с полями \code{Trigger}, \code{Changed FR/SC/Task} и \code{Blast Radius}.
+  \item Запустите один точечный раунд \code{temper}, покрывающий только \code{SCR-NNN} и затронутые FR/задачи.
+  \item Если ни один из трёх рецензентов не нашёл \code{BLOCKING}, утвердите \code{SCR-NNN} и продолжайте.
+  \item Если хотя бы один нашёл \code{BLOCKING} (или затронута архитектура), проведите полный цикл \code{temper}.
+\end{enumerate}
+
+\mgnote{\file{smithy-log.md} — журнал, в который можно только дописывать. Любые \code{BYPASS:}, \code{OVERRIDE:} и \code{STALL:} остаются на виду в истории функции, чтобы команда всегда видела, где отступили от процесса.}
+
+\begin{summarybox}[Резюме главы 9]
+\begin{itemize}
+  \item \code{smithy} опирается только на файлы; благодаря этому \code{smithy --resume} переживает сбои и перезапуски.
+  \item Остановка происходит ровно в шести случаях, включая предохранитель \code{STALL:} после 3 одинаковых сбоев.
+  \item Вместо скрытых обходов используйте \code{--skip}, чтобы пропуск попал в \file{smithy-log.md}.
+  \item Небольшие уточнения спецификации на лету оформляйте через \code{SCR-NNN} и один раунд M0 Micro-Temper.
+\end{itemize}
+\end{summarybox}

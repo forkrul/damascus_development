@@ -1,0 +1,143 @@
+% =============================================================================
+% Front Matter: Cover / Title Page + Pipeline Map + How to Read This Manual
+% =============================================================================
+
+\newgeometry{margin=20mm}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{6mm}
+
+  % Top accent line + metadata strip
+  {\sffamily\footnotesize\bfseries\color{damPlanBlue}DAMASCUS\enspace\textbar\enspace STRUCTURED PROMPT-DRIVEN DEVELOPMENT (SPDD)}%
+  \hfill
+  {\sffamily\footnotesize\color{damSlateMuted}MANUAL v0.0.1}
+  \par\vspace{2mm}
+  {\color{damSteel}\hrule height 1.2pt}
+
+  \vspace*{16mm}
+
+  % Main Title
+  {\sffamily\bfseries\fontsize{34}{38}\selectfont\color{damInk}The Damascus\\User Manual\par}
+  \vspace{5mm}
+  {\sffamily\Large\color{damSteel}A practical guide for developers who manage\\AI coding agents from idea to merged code\par}
+
+  \vspace{8mm}
+  {\color{damAmber}\rule{42mm}{2pt}}
+  \vspace{12mm}
+
+  % Visual Pipeline Map
+  \begin{center}
+    \includegraphics[width=0.98\textwidth]{assets/pipeline-map.png}
+  \end{center}
+  \vspace{2mm}
+  {\centering\sffamily\scriptsize\color{damSlateMuted}%
+  The five gated stages of Damascus: \textbf{forge}, \textbf{anvil}, \textbf{temper}, \textbf{quench}, and \textbf{hone}, driven by \textbf{smithy}.\par}
+
+  \vfill
+
+  % Bottom metadata bar
+  {\color{damRule}\hrule height 0.6pt}
+  \vspace{4mm}
+  \begin{tabularx}{\textwidth}{@{}L{48mm} L{54mm} Y@{}}
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}TARGET AUDIENCE}\newline
+    {\sffamily\small Developers steering AI agents} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}WORKED EXAMPLE}\newline
+    {\sffamily\small \code{examples/cart-discounts/}} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}SOURCE BASELINE}\newline
+    {\sffamily\small Damascus \code{v0.2.0} (\code{0cf10ee})\newline December 2026}
+  \end{tabularx}
+  \vspace{2mm}
+\end{titlepage}
+\restoregeometry
+
+% --- Colophon / About This Manual --------------------------------------------
+\thispagestyle{empty}
+\vspace*{12mm}
+{\sffamily\bfseries\large\color{damInk}About this manual}\par
+\vspace{2mm}
+{\color{damRule}\hrule height 0.6pt}
+\vspace{4mm}
+
+This book teaches you how to steer AI coding agents with Damascus. It does not explain how to edit Damascus itself. That job belongs to the repository's contributor guide (\file{AGENTS.md}) and Sphinx reference (\file{docs/}).
+
+This is manual version \code{0.0.1}. Every command, flag, artifact path, and example in these pages comes directly from Damascus \code{v0.2.0} (commit \code{0cf10ee}). The worked example threaded through Part~I and Part~II is the real \code{001-cart-discount-codes} trail shipped in \file{examples/cart-discounts/}.
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}Typographic conventions}\par
+\vspace{2mm}
+\begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Cue} & \textbf{\sffamily\small Meaning} \\
+  \midrule
+  \code{smithy --resume} & A command or flag you type. \\
+  \file{specs/NNN-slug/} & A file or folder path inside your repository. \\
+  \tagP{} \tagLIVE{} \tagHARD{} & Task tags written by \code{anvil} in \file{tasks.md}. \\
+  \textcolor{damPlanBlue}{\faCompass}\enspace Blue box & Why a phase exists and what failure it blocks. \\
+  \textcolor{damAmber}{\faClipboardCheck}\enspace Amber box & A human gate checklist before you type \code{y}. \\
+  \textcolor{damRed}{\faExclamationTriangle}\enspace Red box & A stop-the-line warning or common trap. \\
+  \textcolor{damGreen}{\faCheckCircle}\enspace Green box & A one-minute recap of inputs, outputs, and next steps. \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}What you need before reading}\par
+\begin{itemize}
+  \item Comfort with Git branches, commits, and submodules.
+  \item An AI coding harness such as Claude Code, Gemini CLI, or OpenCode.
+  \item Git 2.13 or newer, Bash 3.2 or newer, and Python 3.9 or newer.
+\end{itemize}
+
+\vfill
+{\sffamily\scriptsize\color{damSlateMuted}%
+Damascus is MIT licensed. Vendored submodules (\code{obra/superpowers} at \code{v7.0.2} and \code{github/spec-kit} at \code{v1.5.0}) keep their upstream licenses.\par}
+
+\clearpage
+
+% --- How to Read This Manual (1-page router) ---------------------------------
+\chapter*{How to read this manual}
+\addcontentsline{toc}{chapter}{How to read this manual}
+
+You do not need to read this manual cover to cover on day one. Use the table below to jump straight to the chapters that match your job today.
+
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\linewidth}{@{}L{32mm} L{23mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize Your goal} & \textbf{\sffamily\footnotesize Read these} & \textbf{\sffamily\footnotesize What you will learn} \\
+  \midrule
+  First time using Damascus & Chapters 1--3 & Why unguided agents fail, how to install \code{vendor/damascus}, and how one feature flows from idea to PR. \\
+  Running a feature now & Chapters 4--8 & What each phase does, why it matters, and what to check before approving each gate. \\
+  Steering mid-flight & Chapter 9 & How \code{smithy} tracks state on disk, when it halts, and how to handle scope changes. \\
+  Setting up a team repo & Chapter 10 & How to add stage addenda, route local models, enable \code{hook-guard}, and run \code{assay}. \\
+  Unsticking a broken run & Chapter 11 & Fixes for stalls, \code{INCONCLUSIVE} proofs, lock errors, and safe upgrades. \\
+  Quick desk lookup & Appendices A--C & Every artifact path, every CLI flag, and a single-page Gate Signoff Card. \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2mm}
+\begin{whybox}[The single rule behind the whole book]
+Damascus follows the \textbf{Golden Rule of SPDD}: when reality diverges from the prompt, fix the prompt before the code. Every gate in this manual keeps your written intent, your tests, and your code telling the same story.
+\end{whybox}
+
+\vspace{2mm}
+\begin{fullwidthblock}
+{\sffamily\bfseries\footnotesize\color{damSteel}At a glance: the five phases}\par
+\vspace{1mm}
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.06}
+\begin{tabularx}{\linewidth}{@{}L{11mm} L{18mm} L{42mm} L{42mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize Stage} & \textbf{\sffamily\footnotesize Name} & \textbf{\sffamily\footnotesize Output file} & \textbf{\sffamily\footnotesize Core protection} & \textbf{\sffamily\footnotesize Human gate} \\
+  \midrule
+  1 & \code{forge} & \file{.prd/NNN\_slug.md} & Blocks fuzzy scope & Confirm all 7 REASONS sections \\
+  2 & \code{anvil} & \file{spec/plan/tasks.md} & Stops tangled diffs & Verify tags and $\leq 400$-line tasks \\
+  3 & \code{temper} & \file{review.md} & Catches spec bugs early & Wait for two clean rounds (A++) \\
+  4 & \code{quench} & tests, code, \file{quench-log.md} & Freezes tests at Amber & Check waivers and live QA \\
+  5 & \code{hone} & \file{code-review.md} & Proves fixes in isolation & Confirm A++ and Finish handoff \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+\end{fullwidthblock}

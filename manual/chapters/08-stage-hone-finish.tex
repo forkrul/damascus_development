@@ -1,0 +1,119 @@
+% =============================================================================
+% Chapter 8 — Phase 5: hone and the finish step
+% =============================================================================
+\chapter{Phase 5: \chcode{hone} and the finish step}
+\label{ch:hone}
+
+\begin{whybox}[Why this phase matters]
+Green tests prove the code does what the tests check. They do not catch a missing auth dependency, a mocked-out test, or a rushed bug fix written at the end of a long session. \code{hone} turns the same blind three-critic panel onto your committed diff and requires mechanical proof that every fix fails without itself.
+\end{whybox}
+
+Start it with \code{/hone} (or \code{/code-review-loop}), or approve the \code{quench} gate. It writes \file{specs/NNN-<slug>/code-review.md}. Once \code{hone} hits \textbf{A++}, \code{smithy} runs Finish and hands off to your PR flow.
+
+\beat{Beat 1 of 6}{Your job vs.\ the agent's job}
+
+\begin{jobsplit}
+  Read rejected findings, deferred NITs, and any open \code{UNCONFIRMED} notes. & Pack commits into review units of 400 changed lines or fewer. \\
+  Confirm \code{revert-proof} and \code{proof-coverage} passed on every fix. & Run 3 parallel \code{hone-critic} agents and 1 blind \code{review-judge} per unit. \\
+  Sign off on any new lesson appended to \file{.damascus/experience.md}. & Re-review every round's fixes in the next round before granting A++. \\
+\end{jobsplit}
+
+\beat{Beat 2 of 6}{Review units and the three code lenses}
+
+Reviewer accuracy drops sharply above roughly 400 changed lines (especially on local 8k--32k models). \code{hone} packs consecutive tasks from \file{quench-log.md} into review units of at most ~400 changed lines. If one task exceeded 400 lines on its own, \code{hone} splits it by commit and logs feedback for \code{anvil}.
+
+Each unit gets three parallel \code{hone-critic} subagents (80\% lens, 20\% shared correctness sweep), reading only the blind \file{diff-bundle.md}:
+
+\begin{table}[H]
+  \centering
+  \caption{The three \code{hone} critic lenses and their required proof artifacts.}
+  \label{tab:hone-lenses}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Critic lens} & \textbf{\sffamily\small Mandatory artifact and what triggers BLOCKING} \\
+    \midrule
+    \textbf{Conformance} (\code{critic-a}) & Dual trace per FR/INV: \emph{production \file{file:line}} + \emph{falsifying test assertion \file{file:line}}. Flags missing halves, fake-green tests, or \tagLIVE{} tasks missing a passing \file{live-qa-report.json}. \\
+    \textbf{Security} (\code{critic-b}) & Input-to-sink walk for every external input: validation, auth, injection, secrets, error leaks, new dependencies, hidden Unicode, and out-of-scope edits to \file{AGENTS.md}, \file{.damascus/}, or CI config. \\
+    \textbf{Simplicity} (\code{critic-c}) & Concrete deletion or simplification list (dead code, needless wrappers, duplication), or an empty list explaining why nothing can go. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Fake-green tests are always BLOCKING]
+\code{critic-a} rejects four test defects with a repro:
+\begin{itemize}
+  \item A mocked-out system under test.
+  \item An assertion-free or tautological test (such as \code{assert True}).
+  \item A skipped or weakened \code{INV-NNN} property test.
+  \item An existence-only E2E check, or a \tagLIVE{} task missing \file{live-qa-report.json}.
+\end{itemize}
+\end{warnbox}
+
+\beat{Beat 3 of 6}{Proving every fix: \code{revert-proof} and \code{proof-coverage}}
+
+The fix commit written during review is often the riskiest line in a branch. It is written late, under pressure, by the same agent that wrote the bug. In the Damascus run that shaped this rule, four of six blocking findings in round 3 were regressions introduced by rounds 1 and 2---three of them credential leaks---under a green suite.
+
+Two mechanical rules stop that pattern:
+
+\begin{enumerate}
+  \item Run \code{damascus revert-proof} on a \file{cases.json} manifest.
+  \item Run \code{damascus proof-coverage} on every changed production file.
+\end{enumerate}
+
+For each case, \code{revert-proof} checks out the fix in a throwaway worktree and confirms the test passes. Then it reverts only the production files. The guarding test must turn \textbf{RED}, not \textbf{GREEN} and not an \textbf{INCONCLUSIVE} import error. \code{proof-coverage} then fails if any changed production file lacks a verified RED proof.
+
+\begin{terminal}[title={Mechanically verifying a hone fix commit}]
+damascus revert-proof --cases specs/001-x/cases.json \
+  --report-out specs/001-x/revert-proof-report.json
+
+damascus proof-coverage --base-ref <round-base-sha> --fix-ref HEAD \
+  --report specs/001-x/revert-proof-report.json
+\end{terminal}
+
+And two human-level rules apply whenever a fix moves a threshold (like a mask or permission check): \textbf{re-measure both directions}, and ensure Round $N+1$ reviews Round $N$'s fix commits. A clean round never counts unreviewed fixes.
+
+\mgnote{Fixes never edit locked tests silently. If a new test goes inside an Amber-locked file, follow the Golden Rule: update \file{tasks.md} first, run \code{test-lock unlock}, add the test, then re-lock.}
+
+\beat{Beat 4 of 6}{Walkthrough: \code{001-cart-discount-codes}}
+
+\code{hone} packed Mara's six tasks into three units: \textbf{U1} (\code{T001}+\code{T002}, 246 lines), \textbf{U2} (\code{T003}+\code{T004}+\code{T005}, 393 lines), and \textbf{U3} (\code{T006}, 127 lines).
+
+\begin{itemize}
+  \item \textbf{Round 1 (C):} \code{security\#1} caught a real bug. The route \code{DELETE /cart/\{id\}/discount} lacked the \code{require\_cart\_owner} check present on \code{POST}. Any signed-in shopper could clear another shopper's discount. Every existing test used the owner's session, so the green suite missed it.
+  \item \textbf{The fix:} \code{tasks.md} \code{T004} gained a foreign-session gate clause first. \code{tdd-test-generator} unlocked the file under \code{AMBER-AMEND}, added the new test (\code{test\_fr005\_...}), watched it hit Amber (\code{expected 404, got 204}), and re-locked. Fix commit \code{7c2e41d} moved the check onto the router (+2/\ensuremath{-}1 lines). \code{revert-proof} returned \code{[PASS:RED]}, and \code{proof-coverage} hit 100\%. Owner got \code{204}/\code{200}; foreign session got \code{404}.
+  \item \textbf{Round 2 (A+):} One carried \code{UNCONFIRMED} check (code timing leak) was timed across 1\,000 requests each: medians \textbf{2.1\,ms} and \textbf{2.1\,ms}. Killed. All three units included \code{7c2e41d} and passed round 1 of 2.
+  \item \textbf{Round 3 (A++):} Zero findings, zero nits. Every unit reached clean pass 2 of 2. Exit to Finish.
+\end{itemize}
+
+\beat{Beat 5 of 6}{The Finish step (after A++)}
+
+Before handing off to \code{finishing-a-development-branch} (KEEP-listed) to open your PR, \code{smithy} runs four wrap-up tasks:
+
+\begin{enumerate}
+  \item Sync \file{plan.md} to match any refactors, then update \file{README.md} (if user-facing) and \file{CHANGELOG.md} under \code{[Unreleased]}.
+  \item Run the \code{atlas} skill scoped to feature \code{NNN}, if installed. Skip silently otherwise.
+  \item Append at most one evidence-backed lesson to \file{.damascus/experience.md}, and list it under \textbf{Needs your call}.
+  \item Append a \code{FINISH:} line to \file{smithy-log.md} so future \code{smithy --resume} calls know the feature is done.
+\end{enumerate}
+
+\beat{Beat 6 of 6}{At the gate and when things go sideways}
+
+\begin{gatebox}[Before typing y at the hone gate]
+\begin{itemize}
+  \item Does every unit end in \textbf{A++} (two consecutive 0-BLOCKING reviews), with Round $N$'s fixes reviewed in Round $N+1$?
+  \item Did \code{damascus revert-proof} pass RED and \code{proof-coverage} pass 100\% on every fix?
+  \item Review all rejected findings, deferred NITs, and any new \file{.damascus/experience.md} entry.
+  \item Confirm no \file{AGENTS.md} or \file{.damascus/} edits sneaked in unrequested.
+\end{itemize}
+\end{gatebox}
+
+\textbf{Round cap (3 rounds):} If \code{hone} fails to hit A++ after three rounds, it stops and escalates. That usually signals an underspecified spec (go back to \code{temper}) or an oversized task (back to \code{anvil}).
+
+\begin{summarybox}[One-minute summary: hone and Finish]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Input} & Green, committed diff + \file{quench-log.md} from \code{quench} \\
+  \textbf{\sffamily Output} & \file{code-review.md} (A++), revert-proof report, updated docs, \code{FINISH:} line \\
+  \textbf{\sffamily Gate rule} & Every $\leq 400$-line unit A++, 100\% \code{proof-coverage}, docs synced \\
+  \textbf{\sffamily Next step} & Open PR via \code{finishing-a-development-branch} (and local CI) \\
+\end{tabularx}
+\end{summarybox}

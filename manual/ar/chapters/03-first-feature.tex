@@ -1,0 +1,109 @@
+% =============================================================================
+% الفصل 3 — أول ميزة لك من البداية إلى النهاية (قراءة في 15 دقيقة)
+% =============================================================================
+\chapter{أول ميزة لك من البداية إلى النهاية (قراءة في 15 دقيقة)}
+\label{ch:first-feature}
+
+تستغرق قراءة هذا الفصل نحو 15 دقيقة. وهو يستعرض تنفيذاً حقيقياً واحداً من البداية إلى النهاية لترى الصورة الكاملة قبل الغوص في كل مرحلة. يرفق \en{Damascus} هذا المثال التطبيقي في \file{examples/cart-discounts/}.
+
+لا تخلط بين زمن القراءة وزمن البناء. فقد بنت مارا الميزة \code{001-cart-discount-codes} عبر ثلاثة أيام تقويمية (من \code{2026-03-09 09:12} إلى \code{2026-03-11 12:45})، بـ 6 مهام، و57 اختباراً، و6 جولات مراجعة إجمالاً (3 في \code{temper}، و3 في \code{hone}).
+
+\mgnote{\textbf{القراءة مقابل التشغيل:} اقضِ 15 دقيقة في قراءة هذا الأثر الآن. أمّا الميزة الحقيقية ذات المهام الستّ فتمتدّ عبر عدّة جلسات وتُستأنَف بأمان عبر \code{smithy --resume}.}
+
+\section{الفكرة الخام}
+
+يبدأ كل شيء بكلمات مارا الدقيقة، منسوخةً حرفياً في أعلى وثيقة \en{PRD}:
+
+\begin{terminal}[title={الفكرة الخام المسجّلة في .prd/001\_cart-discount-codes.md}]
+"we need discount codes on the cart -- percentage ones like SPRING20 and
+fixed ones like a fiver off. they should expire, and a customer should only
+get to use a code once. and it must never make the cart cheaper than free
+or, god forbid, more expensive."
+\end{terminal}
+
+تبدو تلك العبارة واضحةً للإنسان، لكنها تخفي ستّ ثغرات حقيقية، منها: كيف تُقرَّب النسب المئوية؟ هل تنتهي صلاحية الرمز عند ثانية الانتهاء بالضبط أم بعدها بثانية؟ ماذا يحدث حين يستخدم زائر غير مسجّل رمزاً؟ وهل يمكن لعمليتَي إتمام شراء متزامنتين صرف الرمز نفسه مرّتين؟ سيُثير \en{Damascus} كلّاً من هذه الأسئلة ويحسمه قبل الدمج.
+
+\section{بدء خط العمل باستخدام \code{smithy}}
+
+في جلسة الوكيل، استدعِ \code{/smithy} (أو اطلب من الوكيل تشغيل مهارة \code{smithy} لهذه الميزة). يفحص \code{smithy} مجلدَي \file{.prd/} و\file{specs/}، ويرى أنه لا يوجد شيء بعد، فيُشغّل \code{forge}.
+
+فيما يلي ملف \file{smithy-log.md} الحقيقي من تنفيذ مارا. لاحظ كيف يمتدّ العمل على ثلاثة أيام تقويمية وينجو من توقّفٍ في منتصف إحدى المراحل دون أن يفقد تفصيلاً واحداً:
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md}]
+2026-03-09 09:12  START: no .prd/001_*.md -> run forge
+2026-03-09 10:05  GATE: forge complete -- .prd/001_cart-discount-codes.md -- user: y (run anvil)
+2026-03-09 11:48  GATE: anvil complete -- specs/001-cart-discount-codes/{spec,plan,tasks}.md -- user: N (halt; "smithy --resume" to continue)
+2026-03-10 09:02  RESUME: detected stage=temper (triplet present, no review.md)
+2026-03-10 10:31  GATE: temper complete -- review.md A++ in 3 rounds -- user: y (run quench)
+2026-03-10 15:40  HALT: session ended mid-quench -- tasks.md T001-T004 checked, T005-T006 unchecked; resume with "smithy --resume"
+2026-03-11 08:15  RESUME: detected stage=quench (tasks.md has 2 unchecked items)
+2026-03-11 10:22  GATE: quench complete -- quench-log.md (6 tasks green, 57 tests, 0 UNTESTED FRs, CI #412) -- user: y (run hone)
+2026-03-11 12:30  GATE: hone complete -- code-review.md A++ in 3 rounds (1 blocking finding fixed via tasks.md -> test -> code) -- user: y (run finish step)
+2026-03-11 12:45  FINISH: docs updated · atlas skipped (atlas skill not available) · experience Gate every owner-only route with a foreign-session test
+2026-03-11 12:45  HANDOFF: superpowers:finishing-a-development-branch -- PR "feat(cart): discount codes (001)"
+\end{terminal}
+
+\mgnote{لاحظ السطر 6: انتهت جلسة مارا بعد \code{T004}. وفي صباح اليوم التالي قرأ \code{smithy --resume} ملف \file{tasks.md} واستأنف العمل بسلاسة عند \code{T005}.}
+
+\section{قراءة تسليم البوابة}
+
+في نهاية كل مرحلة، يطبع \code{smithy} رسالة التسليم المقتضبة نفسها. وتتصدّر القراراتُ رسالةَ التسليم حتى لا يفوتك أي إعفاء مدفون داخل ملخّص طويل.
+
+\begin{terminal}[title={شكل تسليم البوابة المعتاد}]
+[OK] Stage quench complete.
+  Needs your call: 1 mutation waiver (T004 log-string mutant, quench-log.md)
+  Changed: src/shop/discounts/*, alembic/versions/20260310_discount_codes.py, tests/*
+  Found: 6 tasks green, 57 tests passing, 0 UNTESTED FRs, CI #412 green
+  Next stage: hone -- run? (y/N)
+  To resume later: smithy --resume
+  To skip the next stage: smithy --skip hone
+\end{terminal}
+
+يمكنك فحص \file{quench-log.md} وتقرير ما إذا كان الإعفاء الممنوح لطفرة نصّ رسالة السجلّ مبرَّراً، ثم الإجابة بـ \code{y} لبدء \code{hone}، أو بـ \code{N} لإنهاء العمل اليوم والاستئناف لاحقاً.
+
+\section{ما الذي كشفته كل مرحلة فعلاً}
+
+انظر إلى ما كان سيصل إلى الإنتاج لو قفزت مارا مباشرةً من المحادثة إلى الشيفرة:
+
+\begin{table}[H]
+  \centering
+  \caption{عيوب حقيقية كشفها \en{Damascus} أثناء \code{001-cart-discount-codes}.}
+  \label{tab:cart-catches}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{26mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small المرحلة} & \textbf{\sffamily\small ما حدث} & \textbf{\sffamily\small الأثر} \\
+    \midrule
+    \code{forge} & ثبّتت الأهداف المستبعَدة والمتطلبات غير الوظيفية & أبقت واجهة إدارة الرموز والخصومات المتراكمة خارج النطاق، ومنعت حسابات الفاصلة العائمة. \\
+    \code{anvil} & قسّمت العمل إلى 6 مهام & بلغ أكبر فرق 171 سطراً، وهو أدنى بكثير من سقف المراجعة (400 سطر). \\
+    \code{temper} & كشفت الجولة 1 ثلاث فجوات & أضافت قاعدة التقريب نحو الأعلى عند النصف، وضبطت الانتهاء على \code{expires\_at <= now}، وحدّدت مسار خطّاف الدفع. ورفضت ذاكرة \en{Redis} المؤقّتة باعتبارها \en{YAGNI}. \\
+    \code{quench} & التوليد والانتقاء في \code{T003} وتذبذب \code{T006} & رفض حساب \code{ROUND\_HALF\_EVEN} الخاطئ في \code{T003}. وكشف حالةَ تسابق (\en{race condition}) حقيقية في نطاق المعاملة حين نجح اختبار \code{T006} مرّتين فقط من أصل ثلاث. \\
+    \code{hone} & الفحص الأمني في الجولة 1 & رصد افتقار المسار \code{DELETE /cart/\{id\}/discount} إلى فحص \code{require\_cart\_owner}. أُصلِح باختبار يستخدم جلسة مستخدم آخر، وأكّدت \code{revert-proof} تحوّل الاختبار الحارس إلى \en{RED}. \\
+    الإنهاء & كتب درساً واحداً & حفظ درس اختبار جلسة المستخدم الآخر في \file{.damascus/experience.md} لميزات المستقبل. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{تعرّف على الملفات التسعة التي ستراها}
+
+تترك الميزة المكتملة أثراً مرتّباً من الملفات يؤدّي دور سجلّ تدقيق جاهز:
+
+\begin{itemize}
+  \item \file{.prd/001\_cart-discount-codes.md}: وثيقة متطلبات \en{REASONS} المعتمدة.
+  \item \file{specs/001-cart-discount-codes/spec.md} و\file{plan.md} و\file{tasks.md}: المتطلبات والخطة وقائمة المهام.
+  \item \file{review.md}: ثلاث جولات من \code{temper} تنتهي بتقييم \en{A++}.
+  \item \file{quench-log.md}: مراحل الأحمر والكهرماني والأخضر والإعفاءات والبوابات للمهام \code{T001}--\code{T006}.
+  \item \file{code-review.md}: ثلاث جولات من \code{hone} تنتهي بتقييم \en{A++}.
+  \item \file{smithy-log.md}: الطوابع الزمنية والتوقّفات والاستئنافات وسطر \code{FINISH:} الختامي.
+  \item \file{.damascus/experience.md}: درس واحد قابل لإعادة الاستخدام مكتسَب من هذا التنفيذ.
+\end{itemize}
+
+\mgnote{كل ملف هو \en{Markdown} عادي؛ ويستطيع زميلك الذي يراجع طلب الدمج التحقق من سلسلة الأدلّة كاملةً في خمس دقائق.}
+
+\begin{summarybox}[ملخّص الفصل 3]
+\begin{itemize}
+  \item ابدأ أي ميزة بـ \code{/smithy}، واستأنف أي ميزة متوقّفة بـ \code{smithy --resume}.
+  \item تُحفَظ الحالة على القرص، لذا لا يكلّفك التوقّف بين الجلسات شيئاً.
+  \item تحدث الاكتشافات الحقيقية في مراحل مختلفة: النطاق في \code{forge}، والحالات الحدّية في \code{temper}، وحالات التسابق في \code{quench}، وثغرات الصلاحيات في \code{hone}.
+  \item يستعرض الجزء الثاني كل مرحلة بالتفصيل مستنداً إلى هذه الميزة نفسها.
+\end{itemize}
+\end{summarybox}

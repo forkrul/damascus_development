@@ -1,0 +1,172 @@
+% =============================================================================
+% अध्याय 10 — अपनी टीम और हार्डवेयर के लिए Damascus को अनुकूलित करना
+% =============================================================================
+\chapter{अपनी टीम के लिए Damascus को अनुकूलित करना}
+\label{ch:customizing}
+
+\file{vendor/damascus/} को कभी फ़ोर्क या संपादित न करें। हर विस्तार बिंदु आपकी अपनी रिपो के भीतर \file{.damascus/} में (या \code{assay} के लिए आपके व्यक्तिगत XDG कॉन्फ़िग फ़ोल्डरों में) रहता है।
+
+\section{स्टेज एडेंडा: हर फ़ीचर के लिए नियम}
+
+प्रोजेक्ट नियम \file{.damascus/addenda/<stage>.md} में रखें। हर फ़ाइल छोटी रखें ताकि वह लोकल मॉडलों के कॉन्टेक्स्ट बजट में समा जाए। हर चरण शुरू होते ही अपनी एडेंडम फ़ाइल पढ़ता है।
+
+\begin{table}[H]
+  \centering
+  \caption{\file{.damascus/addenda/} के अंतर्गत समर्थित स्टेज एडेंडा।}
+  \label{tab:addenda}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small फ़ाइल} & \textbf{\sffamily\small सामान्य प्रोजेक्ट-विशिष्ट नियम} \\
+    \midrule
+    \file{forge.md} & REASONS कैनवास में जोड़े गए अतिरिक्त डोमेन प्रश्न। \\
+    \file{anvil.md} & विभाजन नियम (उदाहरण के लिए, हर स्कीमा बदलाव अपना रोलबैक बताए)। \\
+    \file{temper.md} & अतिरिक्त समीक्षक जाँचें, औपचारिक-सत्यापन सीमाएँ या चौथा दृष्टिकोण \code{critic-d}। \\
+    \file{quench.md} & ग्रीन अवस्था में आवश्यक अतिरिक्त टेस्ट, बिल्ड या औपचारिक जाँच कमांड। \\
+    \file{hone.md} & अतिरिक्त सुरक्षा/अनुपालन जाँचें या चौथा दृष्टिकोण \code{critic-d}। \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+एडेंडा सादी Markdown फ़ाइलें हैं।
+
+\section{अनुभव लेजर: संकेत-आधारित सबक}
+
+एडेंडा \emph{हर} फ़ीचर पर लागू होते हैं। \file{.damascus/experience.md} में ऐसे सबक रखे जाते हैं जो केवल तब लागू होते हैं जब आगे का कोई फ़ीचर किसी पिछले फ़ीचर जैसा दिखे। Finish के दौरान \code{smithy} अधिकतम एक प्रविष्टि जोड़ता है---और अक्सर कोई नहीं।
+
+\begin{terminal}[title={.damascus/experience.md में प्रविष्टि का प्रारूप}]
+## 001-cart-discount-codes -- Gate every owner-only route with a foreign-session test
+- Stage: anvil
+- Cue: plan.md has a Safeguard that limits a route or a resource to its owner
+- Lesson: give every task that adds such a route a gate clause that sends another customer's session and expects the refusal the Safeguard names
+- Evidence: code-review.md round 1, security#1 (DELETE shipped without require_cart_owner)
+- Confidence: medium
+\end{terminal}
+
+तीन नियम इस लेजर को साफ़ रखते हैं:
+\begin{itemize}
+  \item हर प्रविष्टि में एक संकेत (Cue), एक सबक (Lesson) और उस फ़ीचर के रिकॉर्ड की ओर इशारा करने वाला साक्ष्य (Evidence) होना चाहिए।
+  \item Cue और Lesson से रेटिंग व राउंड परिणाम बाहर रखें। समीक्षकों को पिछले राउंडों के नतीजों से अनजान रहना चाहिए, और Evidence समीक्षक बंडलों से बाहर रहता है।
+  \item जब फ़ाइल लगभग 25 प्रविष्टियों से बड़ी हो जाए, तो पुरानी प्रविष्टियों को हटा दें या आपस में मिला दें।
+\end{itemize}
+
+\section{समीक्षकों और मॉडलों की रूटिंग (\code{agent-run} + \code{models.conf})}
+
+डिफ़ॉल्ट रूप से \code{temper} और \code{hone} आपके सेशन के अपने सबएजेंटों में चलते हैं। जब आपको मॉडल विविधता चाहिए---या आप भारी समीक्षा लोकल ओपन-वेट मॉडलों से कराना चाहते हैं---तो \code{damascus agent-run} और \file{.damascus/models.conf} का उपयोग करें।
+
+पहले जाँचें कि आपकी मशीन किन सर्वरों और CLI तक पहुँच सकती है:
+
+\begin{terminal}[title={उपलब्ध लोकल सर्वर, Ollama मॉडल और एजेंट CLI जाँचना}]
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+फिर \file{.damascus/models.conf} में तय करें कि कौन-सी भूमिका किस मॉडल पर चलेगी। \code{DAMASCUS\_JUDGE\_MODEL} जैसे एनवायरनमेंट वेरिएबल इस फ़ाइल को ओवरराइड कर देते हैं:
+
+\begin{terminal}[title={.damascus/models.conf का उदाहरण}]
+DEFAULT_BACKEND=local-openai
+DEFAULT_MODEL=<your-local-model>
+JUDGE_BACKEND=claude
+CRITIC_C_BACKEND=ollama
+CRITIC_C_MODEL=<an-ollama-model>
+\end{terminal}
+
+समर्थित बैकएंड हैं: \code{local-openai} (llama.cpp, vLLM, SGLang, LM Studio, LocalAI), \code{ollama}, \code{claude}, \code{gemini}, \code{codex}, \code{opencode}, \code{llm}, \code{custom} और \code{rule-auditor}। डिफ़ॉल्ट रूप से \code{agent-run} समीक्षकों के उत्तरों से मॉडल और प्रदाता के नाम हटा देता है ताकि निर्णायक बिना पूर्वाग्रह के मूल्यांकन करे।
+
+\begin{warnbox}[\code{models.conf} पर सुरक्षा प्रतिबंध]
+\file{.damascus/models.conf} रिपो के अंदर रहती है, इसलिए जब तक आप \code{--allow-remote} न दें, उसका \code{LOCAL\_OPENAI\_URL} केवल लूपबैक पतों (\code{127.0.0.1}, \code{localhost}, \code{::1}) तक सीमित रहता है, और Damascus इस फ़ाइल के आधार पर कभी \code{OPENAI\_API\_KEY} या \code{DAMASCUS\_API\_KEY} आगे नहीं भेजता। रिमोट एंडपॉइंट के लिए एनवायरनमेंट वेरिएबल का उपयोग करें। यदि आप रेगेक्स \code{rule-auditor} फ़ॉलबैक के बजाय एग्ज़िट कोड \code{3} चाहते हैं, तो \code{--no-fallback} दें।
+\end{warnbox}
+
+\section{नियतात्मक (डिटर्मिनिस्टिक) सुरक्षा कवच (\code{hook-guard})}
+
+स्किल नियम सादे टेक्स्ट में लिखे होते हैं, इसलिए कोई एजेंट अनजाने में उन्हें अनदेखा कर सकता है। सख्त अवरोध के लिए \code{damascus hook-guard} को \file{.claude/settings.json} में \code{PreToolUse} हुक के रूप में जोड़ें। यह \file{vendor/damascus/}, \file{.damascus/locks/} या किसी लॉक की गई टेस्ट फ़ाइल में किसी भी बदलाव को एग्ज़िट कोड \code{2} के साथ रोक देता है।
+
+\begin{terminal}[title={सख्त सुरक्षा के लिए वैकल्पिक .claude/settings.json स्निपेट}]
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "./vendor/damascus/install.sh hook-guard",
+        "onFailure": "block"
+      }]
+    }]
+  },
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./secrets/**)"]
+  }
+}
+\end{terminal}
+
+\section{वैकल्पिक लागत और चर्न ट्रैकिंग (\chcode{assay})}
+\label{sec:assay}
+
+\code{assay} (उपनाम \code{prd-cost-estimate}) एक वैकल्पिक, प्रति-उपयोगकर्ता टूल है। यह आपकी पिछली PR तारीखें और लोकल एजेंट लॉग पढ़ता है, और फिर P25/P50/P80 समय अनुमान तथा तीन तरह की लागत वाली तालिका (API खर्च, सब्सक्रिप्शन सीटें और लोकल हार्डवेयर) प्रिंट करता है।
+
+आपका निजी डेटा Git के बाहर \file{\textasciitilde/.config/damascus/pricing.json} और \file{\textasciitilde/.cache/damascus/costing.db} (\code{0600}) में रहता है। यदि आप ये फ़ाइलें नहीं बनाते, तो हुक निष्क्रिय रहते हैं और कुछ नहीं लिखते।
+
+\begin{terminal}[title={assay को ऑफ़लाइन शुरू करना और चलाना}]
+# 1. Create your editable local rate card (0600)
+python3 .claude/skills/assay/scripts/assay_cli.py pricing init
+
+# 2. Sync historical PR timelines + local harness logs
+python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --months 18 --logs
+
+# 3. Estimate any PRD or A++ spec triplet offline
+python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+
+# 4. Inspect empirical rework vs. clean rounds and stage token splits
+python3 .claude/skills/assay/scripts/assay_cli.py churn --repo-dir . --format markdown
+\end{terminal}
+
+नीचे \file{001-cart-discount-codes/} पर \code{assay\_cli.py} के असली स्कीमा आउटपुट दिए गए हैं। जब कोई सिंक इतिहास मौजूद न हो, तो \code{assay} आँकड़े गढ़ने के बजाय \code{uncalibrated} प्रिंट करता है।
+
+\begin{terminal}[title={001-cart-discount-codes पर असली assay churn आउटपुट}]
+# Verification vs. Rework Churn Telemetry -- `examples/cart-discounts/specs/001-cart-discount-codes`
+
+- **Status:** `uncalibrated`
+- **Specs Scanned:** `1`
+
+## Trail Verification & Rework Churn
+- **Temper:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Hone:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Rework-Round Share:** `2/6` (`33.33%`)
+- **Quench:** `6` tasks, `1` back-to-red retries, `1` waivers, `1` freeze exceptions
+- **Smithy:** `0` `STALL:` events, `0` `BYPASS:` events, `0` `SCR-NNN` micro-tempers
+
+| Spec | Temper (clean/rework) | Hone (clean/rework) | Tasks | Retries | Waivers | Freeze Exc | Stalls | SCR | Rework Share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `001-cart-discount-codes` | 3 (2/1) | 3 (2/1) | 6 | 1 | 1 | 1 | 0 | 0 | 33.3% |
+\end{terminal}
+
+\begin{terminal}[title={001-cart-discount-codes पर असली assay estimate स्कीमा (uncalibrated कैश)}]
+# Cost & Timeline Estimate -- `examples/cart-discounts/specs/001-cart-discount-codes/`
+
+- **Status:** `uncalibrated`
+- **Cohort Sizes:** `n_timeline = 0`, `n_tokens = 0`
+- **Display Currency:** `USD`
+
+## Complexity Vector
+- `source_type`: `triplet` | `has_triplet`: `1` | `spec_words`: `2360`
+- `fr_count`: `5` | `nfr_count`: `0` | `entity_count`: `3` | `operation_count`: `7`
+- `task_count`: `6` | `parallel_task_ratio`: `0.16666666666666666` | `ux_task_count`: `0` | `file_touch_count`: `14`
+
+## P25 / P50 / P80 Bands
+- **Wall-Clock (`h`):** N/A
+- **Token Bands:** N/A (uncalibrated / timeline-only)
+
+## 3-Lens Execution Comparison Matrix (Stage Split: 0.25 cloud / 0.75 quench)
+_Matrix unavailable (`uncalibrated`). Run `assay sync` to populate cache._
+\end{terminal}
+
+\code{assay sync} चलाने के बाद वे P25/P50/P80 पंक्तियाँ मापे गए घंटों (\code{h}) और टोकन संख्याओं (\code{input}, \code{cached\_input}, \code{output}, \code{reasoning}) से भर जाती हैं। नीचे की मैट्रिक्स में API, सब्सक्रिप्शन सीट और लोकल-हार्डवेयर लागत (\code{kWh} और मुद्रा) दिखने लगती है।
+
+\mgnote{कम डेटा होने पर आँकड़े कभी नकली नहीं बनाए जाते। 3 से कम टोकन-सत्यापित PR होने पर \code{assay} साफ़ तौर पर \code{timeline-only} या \code{uncalibrated} (\code{N/A}) दिखाता है।}
+
+\begin{summarybox}[अध्याय 10 का सारांश]
+\begin{itemize}
+  \item हमेशा लागू होने वाले नियम \file{.damascus/addenda/<stage>.md} में और संकेत-आधारित सबक \file{.damascus/experience.md} में रखें।
+  \item \file{.damascus/models.conf} और \code{agent-run} के ज़रिए समीक्षकों व निर्णायक को लोकल या वैकल्पिक CLI पर रूट करें।
+  \item \file{vendor/damascus/} और एम्बर-लॉक टेस्टों के नियतात्मक बचाव के लिए \code{hook-guard} चालू करें।
+  \item निजी बिलिंग फ़ाइलें कमिट किए बिना वास्तविक समयरेखा, लागत और चर्न डेटा के लिए लोकल रूप से \code{assay} चलाएँ।
+\end{itemize}
+\end{summarybox}

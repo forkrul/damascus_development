@@ -1,0 +1,127 @@
+% =============================================================================
+% Chapter 6 — Phase 3: temper (Adversarial spec review)
+% =============================================================================
+\chapter{Phase 3: \chcode{temper} --- catching spec bugs before code exists}
+\label{ch:temper}
+
+\begin{whybox}[Why this phase matters]
+Fixing an ambiguous requirement in Markdown takes one sentence. Fixing that same ambiguity after code, migrations, and tests exist takes an hour of rework. \code{temper} puts three adversarial critics on your spec triplet and refuses to let coding start until two rounds in a row find zero blocking defects.
+\end{whybox}
+
+Start it with \code{/temper} (alias \code{/adversarial-review-loop}) or approve the \code{anvil} gate. The loop runs completely locally using your session's subagents (\code{temper-critic} and \code{review-judge}). It needs no API key or network access, though Chapter~\ref{ch:customizing} shows how to route critics to other local or cloud models if you like.
+
+\beat{Beat 1 of 6}{Your job vs.\ the agent's job}
+
+\begin{jobsplit}
+  Watch for rejected findings and open \code{UNCONFIRMED} items. & Build a blind \file{critic-bundle.md} with zero round numbers or prior grades. \\
+  Answer any unrecorded formal-verification choice raised by \code{critic-b}. & Run 3 parallel critics (80\% lens + 20\% shared sweep) and 1 blind judge. \\
+  Decide the upstream fix if \code{temper} hits the 5-round cap. & Apply surviving \code{BLOCKING} fixes, append \file{review.md}, and loop until A++. \\
+\end{jobsplit}
+
+\beat{Beat 2 of 6}{Inside an adversarial round}
+
+Every round follows three steps: \textbf{Heat}, \textbf{Adjudicate}, and \textbf{Cool}. Notice why Damascus strips the round number and prior rating before calling critics. If a critic sees ``Round 3, previous rating A+'', it gets polite and rubber-stamps the document. Blind critics stay sharp.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=22mm, minimum height=12mm] (bundle) {\textbf{critic-bundle.md}\\{\tiny triplet + prev.\ diff}\\{\tiny (no round/rating)}};
+
+    \node[damBlueBox, right=8mm of bundle, yshift=11mm, minimum width=30mm] (ca) {\textbf{critic-a: Completeness}\\{\tiny re-derive Entities \& Ops}};
+    \node[damBlueBox, right=8mm of bundle, minimum width=30mm] (cb) {\textbf{critic-b: Feasibility}\\{\tiny trace full data flow}};
+    \node[damBlueBox, right=8mm of bundle, yshift=-11mm, minimum width=30mm] (cc) {\textbf{critic-c: Testability}\\{\tiny skeletons + vacuity falsifier}};
+
+    \node[damAmberBox, right=9mm of cb, minimum width=26mm, minimum height=18mm] (judge) {\textbf{review-judge}\\{\tiny (fresh, blind)}\\{\tiny dedupe · kill theater}\\{\tiny overlap check}\\{\tiny rate round}};
+
+    \node[damBox, right=8mm of judge, minimum width=24mm, minimum height=12mm] (cool) {\textbf{Cool}\\{\tiny apply BLOCKING}\\{\tiny log \file{review.md}}};
+
+    \node[damGreenBox, below=9mm of cool, minimum width=28mm] (pass) {\textbf{A++ (exit)}\\{\tiny 2 consecutive}\\{\tiny 0-BLOCKING rounds}};
+
+    \draw[damArr] (bundle.east) |- (ca.west);
+    \draw[damArr] (bundle.east) -- (cb.west);
+    \draw[damArr] (bundle.east) |- (cc.west);
+    \draw[damArr] (ca.east) -| (judge.north);
+    \draw[damArr] (cb.east) -- (judge.west);
+    \draw[damArr] (cc.east) -| (judge.south);
+    \draw[damArr] (judge.east) -- (cool.west);
+    \draw[damGreenArr] (cool.south) -- node[right, font=\sffamily\tiny\color{damGreen}] {clean $\times 2$} (pass.north);
+    \draw[damAmberArr, rounded corners=4pt] (cool.north) -- ++(0,9mm) -| node[pos=0.25, above, font=\sffamily\tiny\color{damAmber}] {not A++ and rounds $< 5$: next round right away (fresh rotation on A+$\to$A++)} (bundle.north);
+  \end{tikzpicture}%
+  }
+  \caption{One adversarial round in \code{temper}. Critics must refute the triplet and attach proof artifacts. Opinions without an artifact are discarded by the judge.}
+  \label{fig:adversarial-round}
+  \end{fullwidthblock}
+\end{figure}
+
+Each critic splits its effort: 80\% on its own lens, and 20\% on a shared sweep (FR-to-task mapping and top-level contradictions). That 20\% overlap calibrates a statistical safety valve:
+
+\begin{itemize}
+  \item \textbf{Required artifacts:} Each critic must attach proof work. \code{critic-a} re-derives Entities and Operations. \code{critic-b} traces one full data flow. \code{critic-c} writes test skeletons and a falsifier for each SC. No artifact means the judge drops the finding.
+  \item \textbf{BLOCKING vs.\ NIT vs.\ UNCONFIRMED:} A \code{BLOCKING} finding quotes the exact question an implementer would have to ask the author. A \code{NIT} is cosmetic. An \code{UNCONFIRMED} item is a suspicion the critic could not check yet; the judge either settles it, kills it, carries it forward, or logs it as open for you.
+  \item \textbf{The overlap cap:} Let $D_B$ be distinct \code{BLOCKING} findings after dedupe, and $m_B$ be the ones found by two or more critics. If $D_B \geq 4$ and $m_B / D_B < 25\%$, the critics are finding unrelated defects---meaning more probably hide in the spec. The judge caps that round at \textbf{B+}. When $D_B = 0$, disjoint nits never cap the round.
+\end{itemize}
+
+\mgnote{On the confirmation pass after an \textbf{A+}, Damascus rotates a critic model or adds a red-team framing (``assume the triplet hides a defect'') without revealing any earlier grade.}
+
+\beat{Beat 3 of 6}{The rating ladder and why A++ needs two passes}
+
+One clean round earns at most \textbf{A+}. Why not stop there? Because a single quiet pass can be luck. Earning \textbf{A++} takes two consecutive rounds with zero \code{BLOCKING} findings, zero carried \code{UNCONFIRMED} checks, and no overlap cap.
+
+\begin{table}[H]
+  \centering
+  \caption{The \code{temper} rating ladder.}
+  \label{tab:temper-ladder}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Rating} & \textbf{\sffamily\small Meaning} \\
+    \midrule
+    \textbf{F / D} & Incoherent, self-contradicting, or missing major intent. \\
+    \textbf{C / B} & Vague or missing testability; implementer would still have to guess. \\
+    \textbf{B+} & Solid overall, or capped by the blocking overlap signal ($D_B \geq 4$, $m_B/D_B < 25\%$). \\
+    \textbf{A} & Clear and mapped, with a few remaining gaps or blocking notes. \\
+    \textbf{A+} & Clean pass 1 of 2: zero \code{BLOCKING} findings, non-vacuous SCs. \\
+    \textbf{A++} & Clean pass 2 of 2: exit gate unlocked. Ready for \code{quench}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\beat{Beat 4 of 6}{Walkthrough: \code{001-cart-discount-codes}}
+
+Here is what \file{review.md} actually recorded across three rounds on Mara's feature:
+
+\begin{itemize}
+  \item \textbf{Round 1 (A):} Three \code{BLOCKING} findings caught real gaps. \code{FR-002} dropped the half-up rounding rule from the PRD (\code{151.5 -> 152}). \code{FR-003} never said whether \code{expires\_at == now} is expired or valid (fixed to \code{expires\_at <= now}). \code{T006} omitted the checkout file path and the double-redemption gate. One finding---adding a Redis cache---was \emph{rejected} as YAGNI and logged with reasoning so Round 2 would not repeat it.
+  \item \textbf{Round 2 (A+):} Zero \code{BLOCKING} findings. Two nits (a rate-limit FR and a test rename) were killed by the judge as out of scope or cosmetic. Clean pass 1 of 2.
+  \item \textbf{Round 3 (A++):} Zero \code{BLOCKING} findings, zero nits. Critics tried four attack angles (guest carts, changing subtotals, deleted codes, percent value 0) and failed to break the spec. Exit to \code{quench}.
+\end{itemize}
+
+\beat{Beat 5 of 6}{At the gate: reading ``Needs your call''}
+
+\begin{gatebox}[Before typing y at the temper gate]
+\begin{itemize}
+  \item Does \file{review.md} end in \textbf{A++} (two consecutive 0-BLOCKING rounds)?
+  \item Read every \textbf{rejected finding}. Do you agree with the author's reason for turning it down?
+  \item Check any \code{UNCONFIRMED} item logged as \textbf{open}. Can you verify it yourself?
+  \item If the spec involves concurrency or protocols without a \code{Formal verification:} choice, pick one now.
+  \item If optional \code{assay} is configured, glance at the P50 timeline and cost estimate attached to the handoff.
+\end{itemize}
+\end{gatebox}
+
+\beat{Beat 6 of 6}{When things go sideways}
+
+\begin{warnbox}[Do not grind past round 5]
+\code{temper} caps at \textbf{5 rounds}. If it has not reached A++ by round 5, the problem is almost never the critics---it is an unclear PRD or an oversized spec. Return to \code{anvil} or \code{forge}, simplify the core design, and restart \code{temper}.
+\end{warnbox}
+
+If you ever see \code{> rule-auditor fallback} in critic output, stop. That means \code{damascus agent-run --backend auto} found no live model and ran basic regex checks instead. Re-dispatch to a real subagent or model before counting the round.
+
+\begin{summarybox}[One-minute summary: temper]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Input} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} (staged/committed) \\
+  \textbf{\sffamily Output} & Append-only \file{review.md} ending in \textbf{A++} (max 5 rounds) \\
+  \textbf{\sffamily Gate rule} & Two consecutive 0-BLOCKING rounds, no carried \code{UNCONFIRMED}, no B+ overlap cap \\
+  \textbf{\sffamily Next stage} & \code{quench} (Chapter~\ref{ch:quench}) \\
+\end{tabularx}
+\end{summarybox}

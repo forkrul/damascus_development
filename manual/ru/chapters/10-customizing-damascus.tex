@@ -1,0 +1,172 @@
+% =============================================================================
+% Глава 10 — Настройка Damascus под вашу команду
+% =============================================================================
+\chapter{Настройка Damascus под вашу команду}
+\label{ch:customizing}
+
+Никогда не создавайте форк \file{vendor/damascus/} и не редактируйте его. Все точки расширения находятся внутри вашего репозитория в каталоге \file{.damascus/} (а для \code{assay} — в личных каталогах конфигурации XDG).
+
+\section{Дополнения к этапам: правила для каждой функции}
+
+Поместите правила проекта в \file{.damascus/addenda/<stage>.md}. Держите каждый файл коротким, чтобы он свободно помещался в контекст локальных моделей. Каждый этап читает свой файл перед запуском.
+
+\begin{table}[H]
+  \centering
+  \caption{Поддерживаемые дополнения в каталоге \file{.damascus/addenda/}.}
+  \label{tab:addenda}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Файл} & \textbf{\sffamily\small Типичные проектные правила} \\
+    \midrule
+    \file{forge.md} & Дополнительные вопросы предметной области для REASONS Canvas. \\
+    \file{anvil.md} & Правила декомпозиции (например, для каждой миграции схемы указан откат). \\
+    \file{temper.md} & Дополнительные проверки рецензентов, границы формальной верификации или четвёртый ракурс \code{critic-d}. \\
+    \file{quench.md} & Обязательные команды тестирования, сборки или формальных проверок в фазе Green. \\
+    \file{hone.md} & Дополнительные проверки безопасности и соответствия или четвёртый ракурс \code{critic-d}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Дополнения — это обычный Markdown.
+
+\section{Журнал опыта: уроки с триггером}
+
+Дополнения применяются к \emph{каждой} функции. А \file{.damascus/\allowbreak experience.md} хранит уроки, которые срабатывают только тогда, когда новая задача похожа на прошлую. На шаге Finish \code{smithy} дописывает не более одной записи, а чаще ни одной.
+
+\begin{terminal}[title={Формат записи в .damascus/experience.md}]
+## 001-cart-discount-codes -- Gate every owner-only route with a foreign-session test
+- Stage: anvil
+- Cue: plan.md has a Safeguard that limits a route or a resource to its owner
+- Lesson: give every task that adds such a route a gate clause that sends another customer's session and expects the refusal the Safeguard names
+- Evidence: code-review.md round 1, security#1 (DELETE shipped without require_cart_owner)
+- Confidence: medium
+\end{terminal}
+
+Порядок в журнале поддерживают три правила:
+\begin{itemize}
+  \item Каждая запись обязана содержать триггер (\code{Cue}), урок (\code{Lesson}) и доказательство (\code{Evidence}) со ссылкой на артефакты задачи.
+  \item Не включайте оценки и итоги раундов в \code{Cue} и \code{Lesson}. Рецензенты должны оставаться слепыми к прошлым раундам, а \code{Evidence} не попадает в пакеты ревью.
+  \item Прореживайте или объединяйте устаревшие записи, когда число пунктов в файле превысит примерно 25.
+\end{itemize}
+
+\section{Маршрутизация рецензентов и моделей (\code{agent-run} + \code{models.conf})}
+
+По умолчанию \code{temper} и \code{hone} выполняются субагентами вашей текущей сессии. Если нужно разнообразие моделей или хочется переложить тяжёлое ревью на локальные открытые модели, используйте \code{damascus agent-run} и \file{.damascus/models.conf}.
+
+Сначала проверьте, что доступно на вашей машине:
+
+\begin{terminal}[title={Проверка доступных локальных серверов, моделей Ollama и агентских CLI}]
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+Затем распределите роли в \file{.damascus/models.conf}. Переменные окружения вроде \code{DAMASCUS\_JUDGE\_MODEL} переопределяют значения из файла:
+
+\begin{terminal}[title={Пример .damascus/models.conf}]
+DEFAULT_BACKEND=local-openai
+DEFAULT_MODEL=<your-local-model>
+JUDGE_BACKEND=claude
+CRITIC_C_BACKEND=ollama
+CRITIC_C_MODEL=<an-ollama-model>
+\end{terminal}
+
+Поддерживаются бэкенды \code{local-openai} (llama.cpp, vLLM, SGLang, LM Studio, LocalAI), \code{ollama}, \code{claude}, \code{gemini}, \code{codex}, \code{opencode}, \code{llm}, \code{custom} и \code{rule-auditor}. По умолчанию \code{agent-run} вырезает имена моделей и провайдеров из ответов рецензентов, чтобы судья оценивал замечания вслепую.
+
+\begin{warnbox}[Ограничения безопасности для \code{models.conf}]
+Поскольку \file{.damascus/models.conf} лежит внутри репозитория, \code{LOCAL\_OPENAI\_URL} ограничен адресами loopback (\code{127.0.0.1}, \code{localhost}, \code{::1}), если явно не указан \code{--allow-remote}, а ключи \code{OPENAI\_API\_KEY} и \code{DAMASCUS\_API\_KEY} на адрес из этого файла никогда не отправляются. Для удалённых серверов используйте переменные окружения. Передайте \code{--no-fallback}, если вместо перехода на резервную проверку \code{rule-auditor} по регулярным выражениям хотите получать код выхода \code{3}.
+\end{warnbox}
+
+\section{Детерминированная защита (\code{hook-guard})}
+
+Текстовые инструкции в навыках агент может обойти. Для жёсткой блокировки подключите \code{damascus hook-guard} как хук \code{PreToolUse} в \file{.claude/settings.json}. Он завершается с кодом \code{2} при любой попытке изменить \file{vendor/damascus/}, \file{.damascus/locks/} или замороженный файл тестов.
+
+\begin{terminal}[title={Фрагмент .claude/settings.json для детерминированной защиты}]
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "./vendor/damascus/install.sh hook-guard",
+        "onFailure": "block"
+      }]
+    }]
+  },
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./secrets/**)"]
+  }
+}
+\end{terminal}
+
+\section{Опциональный учёт стоимости и переделок (\chcode{assay})}
+\label{sec:assay}
+
+\code{assay} (псевдоним \code{prd-cost-estimate}) — необязательный инструмент для личной оценки. Он читает даты ваших прошлых PR и локальные журналы агентов, а затем выводит прогнозы времени P25/P50/P80 и сравнительную таблицу расходов по трём схемам оплаты (API, подписка и собственное оборудование).
+
+Личные данные хранятся вне Git в файлах \file{\textasciitilde/.config/\allowbreak damascus/\allowbreak pricing.json} и \file{\textasciitilde/.cache/\allowbreak damascus/\allowbreak costing.db} (\code{0600}). Если их не создавать, хуки молчат и ничего не пишут.
+
+\begin{terminal}[title={Инициализация и офлайн-запуск assay}]
+# 1. Create your editable local rate card (0600)
+python3 .claude/skills/assay/scripts/assay_cli.py pricing init
+
+# 2. Sync historical PR timelines + local harness logs
+python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --months 18 --logs
+
+# 3. Estimate any PRD or A++ spec triplet offline
+python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+
+# 4. Inspect empirical rework vs. clean rounds and stage token splits
+python3 .claude/skills/assay/scripts/assay_cli.py churn --repo-dir . --format markdown
+\end{terminal}
+
+Ниже приведён реальный вывод \code{assay\_cli.py} для каталога \file{001-cart-discount-codes/}. Когда синхронизированной истории нет, \code{assay} честно пишет \code{uncalibrated}, а не выдумывает цифры.
+
+\begin{terminal}[title={Реальный вывод assay churn для 001-cart-discount-codes (раздел trail)}]
+# Verification vs. Rework Churn Telemetry -- `examples/cart-discounts/specs/001-cart-discount-codes`
+
+- **Status:** `uncalibrated`
+- **Specs Scanned:** `1`
+
+## Trail Verification & Rework Churn
+- **Temper:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Hone:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Rework-Round Share:** `2/6` (`33.33%`)
+- **Quench:** `6` tasks, `1` back-to-red retries, `1` waivers, `1` freeze exceptions
+- **Smithy:** `0` `STALL:` events, `0` `BYPASS:` events, `0` `SCR-NNN` micro-tempers
+
+| Spec | Temper (clean/rework) | Hone (clean/rework) | Tasks | Retries | Waivers | Freeze Exc | Stalls | SCR | Rework Share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `001-cart-discount-codes` | 3 (2/1) | 3 (2/1) | 6 | 1 | 1 | 1 | 0 | 0 | 33.3% |
+\end{terminal}
+
+\begin{terminal}[title={Реальный вывод assay estimate для 001-cart-discount-codes (некалиброванный кэш)}]
+# Cost & Timeline Estimate -- `examples/cart-discounts/specs/001-cart-discount-codes/`
+
+- **Status:** `uncalibrated`
+- **Cohort Sizes:** `n_timeline = 0`, `n_tokens = 0`
+- **Display Currency:** `USD`
+
+## Complexity Vector
+- `source_type`: `triplet` | `has_triplet`: `1` | `spec_words`: `2360`
+- `fr_count`: `5` | `nfr_count`: `0` | `entity_count`: `3` | `operation_count`: `7`
+- `task_count`: `6` | `parallel_task_ratio`: `0.16666666666666666` | `ux_task_count`: `0` | `file_touch_count`: `14`
+
+## P25 / P50 / P80 Bands
+- **Wall-Clock (`h`):** N/A
+- **Token Bands:** N/A (uncalibrated / timeline-only)
+
+## 3-Lens Execution Comparison Matrix (Stage Split: 0.25 cloud / 0.75 quench)
+_Matrix unavailable (`uncalibrated`). Run `assay sync` to populate cache._
+\end{terminal}
+
+После запуска \code{assay sync} строки P25/P50/P80 заполняются реальными часами (\code{ч}) и количеством токенов (\code{input}, \code{cached\_input}, \code{output}, \code{reasoning}). Матрица ниже показывает стоимость API, подписок и собственного оборудования (в \code{кВт·ч} и в валюте).
+
+\mgnote{Скудные данные никогда не дополняются выдуманными. Если подтверждённых по токенам PR меньше трёх, \code{assay} переходит в режим \code{timeline-only} или \code{uncalibrated} (\code{N/A}).}
+
+\begin{summarybox}[Резюме главы 10]
+\begin{itemize}
+  \item Постоянные правила проекта держите в \file{.damascus/addenda/<stage>.md}, а уроки с триггерами — в \file{.damascus/experience.md}.
+  \item Распределяйте рецензентов и судью по локальным или сторонним CLI через \file{.damascus/models.conf} и \code{agent-run}.
+  \item Включите \code{hook-guard} для жёсткой блокировки правок \file{vendor/damascus/} и замороженных тестов.
+  \item Используйте \code{assay} локально для получения реальных оценок времени, стоимости и доли переделок, не добавляя в коммиты файлы с тарифами.
+\end{itemize}
+\end{summarybox}

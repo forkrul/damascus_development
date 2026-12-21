@@ -1,0 +1,143 @@
+% =============================================================================
+% प्रारंभिक पृष्ठ: आवरण पृष्ठ + पाइपलाइन मानचित्र + यह पुस्तिका कैसे पढ़ें
+% =============================================================================
+
+\newgeometry{margin=20mm}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{6mm}
+
+  % ऊपरी पट्टी और मेटाडेटा
+  {\sffamily\footnotesize\bfseries\color{damPlanBlue}DAMASCUS\enspace\textbar\enspace स्ट्रक्चर्ड प्रॉम्प्ट-ड्रिवन डेवलपमेंट (SPDD)}%
+  \hfill
+  {\sffamily\footnotesize\color{damSlateMuted}पुस्तिका v0.0.1}
+  \par\vspace{2mm}
+  {\color{damSteel}\hrule height 1.2pt}
+
+  \vspace*{16mm}
+
+  % मुख्य शीर्षक
+  {\sffamily\bfseries\fontsize{34}{42}\selectfont\color{damInk}Damascus\\उपयोगकर्ता पुस्तिका\par}
+  \vspace{6mm}
+  {\sffamily\Large\color{damSteel}विचार से मर्ज किए गए कोड तक AI कोडिंग एजेंटों का\\प्रबंधन करने वाले डेवलपरों के लिए व्यावहारिक मार्गदर्शिका\par}
+
+  \vspace{8mm}
+  {\color{damAmber}\rule{42mm}{2pt}}
+  \vspace{12mm}
+
+  % दृश्य पाइपलाइन मानचित्र
+  \begin{center}
+    \includegraphics[width=0.98\textwidth]{assets/pipeline-map.png}
+  \end{center}
+  \vspace{2mm}
+  {\centering\sffamily\scriptsize\color{damSlateMuted}%
+  Damascus के पाँच गेट-आधारित चरण: \textbf{forge}, \textbf{anvil}, \textbf{temper}, \textbf{quench} और \textbf{hone}, जिन्हें \textbf{smithy} संचालित करता है।\par}
+
+  \vfill
+
+  % निचली मेटाडेटा पट्टी
+  {\color{damRule}\hrule height 0.6pt}
+  \vspace{4mm}
+  \begin{tabularx}{\textwidth}{@{}L{48mm} L{54mm} Y@{}}
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}लक्षित पाठक}\newline
+    {\sffamily\small AI एजेंट चलाने वाले डेवलपर} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}व्यावहारिक उदाहरण}\newline
+    {\sffamily\small \code{examples/cart-discounts/}} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}स्रोत आधार}\newline
+    {\sffamily\small Damascus \code{v0.2.0} (\code{0cf10ee})\newline दिसंबर 2026}
+  \end{tabularx}
+  \vspace{2mm}
+\end{titlepage}
+\restoregeometry
+
+% --- इस पुस्तिका के बारे में --------------------------------------------------
+\thispagestyle{empty}
+\vspace*{12mm}
+{\sffamily\bfseries\large\color{damInk}इस पुस्तिका के बारे में}\par
+\vspace{2mm}
+{\color{damRule}\hrule height 0.6pt}
+\vspace{4mm}
+
+यह पुस्तिका आपको सिखाती है कि Damascus के साथ AI कोडिंग एजेंटों को सही दिशा में कैसे चलाएँ। Damascus के अपने कोड में बदलाव कैसे करें, यह इसका विषय नहीं है। वह काम रिपॉज़िटरी की योगदान मार्गदर्शिका (\file{AGENTS.md}) और Sphinx संदर्भ (\file{docs/}) का है।
+
+यह पुस्तिका संस्करण \code{0.0.1} है। इन पृष्ठों में दिया गया हर कमांड, फ़्लैग, आर्टिफ़ैक्ट पथ और उदाहरण सीधे Damascus \code{v0.2.0} (कमिट \code{0cf10ee}) से लिया गया है। भाग~I और भाग~II में पिरोया गया व्यावहारिक उदाहरण \file{examples/cart-discounts/} में मौजूद असली \code{001-cart-discount-codes} रिकॉर्ड है।
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}मुद्रण और संकेत परंपराएँ}\par
+\vspace{2mm}
+\begin{tabularx}{\linewidth}{@{}L{36mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small संकेत} & \textbf{\sffamily\small अर्थ} \\
+  \midrule
+  \code{smithy --resume} & कोई कमांड या फ़्लैग जिसे आप टाइप करते हैं। \\
+  \file{specs/NNN-slug/} & आपकी रिपॉज़िटरी के भीतर कोई फ़ाइल या फ़ोल्डर पथ। \\
+  \tagP{} \tagLIVE{} \tagHARD{} & \file{tasks.md} में \code{anvil} द्वारा लिखे गए टास्क टैग। \\
+  \textcolor{damPlanBlue}{\faCompass}\enspace नीला बॉक्स & कोई चरण क्यों ज़रूरी है और वह किस चूक को रोकता है। \\
+  \textcolor{damAmber}{\faClipboardCheck}\enspace एम्बर बॉक्स & \code{y} टाइप करने से पहले की मानव-गेट जाँच-सूची। \\
+  \textcolor{damRed}{\faExclamationTriangle}\enspace लाल बॉक्स & यहीं रुकने की चेतावनी या कोई आम गलती। \\
+  \textcolor{damGreen}{\faCheckCircle}\enspace हरा बॉक्स & इनपुट, आउटपुट और अगले कदम का एक मिनट का सार। \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}पढ़ने से पहले क्या चाहिए}\par
+\begin{itemize}
+  \item Git ब्रांच, कमिट और सबमॉड्यूल के साथ काम करने का अनुभव।
+  \item कोई AI कोडिंग हार्नेस, जैसे Claude Code, Gemini CLI या OpenCode।
+  \item Git 2.13 या उससे नया, Bash 3.2 या उससे नया और Python 3.9 या उससे नया संस्करण।
+\end{itemize}
+
+\vfill
+{\sffamily\scriptsize\color{damSlateMuted}%
+Damascus MIT लाइसेंस के अंतर्गत उपलब्ध है। साथ आने वाले सबमॉड्यूल (\code{v7.0.2} पर \code{obra/superpowers} और \code{v1.5.0} पर \code{github/spec-kit}) अपने मूल अपस्ट्रीम लाइसेंसों के अंतर्गत ही रहते हैं।\par}
+
+\clearpage
+
+% --- यह पुस्तिका कैसे पढ़ें (एक-पृष्ठीय मार्गदर्शक) --------------------------
+\chapter*{यह पुस्तिका कैसे पढ़ें}
+\addcontentsline{toc}{chapter}{यह पुस्तिका कैसे पढ़ें}
+
+पहले दिन ही इस पूरी पुस्तिका को शुरू से अंत तक पढ़ना ज़रूरी नहीं है। आज आपके काम से मेल खाने वाले अध्यायों पर सीधे जाने के लिए नीचे दी गई तालिका देखें।
+
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}L{32mm} L{23mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize आपका लक्ष्य} & \textbf{\sffamily\footnotesize इन्हें पढ़ें} & \textbf{\sffamily\footnotesize आप क्या सीखेंगे} \\
+  \midrule
+  पहली बार Damascus का उपयोग & अध्याय 1--3 & बिना मार्गदर्शन वाले एजेंट क्यों विफल होते हैं, \code{vendor/damascus} कैसे इंस्टॉल करें और एक फ़ीचर विचार से PR तक कैसे पहुँचता है। \\
+  किसी फ़ीचर को अभी चलाना & अध्याय 4--8 & हर चरण क्या करता है, क्यों ज़रूरी है और प्रत्येक गेट को मंज़ूर करने से पहले क्या जाँचना है। \\
+  बीच रास्ते में दिशा बदलना & अध्याय 9 & \code{smithy} डिस्क पर स्थिति कैसे सँभालता है, कब रुकता है और दायरा बदलने पर आप क्या करें। \\
+  टीम रिपो सेट करना & अध्याय 10 & स्टेज एडेंडा जोड़ना, लोकल मॉडलों पर रूटिंग करना, \code{hook-guard} चालू करना और \code{assay} चलाना। \\
+  अटके हुए रन को ठीक करना & अध्याय 11 & अटकाव (\code{STALL:}), \code{INCONCLUSIVE} प्रमाण और लॉक त्रुटियों के उपाय, तथा सुरक्षित अपग्रेड का तरीका। \\
+  डेस्क पर त्वरित संदर्भ & परिशिष्ट A--C & हर आर्टिफ़ैक्ट पथ, हर CLI फ़्लैग और एक-पृष्ठीय गेट स्वीकृति कार्ड। \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2mm}
+\begin{whybox}[पूरी पुस्तिका के पीछे का एकमात्र नियम]
+Damascus \textbf{SPDD के स्वर्णिम नियम} का पालन करता है: जब वास्तविकता प्रॉम्प्ट से अलग हो जाए, तो कोड बदलने से पहले प्रॉम्प्ट को ठीक करें। इस पुस्तिका में बताया गया हर गेट आपके लिखे इरादे, आपके टेस्ट और आपके कोड को एक-दूसरे से मेल खाने पर मजबूर करता है।
+\end{whybox}
+
+\vspace{2mm}
+\begin{fullwidthblock}
+{\sffamily\bfseries\footnotesize\color{damSteel}एक नज़र में: पाँचों चरण}\par
+\vspace{1mm}
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{@{}L{11mm} L{18mm} L{42mm} L{42mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize चरण} & \textbf{\sffamily\footnotesize नाम} & \textbf{\sffamily\footnotesize आउटपुट फ़ाइल} & \textbf{\sffamily\footnotesize मुख्य सुरक्षा} & \textbf{\sffamily\footnotesize मानव गेट} \\
+  \midrule
+  1 & \code{forge} & \file{.prd/NNN\_slug.md} & अस्पष्ट दायरे को रोकता है & सभी 7 REASONS खंड सत्यापित करें \\
+  2 & \code{anvil} & \file{spec/plan/tasks.md} & उलझे हुए बड़े डिफ़ को रोकता है & टैग और $\leq 400$ पंक्तियों के टास्क जाँचें \\
+  3 & \code{temper} & \file{review.md} & स्पेक की गलतियाँ पहले पकड़ता है & लगातार दो स्वच्छ राउंड (A++) का इंतज़ार करें \\
+  4 & \code{quench} & टेस्ट, कोड, \file{quench-log.md} & एम्बर अवस्था में टेस्ट फ़्रीज़ करता है & छूट और लाइव QA जाँचें \\
+  5 & \code{hone} & \file{code-review.md} & हर सुधार को अलग-अलग सिद्ध करता है & A++ और Finish हैंडऑफ़ पक्का करें \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+\end{fullwidthblock}

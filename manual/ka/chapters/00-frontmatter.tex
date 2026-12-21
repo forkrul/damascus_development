@@ -1,0 +1,143 @@
+% =============================================================================
+% წინათქმა: ყდა / სატიტულო გვერდი + კონვეიერის რუკა + როგორ წავიკითხოთ
+% =============================================================================
+
+\newgeometry{margin=20mm}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{6mm}
+
+  % Top accent line + metadata strip
+  {\sffamily\footnotesize\bfseries\color{damPlanBlue}DAMASCUS\enspace\textbar\enspace სტრუქტურირებულ პრომპტზე დაფუძნებული დეველოპმენტი (SPDD)}%
+  \hfill
+  {\sffamily\footnotesize\color{damSlateMuted}სახელმძღვანელო v0.0.1}
+  \par\vspace{2mm}
+  {\color{damSteel}\hrule height 1.2pt}
+
+  \vspace*{16mm}
+
+  % Main Title
+  {\sffamily\bfseries\fontsize{28}{34}\selectfont\color{damInk}Damascus-ის\\მომხმარებლის\\სახელმძღვანელო\par}
+  \vspace{5mm}
+  {\sffamily\large\color{damSteel}პრაქტიკული გზამკვლევი დეველოპერებისთვის, რომლებიც AI კოდინგ-აგენტებს\\იდეიდან კოდის საბოლოო შერწყმამდე მართავენ\par}
+
+  \vspace{8mm}
+  {\color{damAmber}\rule{42mm}{2pt}}
+  \vspace{12mm}
+
+  % Visual Pipeline Map
+  \begin{center}
+    \includegraphics[width=0.98\textwidth]{assets/pipeline-map.png}
+  \end{center}
+  \vspace{2mm}
+  {\centering\sffamily\scriptsize\color{damSlateMuted}%
+  Damascus-ის ხუთი კარიბჭიანი ეტაპი: \textbf{forge}, \textbf{anvil}, \textbf{temper}, \textbf{quench} და \textbf{hone}, რომლებსაც \textbf{smithy} მართავს.\par}
+
+  \vfill
+
+  % Bottom metadata bar
+  {\color{damRule}\hrule height 0.6pt}
+  \vspace{4mm}
+  \begin{tabularx}{\textwidth}{@{}L{48mm} L{54mm} Y@{}}
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}მიზნობრივი აუდიტორია}\newline
+    {\sffamily\small დეველოპერები, რომლებიც AI აგენტებს მართავენ} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}პრაქტიკული მაგალითი}\newline
+    {\sffamily\small \code{examples/cart-discounts/}} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}საწყისი ვერსია}\newline
+    {\sffamily\small Damascus \code{v0.2.0} (\code{0cf10ee})\newline 2026 წლის დეკემბერი}
+  \end{tabularx}
+  \vspace{2mm}
+\end{titlepage}
+\restoregeometry
+
+% --- კოლოფონი / ამ სახელმძღვანელოს შესახებ -----------------------------------
+\thispagestyle{empty}
+\vspace*{12mm}
+{\sffamily\bfseries\large\color{damInk}ამ სახელმძღვანელოს შესახებ}\par
+\vspace{2mm}
+{\color{damRule}\hrule height 0.6pt}
+\vspace{4mm}
+
+ეს წიგნი გასწავლით, როგორ მართოთ AI კოდინგ-აგენტები Damascus-ის დახმარებით. იგი არ ხსნის, როგორ უნდა შეცვალოთ თავად Damascus — ამას რეპოზიტორიის კონტრიბუტორთა გზამკვლევი (\file{AGENTS.md}) და Sphinx-ის დოკუმენტაცია (\file{docs/}) ეძღვნება.
+
+ეს არის სახელმძღვანელოს ვერსია \code{0.0.1}. ამ გვერდებზე მოცემული ყველა ბრძანება, ფლაგი, არტეფაქტის მისამართი და მაგალითი პირდაპირ აღებულია Damascus \code{v0.2.0}-დან (კომიტი \code{0cf10ee}). პირველ და მეორე ნაწილში გამოყენებული პრაქტიკული მაგალითია \code{001-cart-discount-codes}-ის არტეფაქტების რეალური კვალი, რომელიც \file{examples/cart-discounts/} დირექტორიაშია მოთავსებული.
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}ტიპოგრაფიული აღნიშვნები}\par
+\vspace{2mm}
+\begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small ნიშანი} & \textbf{\sffamily\small მნიშვნელობა} \\
+  \midrule
+  \code{smithy --resume} & ბრძანება ან ფლაგი, რომელსაც ტერმინალში კრეფთ. \\
+  \file{specs/NNN-slug/} & ფაილის ან საქაღალდის მისამართი თქვენს რეპოზიტორიაში. \\
+  \tagP{} \tagLIVE{} \tagHARD{} & ამოცანის ტეგები, რომლებსაც \code{anvil} წერს \file{tasks.md}-ში. \\
+  \textcolor{damPlanBlue}{\faCompass}\enspace ლურჯი ბლოკი & რატომ არსებობს ფაზა და რა შეცდომას ბლოკავს იგი. \\
+  \textcolor{damAmber}{\faClipboardCheck}\enspace ქარვისფერი ბლოკი & ადამიანის საკონტროლო სია \code{y}-ის აკრეფამდე. \\
+  \textcolor{damRed}{\faExclamationTriangle}\enspace წითელი ბლოკი & მუშაობის დაუყოვნებლივ შეჩერების (კრიტიკული) გაფრთხილება ან გავრცელებული ხაფანგი. \\
+  \textcolor{damGreen}{\faCheckCircle}\enspace მწვანე ბლოკი & შეყვანის, შედეგისა და შემდეგი ნაბიჯის ერთწუთიანი მიმოხილვა. \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}რა გჭირდებათ კითხვის დაწყებამდე}\par
+\begin{itemize}
+  \item Git-ის ბრენჩებთან, კომიტებთან და სუბმოდულებთან თავისუფლად მუშაობის გამოცდილება.
+  \item AI კოდინგ-გარსი (harness), მაგალითად Claude Code, Gemini CLI ან OpenCode.
+  \item Git 2.13 ან უფრო ახალი, Bash 3.2 ან უფრო ახალი და Python 3.9 ან უფრო ახალი.
+\end{itemize}
+
+\vfill
+{\sffamily\scriptsize\color{damSlateMuted}%
+Damascus ვრცელდება MIT ლიცენზიით. ჩაშენებული სუბმოდულები (\code{obra/superpowers} \code{v7.0.2} და \code{github/spec-kit} \code{v1.5.0}) ინარჩუნებს თავის საწყის ლიცენზიებს.\par}
+
+\clearpage
+
+% --- როგორ წავიკითხოთ ეს სახელმძღვანელო (1-გვერდიანი გზამკვლევი) -----------
+\chapter*{როგორ წავიკითხოთ ეს სახელმძღვანელო}
+\addcontentsline{toc}{chapter}{როგორ წავიკითხოთ ეს სახელმძღვანელო}
+
+პირველსავე დღეს არ არის საჭირო ამ წიგნის თავიდან ბოლომდე წაკითხვა. ქვემოთ მოცემული ცხრილის მიხედვით პირდაპირ იმ თავებზე გადადით, რომლებიც დღევანდელ ამოცანას შეესაბამება.
+
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{23mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize თქვენი მიზანი} & \textbf{\sffamily\footnotesize წაიკითხეთ} & \textbf{\sffamily\footnotesize რას ისწავლით} \\
+  \midrule
+  Damascus-ს პირველად იყენებთ & თავები 1--3 & რატომ ცდებიან უკონტროლო აგენტები, როგორ დააინსტალიროთ \code{vendor/damascus} და როგორ გადის ერთი ფუნქცია გზას იდეიდან PR-ამდე. \\
+  ფუნქციაზე ახლა მუშაობთ & თავები 4--8 & რას აკეთებს თითოეული ფაზა, რატომ არის მნიშვნელოვანი და რა უნდა გადაამოწმოთ თითოეული კარიბჭის დადასტურებამდე. \\
+  მიმდინარე პროცესის მართვა & თავი 9 & როგორ ინახავს \code{smithy} მდგომარეობას დისკზე, როდის ჩერდება და როგორ იმართება მოცულობის ცვლილებები. \\
+  გუნდის რეპოს გამართვა & თავი 10 & როგორ დაამატოთ ეტაპის დანამატები, გადამისამართოთ ლოკალური მოდელები, ჩართოთ \code{hook-guard} და გაუშვათ \code{assay}. \\
+  გაჭედილი პროცესის აღდგენა & თავი 11 & როგორ მოაგვაროთ გაჭედვა, \code{INCONCLUSIVE} მტკიცებულებები და დაბლოკვის შეცდომები, ან როგორ განაახლოთ Damascus უსაფრთხოდ. \\
+  სწრაფი სამუშაო ცნობარი & დანართები A--C & ყველა არტეფაქტის მისამართი, ყველა CLI ფლაგი და ერთგვერდიანი კარიბჭის დადასტურების ბარათი. \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2mm}
+\begin{whybox}[მთელი წიგნის მთავარი წესი]
+Damascus ეყრდნობა \textbf{SPDD-ის ოქროს წესს}: როცა რეალობა პრომპტს სცდება, კოდის შეცვლამდე შეცვალეთ პრომპტი. ამ სახელმძღვანელოს თითოეული კარიბჭე უზრუნველყოფს, რომ თქვენი წერილობითი ჩანაფიქრი, ტესტები და კოდი ერთსა და იმავეს ამბობდეს.
+\end{whybox}
+
+\vspace{2mm}
+\begin{fullwidthblock}
+{\sffamily\bfseries\footnotesize\color{damSteel}მოკლედ: ხუთი ფაზა}\par
+\vspace{1mm}
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.06}
+\begin{tabularx}{\linewidth}{@{}L{11mm} L{18mm} L{42mm} L{42mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize ეტაპი} & \textbf{\sffamily\footnotesize სახელი} & \textbf{\sffamily\footnotesize შედეგად მიღებული ფაილი} & \textbf{\sffamily\footnotesize მთავარი დაცვა} & \textbf{\sffamily\footnotesize ადამიანის კარიბჭე} \\
+  \midrule
+  1 & \code{forge} & \file{.prd/NNN\_slug.md} & ბლოკავს ბუნდოვან მოცულობას & დაადასტურეთ REASONS-ის 7-ვე ნაწილი \\
+  2 & \code{anvil} & \file{spec/plan/tasks.md} & აჩერებს გადახლართულ diff-ებს & შეამოწმეთ ტეგები და $\leq 400$-ხაზიანი ამოცანები \\
+  3 & \code{temper} & \file{review.md} & სპეციფიკაციის ხარვეზებს ადრე იჭერს & დაელოდეთ ორ სუფთა რაუნდს (A++) \\
+  4 & \code{quench} & ტესტები, კოდი, \file{quench-log.md} & ტესტებს Amber-ზე ყინავს & შეამოწმეთ გამონაკლისები და ცოცხალი QA \\
+  5 & \code{hone} & \file{code-review.md} & ამტკიცებს შესწორებებს იზოლირებულად & დაადასტურეთ A++ და Finish-ზე გადაცემა \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+\end{fullwidthblock}

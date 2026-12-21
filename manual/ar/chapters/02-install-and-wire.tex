@@ -1,0 +1,158 @@
+% =============================================================================
+% الفصل 2 — تثبيت Damascus وربطه بمستودعك
+% =============================================================================
+\chapter{تثبيت \chcode{Damascus} وربطه بمستودعك}
+\label{ch:install-and-wire}
+
+يُوزَّع \en{Damascus} بوصفه وحدةً فرعية في \en{Git} (\en{submodule}) لا حزمةً عامة على مستوى النظام. قيِّده بوسم إصدار (\en{release tag}) داخل \file{vendor/damascus}، ثم شغّل \code{install.sh} لإنشاء روابط رمزية نسبية داخل مجلدات منصّة الوكيل لديك.
+
+\begin{whybox}[لماذا تقيّد الوحدة بوسم إصدار؟]
+تُشكّل ملفات المهارات طريقة تفكير وكيلك وتخطيطه ومراجعته للشيفرة. إذا تتبّعت فرعاً متحرّكاً، فقد يغيّر تعديل خارجي قواعد المراجعة لديك بين ليلة وضحاها. قيِّد الوحدة بوسم مثل \code{v0.2.0} لتكون كل ترقية إيداعاً مقصوداً يمكنك مراجعته والتراجع عنه.
+\end{whybox}
+
+\section{المتطلبات المسبقة}
+
+تحقّق من أربعة متطلبات أساسية قبل إضافة الوحدة الفرعية:
+
+\begin{itemize}
+  \item \textbf{\en{Git 2.13} أو أحدث} لدعم الوحدات الفرعية المتداخلة.
+  \item \textbf{\en{Bash 3.2} أو أحدث} (يعمل \en{Bash} الافتراضي في \en{macOS} مباشرةً).
+  \item \textbf{\en{Python 3.9} أو أحدث} لأدوات سطر الأوامر \code{damascus} (المكتبة القياسية فقط، دون أي تثبيت عبر \code{pip}).
+  \item \textbf{دعم الروابط الرمزية (\en{symlinks})} على نظام الملفات الذي يستضيف مستودعك.
+\end{itemize}
+
+\textbf{ملاحظة لمستخدمي \en{Windows}:} يُنصَح باستخدام \textbf{\en{WSL2}} للحصول على روابط \en{POSIX} أصلية و\en{Bash 3.2+}. خارج \en{WSL2}، فعّل وضع المطوّرين (\en{Developer Mode}) وشغّل \code{git config core.symlinks true} قبل الاستنساخ أو تشغيل \code{install.sh}.
+
+أمّا وكلاء التنفيذ المُضمَّنون في \code{quench}، فيفترض \en{Damascus} لهم مجموعة تقنيات (\en{stack}) تضمّ \en{Python} و\en{pytest} و\en{FastAPI}، إضافةً إلى \en{Playwright} لمهام المتصفح. لكن خط العمل نفسه يعمل مع أي لغة برمجة؛ انظر القسم~\ref{sec:non-python} أدناه لمثال \en{TypeScript + Playwright} ومكافئات \en{Go} و\en{Rust}.
+
+\section{التثبيت في خمسة أوامر}
+
+شغّل هذه الأوامر من جذر مستودعك الخاص، لا من نسخة مستقلة من مستودع \en{Damascus}.
+
+\begin{enumerate}
+  \item أضف \en{Damascus} وحدةً فرعية في \file{vendor/damascus}.
+  \item انتقل إلى وسم الإصدار المُقيَّد \code{v0.2.0}.
+  \item هيّئ الوحدات الفرعية المتداخلة داخل \en{Damascus} (\code{superpowers} و\code{spec-kit}).
+  \item شغّل المثبّت لإنشاء الروابط الرمزية النسبية.
+  \item أضف \file{.gitmodules} و\file{vendor/damascus} إلى منطقة التجهيز ثم أودِعهما في \en{Git}.
+\end{enumerate}
+
+\begin{terminal}[title={تثبيت Damascus v0.2.0 في مستودع مستهلِك}]
+git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
+git -C vendor/damascus checkout v0.2.0
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
+\end{terminal}
+
+\mgnote{يستخدم الأمر الثالث \code{git -C vendor/damascus} لأن تشغيل \code{git submodule update} العادي من جذر المستودع يعيد المؤشّر إلى الإيداع القديم (راجع القسم~\ref{sec:upgrading}).}
+
+احرص دائماً على إيداع مجلدات الروابط الرمزية التي يشاركها فريقك (مثل \file{.claude/}) في \en{Git}. وبما أن كل رابط ينشئه \code{install.sh} نسبي، تعمل الروابط المودَعة بسلاسة في نسخة كل زميل دون مسارات مطلقة مضمَّنة تشير إلى المجلد المنزلي.
+
+\section{الربط متعدّد المنصّات وفحوص السلامة}
+
+يربط \code{install.sh} المهارات والوكلاء افتراضياً داخل \file{.claude/}. وإذا كان أيٌّ من \file{.agents/} أو \file{.gemini/} موجوداً مسبقاً في مستودعك، فإنه يملأه أيضاً. استخدم الخيارات لمعاينة الروابط أو توسيعها أو فحصها أو إزالتها:
+
+\begin{table}[H]
+  \centering
+  \caption{خيارات \code{install.sh} الشائعة للإعداد والصيانة.}
+  \label{tab:install-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small الخيار} & \textbf{\sffamily\small الوظيفة} \\
+    \midrule
+    \code{--dry-run} & يطبع كل تغيير مخطّط للروابط الرمزية دون تعديل أي شيء على القرص. \\
+    \code{--all-harnesses} & ينشئ ويملأ \file{.agents/} و\file{.gemini/} إضافةً إلى \file{.claude/}. \\
+    \code{--verify} & يفحص سلامة الروابط عبر المنصّات النشطة؛ ويخرج بالرمز \code{1} إن احتاجت إلى إصلاح. \\
+    \code{--uninstall} & يزيل فقط الروابط الرمزية التي تُشير إلى \file{vendor/damascus}. \\
+    \code{--print-root} & يطبع المسار المرجعي (\en{canonical}) لنسخة \en{Damascus} ويخرج. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[لا تعدّل أي ملف داخل \file{vendor/damascus/} أبداً]
+هذا المجلد ملكٌ لـ \en{Damascus} وحده. التعديلات المحلية تكسر الترقيات النظيفة وتُفشل فحوص التحقق. ضع قواعد مشروعك الخاصة في \file{.damascus/addenda/<stage>.md}، والدروس المستفادة في \file{.damascus/experience.md} بدلاً من ذلك (الفصل~\ref{ch:customizing}).
+\end{warnbox}
+
+يتعقّب المثبّت ملكية الروابط بأمان. فإذا كان هناك ملف بالاسم نفسه عند المسار المستهدف، يتحقّق \code{install.sh} من مالكه؛ وإذا لم يكن يشير إلى داخل \file{vendor/damascus}، يتركه دون مساس ويخرج برمز غير صفري.
+
+\section{كيف يعمل \code{damascus <cmd>}}
+
+ستصادف أوامر مثل \code{damascus test-lock} أو \code{damascus revert-proof} في أرجاء هذا الكتاب. لا يثبّت \en{Damascus} ملفاً تنفيذياً عاماً في \code{PATH} لديك. داخل أي مستودع مستهلِك، يعني \code{damascus <cmd>} دائماً:
+
+\begin{terminal}[title={تشغيل بوابة CLI من جذر مستودعك}]
+./vendor/damascus/install.sh <cmd> [flags...]
+
+# Example: check which local models and CLIs agent-run can reach
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+أمّا داخل مستودع \en{Damascus} نفسه، فالأمر هو \code{./install.sh <cmd>}. وكل سكربت مساعد مكتوب بالمكتبة القياسية فقط في \en{Python 3.9+} ويقبل الخيار \code{--help}.
+
+\section{استخدام \en{Damascus} مع لغات غير \en{Python}}
+\label{sec:non-python}
+
+خط العمل وكل بوابات \code{damascus} مستقلة عن لغة البرمجة. أمّا قوالب الوكلاء الافتراضية في \code{quench} فهي وحدها التي تستهدف \en{Python} و\en{FastAPI}. مع أي مجموعة تقنيات أخرى، أبقِ \file{vendor/damascus/} دون تعديل وعرِّف فحوصك في\newline \file{.damascus/addenda/quench.md}:
+
+\begin{terminal}[title={مثال .damascus/addenda/quench.md لمجموعة TypeScript + Playwright}]
+# Quench gates (TypeScript / Next.js stack)
+- Dispatch general test-writer and implementer subagents under the
+  red-amber-green contract (tests frozen at Amber via test-lock).
+- Static typecheck: `npx tsc --noEmit`
+- Unit / integration tests: `npm test` (run 3x random order at green)
+- `[UX]` browser tasks: `npx playwright test` (Chromium + Firefox)
+- Scoped mutation gate: `npx stryker run --mutate <changed-files>`
+\end{terminal}
+
+تستخدم فرق \en{Go} أداتي \code{go test -race} و\code{golangci-lint}، بينما تستخدم فرق \en{Rust} أدوات \code{cargo test} و\code{cargo clippy} و\code{cargo-mutants}.
+
+\section{أضف كتلة توجيه إلى \file{AGENTS.md}}
+
+يحتاج الوكلاء إلى كتلة قصيرة تخبرهم متى يدخلون خط العمل. أضف هذه الأسطر الأربعة إلى ملف \file{AGENTS.md} في مستودعك (وأضِف \code{@AGENTS.md} داخل \file{CLAUDE.md} إن كنت تستخدم \en{Claude Code}):
+
+\begin{terminal}[title={كتلة التوجيه الموصى بها في ملف AGENTS.md}]
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
+\end{terminal}
+
+تُغني تلك الكتلة القصيرة الوكيلَ عن التخمين في ما إذا كان الطلب يستحق وثيقة \en{PRD} أم تعديلاً مباشراً.
+
+\section{ما الذي يُربَط: سياسة \en{Superpowers}}
+
+يُضمِّن \en{Damascus} حزمة \code{obra/superpowers} عند الإصدار \code{v7.0.2} للانضباط الهندسي العام. وليست كل مهارة من المصدر الأصلي آمنةً للربط إلى جانب \en{Damascus}، لأن عدداً منها يتقاطع مع إحدى مراحل خط العمل أو يحرف طلبات «لنَبْنِ \en{X}» عن مسارها.
+
+يشرح الجدول~\ref{tab:superpowers-policy} فئات السياسة الثلاث بلغة واضحة.
+
+\begin{table}[H]
+  \centering
+  \caption{كيف يتعامل \en{Damascus} مع مهارات \code{obra/superpowers} القادمة من المصدر.}
+  \label{tab:superpowers-policy}
+  \begin{tabularx}{\linewidth}{@{}L{23mm} L{48mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small الفئة} & \textbf{\sffamily\small المهارات} & \textbf{\sffamily\small السبب} \\
+    \midrule
+    \textbf{\en{DENY}} (7)\newline\emph{غير مربوطة} &
+    \code{brainstorming} و\code{writing-plans} و\code{executing-plans} و\code{requesting-code-review} و\code{using-superpowers} و\code{subagent-driven-development} و\code{diagnosing-superpowers} &
+    تتداخل مع إحدى مراحل \en{Damascus} أو تُحوِّل سير العمل إلى مهارة متداخلة. استخدم \code{forge} و\code{anvil} و\code{quench} و\code{hone} و\code{smithy} بدلاً منها. \\
+    \textbf{\en{CONDITIONAL}} (1)\newline\emph{مربوطة} &
+    \code{test-driven-development} &
+    مربوطة لعادات \en{TDD} العامة، لكنّ \code{quench} تستبدل بدورة أحمر--أخضر دورةَ أحمر--كهرماني--أخضر مع تجميد الاختبارات. \\
+    \textbf{\en{KEEP}} (7)\newline\emph{مربوطة كما هي} &
+    \code{systematic-debugging} و\code{dispatching-parallel-agents} و\code{verification-before-completion} و\code{receiving-code-review} و\code{finishing-a-development-branch} و\code{using-git-worktrees} و\code{writing-skills} &
+    تُكمِّل خط العمل بسلاسة دون أن تنافس بواباته. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{يطابق نظام \en{CI} في \en{Damascus} كل مهارة قادمة من المصدر مع هذا الجدول؛ فلا يمكن لأي مهارة \en{superpowers} جديدة أن تتسلّل دون مراجعة عند رفع الإصدار.}
+
+\begin{summarybox}[ملخّص الفصل 2]
+\begin{itemize}
+  \item قيِّد \file{vendor/damascus} بوسم إصدار (\code{v0.2.0}) وهيّئ الوحدات الفرعية المتداخلة داخله.
+  \item شغّل \code{./vendor/damascus/install.sh} (ثم \code{--verify} لتدقيق سلامة الروابط).
+  \item أضف كتلةَ التوجيه ذات الأسطر الأربعة إلى \file{AGENTS.md} ليستدعي الوكلاء \code{smithy} تلقائياً.
+  \item احتفظ بقواعدك الخاصة داخل \file{.damascus/}، ولا تعدّل \file{vendor/damascus/} أبداً.
+\end{itemize}
+\end{summarybox}

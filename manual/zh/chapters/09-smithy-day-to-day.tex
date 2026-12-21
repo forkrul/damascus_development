@@ -1,0 +1,110 @@
+% =============================================================================
+% 第 9 章 — 日常使用 smithy 推进流水线
+% =============================================================================
+\chapter{日常使用 \chcode{smithy} 推进流水线}
+\label{ch:smithy}
+
+\code{smithy}（别名 \code{/spdd-pipeline}）是这条流水线的无状态调度器。它在会话之间不保留任何记忆。每次运行，它都会读取 \file{.prd/} 和 \file{specs/NNN-<slug>/}，判断下一步该走哪个阶段，执行该阶段，然后停在门禁处等你拍板。
+
+\section{磁盘驱动的状态机}
+
+图~\ref{fig:smithy-state} 展示了 \code{smithy} 如何完全依靠磁盘文件决定下一步动作。这意味着哪怕你手动改了某个文件、关掉终端，甚至换了一台电脑，\code{smithy --resume} 依然能精准接回现场。
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=6mm and 5.5mm]
+    % 第 1 行：五大门禁阶段
+    \node[damBox, minimum width=22mm, minimum height=10mm] (s0) {无 PRD\\{\tiny \file{.prd/NNN\_*.md}}};
+    \node[damBlueBox, right=5.5mm of s0, minimum width=21mm, minimum height=10mm] (s1) {\textbf{forge}\\{\tiny 7 个章节齐全？}};
+    \node[damBlueBox, right=5.5mm of s1, minimum width=21mm, minimum height=10mm] (s2) {\textbf{anvil}\\{\tiny 三件套齐全？}};
+    \node[damAmberBox, right=5.5mm of s2, minimum width=22mm, minimum height=10mm] (s3) {\textbf{temper}\\{\tiny 达成 A++？}};
+    \node[damAmberBox, right=5.5mm of s3, minimum width=23mm, minimum height=10mm] (s4) {\textbf{quench}\\{\tiny 全部绿灯？}};
+    \node[damGreenBox, right=7mm of s4, minimum width=22mm, minimum height=10mm] (s5) {\textbf{hone}\\{\tiny 达成 A++？}};
+
+    % 第 2 行：A++ 后的 Finish 与 PR 交接（留足垂直间距）
+    \node[damGreenBox, below=8mm of s5, minimum width=22mm, minimum height=9.5mm] (fin) {\textbf{Finish}\\{\tiny \code{FINISH:} 行}};
+    \node[damStage, left=10mm of fin, fill=damTableAlt, draw=damSteel, minimum width=28mm, minimum height=9.5mm] (pr) {PR 交接\\{\tiny finishing-a-branch}};
+
+    \draw[damArr] (s0) -- (s1);
+    \draw[damArr] (s1) -- node[above=1pt, font=\sffamily\tiny] {门禁} (s2);
+    \draw[damArr] (s2) -- node[above=1pt, font=\sffamily\tiny] {门禁} (s3);
+    \draw[damArr] (s3) -- node[above=1pt, font=\sffamily\tiny] {门禁} (s4);
+    \draw[damArr] (s4) -- node[above=1.5pt, font=\sffamily\fontsize{4.5}{5}\selectfont] {门禁*} (s5);
+    \draw[damArr] (s5) -- node[right=2pt, font=\sffamily\tiny] {门禁} (fin);
+    \draw[damGreenArr] (fin) -- (pr);
+
+    % 第 3 行：六处必停点横幅（置于第 2 行下方，绝不遮挡）
+    \coordinate (haltsMid) at ($(s0.west |- pr.south)!0.5!(s5.east |- pr.south) + (0,-7mm)$);
+    \node[damBox, anchor=north, text width=154mm, align=left, inner sep=4.5pt,
+      font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts) at (haltsMid)
+      {\textbf{\color{damAmber}六处必停点：}（1）阶段退出（*开启 \code{--auto-after-temper} 时仅跳过 \code{quench} 干净完成后的暂停）\enspace\textbullet\enspace （2）达到轮次上限（\code{temper} 5 轮，\code{hone} 3 轮）\enspace\textbullet\enspace （3）中途变更需求范围 \enspace\textbullet\enspace （4）发现规格歧义 \enspace\textbullet\enspace （5）漂移检测器告警 \enspace\textbullet\enspace （6）连续 3 次相同失败触发 \code{STALL:} 熔断器};
+  \end{tikzpicture}%
+  }
+  \caption{\code{smithy} 的无状态决策图。每次状态转换都只读取磁盘上的产物；\code{STALL:} 会在连续三次完全相同的失败后截停死循环。}
+  \label{fig:smithy-state}
+  \end{fullwidthblock}
+\end{figure}
+
+判断 \code{quench} 是否完工有一个容易忽略的细节：\code{smithy} 会\emph{同时}检查 \file{tasks.md} 的复选框是否全部勾选，以及 \file{quench-log.md} 中是否每项任务都有对应的绿灯记录。至于 Finish 收尾是否已经跑完，则看 \file{smithy-log.md} 末尾有没有 \code{FINISH:} 行。
+
+\section{六处必须停下来的时刻}
+
+在门禁之间，\code{smithy} 会一口气往前跑，只在以下六个时刻停下来找你：
+
+\begin{enumerate}
+  \item \textbf{阶段退出：}启动下一阶段前询问你（除非启用了 \code{--auto-after-temper}，且 \code{quench} 刚刚干净完成）。
+  \item \textbf{达到轮次上限：}\code{temper} 跑满 5 轮或 \code{hone} 跑满 3 轮时直接停下，绝不自动重试。
+  \item \textbf{实现中途改范围：}你在 \code{quench} 跑到一半时说“顺便把 X 也加上”，它会立刻停下。
+  \item \textbf{发现规格歧义：}先停下来改 \file{spec.md}/\file{tasks.md}，再动测试或代码。
+  \item \textbf{漂移检测器告警：}当预提交钩子提示 \file{src/**} 有改动但 \file{specs/**} 没同步时停下。
+  \item \textbf{停滞熔断器（事不过三）：}连续三次出现完全相同的失败时，记录 \code{STALL: <stage> <reason>} 并向你求助。
+\end{enumerate}
+
+\section{常用参数与安全逃生口}
+
+\code{smithy} 每次只推进一个功能（\code{NNN}）。需要续跑、跳步或留痕审计时，使用以下参数：
+
+\begin{table}[H]
+  \centering
+  \caption{\code{smithy} 参数及其写入 \file{smithy-log.md} 的日志格式。}
+  \label{tab:smithy-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{40mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 参数} & \textbf{\sffamily\small 作用} & \textbf{\sffamily\small 日志记录} \\
+    \midrule
+    \code{--resume} & 读取磁盘状态，从当前阶段接着往下跑。 & \code{RESUME: detected stage=<x>} \\
+    \code{--start-from <stage>} & 从指定阶段起步，把之前的阶段视为已完成。 & \code{OVERRIDE: started from <stage>} \\
+    \code{--skip <stage>} & 跳过某一阶段，并显式记下 QA 缺口。 & \code{BYPASS: <stage> skipped ...} \\
+    \code{--auto-after-temper} & 在 \code{temper} A++ 签核后，无人值守跑完 \code{quench} $\to$ \code{hone}。 & \code{AUTO: auto-after-temper enabled ...} \\
+    \code{--dry-run} & 仅打印执行计划，不改动任何文件。 & \emph{（无）} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[只在锁定 A++ 后使用 \code{--auto-after-temper}]
+\code{--auto-after-temper} 仅仅省去 \code{quench} 干净完成后、\code{hone} 开始前的那一次人工暂停。它绝不会跳过 \code{forge}、\code{anvil} 的门禁，也不会跳过 \code{temper} 的 A++ 签核。第 2--6 处必停点（包括 \code{STALL:}）依然有效。
+\end{warnbox}
+
+\section{中途小改需求：SCR-NNN 与 M0 Micro-Temper}
+
+实际写代码时，难免在 \code{quench} 或 \code{hone} 途中冒出一些需要澄清的小问题。没必要为了一句话的补充重启一整套 3 轮 \code{temper}——Damascus 提供了名为 \textbf{M0 Micro-Temper} 的轻量通道：
+
+\begin{enumerate}
+  \item 在 \file{spec.md} 底部追加一条\textbf{规格变更记录（\code{SCR-NNN}）}，写明 \code{Trigger}（起因）、\code{Changed FR/SC/Task}（受影响条目）与 \code{Blast Radius}（影响范围）。
+  \item 针对 \code{SCR-NNN} 及其波及的 FR/任务，只跑 1 轮小范围 \code{temper}。
+  \item 若三名审查员均未报出 \code{BLOCKING}，批准该 \code{SCR-NNN} 并恢复原流程。
+  \item 若有任何一名审查员报出 \code{BLOCKING}（或核心架构发生变化），则转入完整 \code{temper} 循环。
+\end{enumerate}
+
+\mgnote{\file{smithy-log.md} 是只追加写入的。任何 \code{BYPASS:}、\code{OVERRIDE:} 或 \code{STALL:} 都会永远留在轨迹里，让队友一眼看清哪里走了捷径。}
+
+\begin{summarybox}[第 9 章要点]
+\begin{itemize}
+  \item \code{smithy} 只认磁盘状态；\code{smithy --resume} 轻松跨越崩溃与重启。
+  \item 它严格遵守六处必停点，包括连续 3 次失败的 \code{STALL:} 熔断器。
+  \item 要跳过阶段请用 \code{--skip} 显式留痕，不要偷偷绕路。
+  \item 中途微调规格时，用 \code{SCR-NNN} 加 1 轮 M0 Micro-Temper 收敛。
+\end{itemize}
+\end{summarybox}

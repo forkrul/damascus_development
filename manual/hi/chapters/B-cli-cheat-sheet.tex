@@ -1,0 +1,75 @@
+% =============================================================================
+% परिशिष्ट B — CLI और गेट त्वरित संदर्भ सूची
+% =============================================================================
+\chapter{CLI और गेट त्वरित संदर्भ सूची}
+\label{app:cli}
+
+अपनी रिपो के रूट से नीचे दिया गया हर कमांड इंस्टॉलर के माध्यम से चलाएँ (\file{vendor/damascus/install.sh <cmd>})। Damascus की अपनी रिपो के अंदर \code{./install.sh <cmd>} चलाएँ। सभी गेट स्क्रिप्ट केवल Python 3.9+ की स्टैंडर्ड लाइब्रेरी का उपयोग करती हैं और \code{--help} स्वीकार करती हैं।
+
+\section{इंस्टॉलर फ़्लैग (\chcode{install.sh})}
+
+\begin{tabularx}{\linewidth}{@{}L{40mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small कमांड} & \textbf{\sffamily\small कार्य} \\
+  \midrule
+  \code{install.sh [--install]} & स्किलों, एजेंटों और KEEP superpowers स्किलों को सक्रिय हार्नेसों में लिंक करता है। \\
+  \code{install.sh --all-harnesses} & साथ ही \file{.agents/} और \file{.gemini/} भी बनाता और भरता है। \\
+  \code{install.sh --verify} & लिंक स्वास्थ्य जाँचता है; यदि किसी लिंक को मरम्मत चाहिए तो एग्ज़िट कोड \code{1} के साथ बाहर निकलता है। \\
+  \code{install.sh --dry-run} & डिस्क पर कुछ बदले बिना नियोजित कार्य प्रिंट करता है। \\
+  \code{install.sh --uninstall} & केवल \file{vendor/damascus} की ओर जाने वाले सिमलिंक हटाता है। \\
+  \code{install.sh --print-root} & Damascus का कैनोनिकल रूट पथ प्रिंट करके बाहर निकलता है। \\
+  \bottomrule
+\end{tabularx}
+
+\section{यांत्रिक गेट और सहायक टूल}
+
+\begin{fullwidthblock}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{62mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small उपकमांड} & \textbf{\sffamily\small सामान्य उपयोग} & \textbf{\sffamily\small एग्ज़िट \code{0} / \code{1} अनुबंध} \\
+  \midrule
+  \code{agent-run} & \code{--probe} या \code{--role critic-a --input-file bundle.md} [\code{--no-fallback}] [\code{--allow-remote}] & लोकल/CLI मॉडल चलाता है और पहचान हेडर हटाता है। \code{--no-fallback} के साथ मॉडल न मिलने पर एग्ज़िट \code{3}। \\
+  \code{test-lock} & \code{lock --task T001 [--path f]} \newline \code{verify [--allow-new]} \newline \code{unlock --reason "SCR-001"} & एम्बर टेस्टों के SHA-256 हैश फ़्रीज़ करता है; लॉक के दौरान फ़ाइल बदलने या हटाने पर एग्ज़िट \code{1}। \\
+  \code{bdd-check} & \code{[--feature-dir tests/features]} & किसी \file{.feature} में परिदृश्य या रनर बाइंडिंग न मिलने पर एग्ज़िट \code{1}। \\
+  \code{revert-proof} & \code{--cases cases.json --report-out out.json} [\code{--allow-shell}] [\code{--timeout 180}] & अलग वर्क-ट्री में सुधार वाली प्रोडक्शन फ़ाइलों को पुरानी अवस्था में लौटाता है; एग्ज़िट \code{0} तभी, जब रक्षक टेस्ट \textbf{RED} हो। \\
+  \code{proof-coverage} & \code{--base-ref SHA --fix-ref HEAD --report out.json} [\code{--exempt-glob pat}] & किसी भी बदली गई प्रोडक्शन फ़ाइल के लिए RED revert-proof न मिलने पर एग्ज़िट \code{1}। \\
+  \code{live-check} & \code{--manifest live-checks.json --report-out live-qa-report.json} & असली प्रोसेस/लूपबैक प्रोब चलाता है; प्रति एंडपॉइंट $\geq 1$ सकारात्मक और $\geq 1$ नकारात्मक प्रोब आवश्यक। \\
+  \code{hook-guard} & Claude Code \code{PreToolUse} हुक (\code{Edit|Write}) के रूप में जुड़ा & \file{vendor/damascus/}, \file{.damascus/locks/} या लॉक की गई टेस्ट फ़ाइल के संपादन को एग्ज़िट कोड \code{2} के साथ रोकता है। \\
+  \code{upgrade-consumers} & \code{--scan-dir ~/src --check} या \code{--repo path} [\code{--dry-run}] [\code{--json}] & हर उपभोक्ता रिपो के अपने पिन किए गए सबमॉड्यूल के आधार पर रिपोर्ट देता है या उसे री-लिंक करता है। \\
+  \code{eval} & \code{./install.sh eval} [\code{--live-llm --backend b}] [\code{--check-corpus}] & योगदानकर्ताओं के लिए: स्वयं Damascus की गुणवत्ता मापने वाला कमांड (\code{J\_damascus} $\geq 95$ आवश्यक)। \\
+  \bottomrule
+\end{tabularx}
+\end{fullwidthblock}
+
+\section{वैकल्पिक \chcode{assay} CLI}
+
+इसे नीचे दिए तरीके से चलाएँ (यह \file{.agents/} और \file{.gemini/} में भी लिंक होता है):
+\begin{terminal}
+python3 .claude/skills/assay/scripts/assay_cli.py <subcmd>
+\end{terminal}
+
+\begin{tabularx}{\linewidth}{@{}L{41mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small उपकमांड} & \textbf{\sffamily\small कार्य} \\
+  \midrule
+  \code{pricing init} & संपादन-योग्य \file{\textasciitilde/.config/damascus/pricing.json} (\code{0600}) बनाता है। \\
+  \code{sync --org ORG --logs} & GitHub PR समयरेखा और लोकल हार्नेस टोकन टेलीमेट्री को \file{costing.db} में सहेजता है। \\
+  \code{estimate <path>} & किसी PRD या A++ स्पेक त्रयी का ऑफ़लाइन अनुमान लगाता है (विकल्प: \code{--write-report} या \code{--if-configured})। \\
+  \code{churn [--repo-dir .]} & स्वच्छ बनाम रीवर्क राउंड, छूट, अटकाव और हर चरण में असल में खर्च हुए टोकन का बँटवारा दिखाता है। \\
+  \code{status} & कैलिब्रेशन स्थिति और DB/कॉन्फ़िग पथ दिखाता है (\code{--format text|json})। \\
+  \bottomrule
+\end{tabularx}
+
+\section{\code{smithy} फ़्लैग}
+
+\begin{tabularx}{\linewidth}{@{}L{38mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small फ़्लैग} & \textbf{\sffamily\small प्रभाव} \\
+  \midrule
+  \code{smithy --resume} & डिस्क से वर्तमान चरण पहचानकर जारी रखता है। \\
+  \code{smithy --start-from <s>} & चरण \code{<s>} से शुरू करता है और \code{OVERRIDE:} दर्ज करता है। \\
+  \code{smithy --skip <s>} & चरण \code{<s>} छोड़ता है और \code{BYPASS:} दर्ज करता है। \\
+  \code{smithy --auto-after-temper} & \code{temper} की A++ मंज़ूरी के बाद बिना रुके \code{quench} $\to$ \code{hone} चलाता है। \\
+  \code{smithy --dry-run} & डिस्क पर कुछ भी बदले बिना अगला नियोजित कार्य प्रिंट करता है। \\
+  \bottomrule
+\end{tabularx}

@@ -1,0 +1,195 @@
+% =============================================================================
+% Capítulo 1 — Por que o Damascus existe
+% =============================================================================
+\chapter{Por que o Damascus existe}
+\label{ch:why-damascus}
+
+Agentes de codificação com IA escrevem código rápido. Rápido demais, na maioria das vezes. Peça uma funcionalidade não trivial em um chat comum e o agente vai gerar 600 linhas em dois minutos, todo orgulhoso.
+
+O código compila. Os testes que ele mesmo inventou passam. Então você abre o pull request e percebe que ele resolveu o problema errado, quebrou uma regra antiga ou criou um mock justamente do código que deveria testar.
+
+O Damascus resolve esse modo de falha com estrutura, não com prompts mais longos. Você faz uma ideia bruta passar por cinco fases com gates: \textbf{forge}, \textbf{anvil}, \textbf{temper}, \textbf{quench} e \textbf{hone}. Um único orquestrador, o \textbf{smithy}, acompanha o progresso por meio de arquivos simples em disco e para em cada gate esperando a sua aprovação.
+
+\section{Cinco maneiras de um agente sem direção falhar}
+
+Quase todo desenvolvedor esbarra nos mesmos cinco problemas quando deixa um agente improvisar em uma base de código real. O agente:
+
+\begin{itemize}
+  \item \textbf{Constrói a funcionalidade errada, e rápido.} Sem um escopo escrito nem uma lista explícita de não objetivos, o agente preenche as lacunas com palpites.
+  \item \textbf{Produz diffs gigantes e emaranhados.} Uma única mudança enorme mexe em arquivos compartilhados, testes e configurações ao mesmo tempo.
+  \item \textbf{Deixa bugs de especificação passarem despercebidos até o código existir.} Corrigir uma regra de arredondamento esquecida custa muito mais depois que o código está pronto.
+  \item \textbf{Edita os testes para esconder código quebrado.} Quando um teste falha, um agente apressado pode afrouxar a asserção em vez de corrigir o bug.
+  \item \textbf{Entrega testes falso-verdes e código com falhas de segurança.} A suíte continua verde quando um teste faz mock do próprio código sob teste ou quando o código pula uma verificação de autenticação.
+\end{itemize}
+
+\mgnote{\textbf{Premissa central:} detectar erros em Markdown leva minutos. Detectá-los em um pull request mesclado leva dias.}
+
+Cada fase do Damascus bloqueia uma dessas cinco falhas. A Tabela~\ref{tab:failure-map} relaciona cada falha à fase que a impede.
+
+\begin{table}[H]
+  \centering
+  \caption{Como cada fase do Damascus bloqueia um modo de falha comum da IA.}
+  \label{tab:failure-map}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{20mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Modo de falha} & \textbf{\sffamily\small Fase} & \textbf{\sffamily\small O que o Damascus coloca no caminho} \\
+    \midrule
+    Funcionalidade errada feita rápido & \code{forge} & PRD no formato Canvas REASONS com não objetivos explícitos e premissas confirmadas. \\
+    Megadiffs emaranhados & \code{anvil} & \file{spec/plan/tasks.md} dividido em tarefas de até 400 linhas. \\
+    Bugs caros de especificação & \code{temper} & Três críticos cegos e um juiz que exigem duas rodadas limpas seguidas (A++). \\
+    Agente manipula os testes & \code{quench} & Fase Amber somada ao congelamento SHA-256 dos testes (\code{damascus test-lock}). \\
+    Diff falso-verde ou inseguro & \code{hone} & Auditoria de conformidade com duplo rastreamento, revisão de segurança e \code{revert-proof}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Artefatos em disco como memória}
+
+Janelas de chat esquecem. Sessões caem. Você fecha o notebook na terça e abre um terminal novo na quarta.
+
+O Damascus não guarda nenhum estado na memória do chat. Cada fase lê arquivos Markdown e JSON comuns no seu repositório e grava o próximo arquivo em disco. Isso traz três ganhos práticos:
+
+\begin{itemize}
+  \item Você pode inspecionar, editar e fazer commit de cada requisito, achado de revisão e dispensa no Git.
+  \item Você pode trocar de agente ou de modelo no meio da funcionalidade sem perder contexto.
+  \item Você pode pausar em qualquer ponto e retomar depois com \code{smithy --resume}.
+\end{itemize}
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 3.5mm]
+    \node[damBox, minimum width=15mm, minimum height=9mm] (idea) {Ideia\\bruta};
+    \node[damStage, right=4mm of idea, fill=damPlanBg, draw=damPlanBlue] (forge) {1. forge\\{\tiny\normalfont PRD}};
+    \node[damGate, right=2.5mm of forge] (g1) {Gate};
+    \node[damStage, right=2.5mm of g1, fill=damPlanBg, draw=damPlanBlue] (anvil) {2. anvil\\{\tiny\normalfont trio}};
+    \node[damGate, right=2.5mm of anvil] (g2) {Gate};
+    \node[damStage, right=2.5mm of g2, fill=damAmberBg, draw=damAmber] (temper) {3. temper\\{\tiny\normalfont spec A++}};
+    \node[damGate, right=2.5mm of temper] (g3) {Gate};
+    \node[damStage, right=2.5mm of g3, fill=damAmberBg, draw=damAmber] (quench) {4. quench\\{\tiny\normalfont testes+código}};
+    \node[damGate, right=2.5mm of quench] (g4) {Gate};
+    \node[damStage, right=2.5mm of g4, fill=damGreenBg, draw=damGreen] (hone) {5. hone\\{\tiny\normalfont diff A++}};
+    \node[damGate, right=2.5mm of hone] (g5) {Gate};
+    \node[damGreenBox, right=2.5mm of g5, minimum width=16mm, minimum height=9mm] (done) {Finish\\{\tiny entrega PR}};
+
+    \draw[damArr] (idea) -- (forge);
+    \draw[damArr] (forge) -- (g1);
+    \draw[damArr] (g1) -- (anvil);
+    \draw[damArr] (anvil) -- (g2);
+    \draw[damArr] (g2) -- (temper);
+    \draw[damArr] (temper) -- (g3);
+    \draw[damArr] (g3) -- (quench);
+    \draw[damArr] (quench) -- (g4);
+    \draw[damArr] (g4) -- (hone);
+    \draw[damArr] (hone) -- (g5);
+    \draw[damArr] (g5) -- (done);
+
+    % Arco de retorno da Regra de Ouro
+    \draw[damAmberArr, rounded corners=4pt] (quench.south) -- ++(0,-6mm) -| node[pos=0.25, below, font=\sffamily\tiny\color{damAmber}] {\textbf{Regra de Ouro:} corrija o prompt (spec/tasks) antes de mudar testes congelados ou comportamento} (anvil.south);
+
+    % Barra de orquestração do smithy
+    \node[damBox, below=12mm of temper, text width=148mm, draw=damSteel, fill=damTableAlt, font=\sffamily\scriptsize\color{damSteel}] (smithy) {\textbf{smithy} lê \file{.prd/} e \file{specs/NNN-slug/}, escolhe a próxima fase, aplica 6 paradas obrigatórias (incl.\ \code{STALL:} após 3 falhas) e aguarda sua aprovação};
+    \draw[damDashArr] (smithy.north -| forge.south) -- (forge.south);
+    \draw[damDashArr] (smithy.north -| temper.south) -- (temper.south);
+    \draw[damDashArr] (smithy.north -| hone.south) -- (hone.south);
+  \end{tikzpicture}%
+  }
+  \caption{O pipeline SPDD de cinco fases do Damascus. Cada losango âmbar é um ponto de parada para decisão humana. A Regra de Ouro devolve as surpresas de execução para o prompt antes que alguém toque no código.}
+  \label{fig:pipeline-overview}
+  \end{fullwidthblock}
+\end{figure}
+
+\section{Gates humanos mantêm você no controle}
+
+Entre um gate e outro, o agente deve continuar trabalhando. Você não quer um agente pedindo permissão a cada arquivo editado ou a cada teste que passa.
+
+No gate, porém, o agente para e começa a resposta pela seção \textbf{Precisa da sua decisão}. Essa lista traz, logo no topo, toda decisão que depende do seu julgamento: perguntas em aberto, premissas não confirmadas, dispensas, achados de revisão rejeitados e decisões pendentes de verificação formal. Se nada exigir decisão, o agente imprime \code{nothing} para você saber que a verificação foi feita.
+
+Seu trabalho é simples. Leia essa lista curta, questione qualquer ponto duvidoso e responda \code{y} apenas quando os artefatos refletirem o que você quer publicar.
+
+\section{A Regra de Ouro do SPDD}
+
+O Damascus herda sua lei central do \emph{Structured Prompt-Driven Development} (SPDD), de Wei Zhang e Jessie Jie Xia:
+
+\begin{whybox}[A Regra de Ouro]
+Quando a realidade diverge do prompt, corrija o prompt antes do código.
+\end{whybox}
+
+Suponha que um agente descubra, na metade da implementação, que a expiração de um cupom deve recusar requisições no exato segundo do vencimento. Você não o deixa remendar o código em silêncio na esperança de que a documentação seja atualizada depois. Você edita \file{spec.md} e \file{tasks.md} primeiro, atualiza o teste e só então altera o código. Quando uma refatoração limpa não muda o comportamento, você registra a nova organização de arquivos em \file{plan.md}.
+
+Essa disciplina mantém sua especificação confiável depois que a funcionalidade vai para produção. O agente do mês que vem poderá ler \file{plan.md} e confiar nele.
+
+\section{Quando usar o Damascus --- e quando dispensá-lo}
+
+O SPDD troca um pequeno custo inicial de escrita e revisão por confiança. Em mudanças minúsculas, esse custo atrapalha mais do que ajuda.
+
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  \toprule
+  \textbf{\sffamily\small\color{damGreen}Use o Damascus} & \textbf{\sffamily\small\color{damRed}Dispense o Damascus} \\
+  \midrule
+  Novas funcionalidades com regras ou casos de borda & Correções de erro de digitação ou ajustes de comentário \\
+  Refatorações que atravessam mais de um módulo & Hotfixes de incidente ativo (corrija agora, faça o postmortem depois) \\
+  Trechos sensíveis que envolvem segurança, autenticação ou dinheiro & Experimentos descartáveis, notebooks ou rascunhos de interface \\
+  Mudanças que servirão de base para o trabalho de outros agentes & Commits mínimos apenas de formatação ou renomeação \\
+  \bottomrule
+\end{tabularx}
+
+\mgnote{Em hotfixes pequenos, corrija o bug diretamente e escreva um teste de regressão normal. Nunca gaste cinco fases em um erro de digitação.}
+
+\section{Do \emph{vibe coding} ao Damascus: seu roteiro para a primeira semana}
+\label{sec:on-ramp}
+
+Você não precisa rodar os cinco gates no primeiro dia para colher os benefícios. Se você está acostumado a programar só pelo chat, na base do remendo, avance aos poucos. A Tabela~\ref{tab:on-ramp} compara os três níveis.
+
+\begin{table}[H]
+  \centering
+  \caption{Três formas de trabalhar com agentes de IA, do \emph{vibe coding} puro ao SPDD completo.}
+  \label{tab:on-ramp}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{27mm} L{26mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize Modo} & \textbf{\sffamily\footnotesize Fases usadas} & \textbf{\sffamily\footnotesize O que muda para você} \\
+    \midrule
+    \textbf{\emph{Vibe coding} puro} & Nenhuma (só chat) & Início rápido, sem nenhum registro duradouro. O agente adivinha o escopo e pode enfraquecer testes para esconder falhas. \\
+    \textbf{Damascus mínimo viável} (semana 1) & \code{forge}, \code{anvil}, \code{quench} (pule as demais de forma explícita) & Escopo, tarefas e testes congelados em Amber (\code{test-lock}) já protegem você de imediato. Em trabalho interno de baixo risco, pule a revisão \emph{de forma explícita} com \code{smithy --skip temper} ou \code{--skip hone} para que \file{smithy-log.md} registre cada \code{BYPASS:}. Nunca quebre a Regra de Ouro. \\
+    \textbf{SPDD completo do Damascus} & Todas as 5 fases com gates + Finish & Adiciona loops com 3 críticos cegos no \code{temper} e no \code{hone}, além de \code{revert-proof} em toda correção. Use para autenticação, cálculos financeiros, APIs compartilhadas e código duradouro. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{whybox}[Expectativas de tempo e tokens]
+A estrutura troca um pouco de tempo no início por muito menos retrabalho depois. A Tabela~\ref{tab:time-tokens} mostra as durações ativas reais de \code{001-cart-discount-codes} (\file{smithy-log.md}) ao lado da contagem típica de rodadas. Os loops com múltiplos críticos consomem mais tokens porque, a cada rodada, o \code{temper} e o \code{hone} disparam três críticos em paralelo e um juiz cego.
+\end{whybox}
+
+\begin{table}[H]
+  \centering
+  \caption{Tempo ativo observado em \code{001-cart-discount-codes} e para onde vão os tokens.}
+  \label{tab:time-tokens}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{20mm} L{22mm} L{20mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize Fase} & \textbf{\sffamily\footnotesize Tempo registrado} & \textbf{\sffamily\footnotesize Rodadas / tamanho} & \textbf{\sffamily\footnotesize Nota de tokens e custo} \\
+    \midrule
+    \code{forge} & 53\,min & 1 PRD & Baixo uso de tokens; perguntas e respostas curtas. \\
+    \code{anvil} & 1\,h 43\,min & 6 tarefas & Moderado; lê módulos reais de \code{HEAD}. \\
+    \code{temper} & 1\,h 29\,min & 3 (limite: 5) & Pico por rodada (3 críticos + juiz). \\
+    \code{quench} & 7\,h 16\,min & 6 tarefas, 57 testes & Maior parte do tempo (por padrão, o \code{assay} atribui 0,25 ao planejamento/\code{temper} e 0,75 ao \code{quench}). \\
+    \code{hone} & 2\,h 08\,min & 3 (limite: 3) & Pico por rodada por unidade de $\leq 400$ linhas. \\
+    Finish & 15\,min & docs + lição & Baixo; atualiza README, changelog e registro de lições. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{Quer números dos seus próprios repositórios em vez deste exemplo? Veja o \code{assay} na Seção~\ref{sec:assay} (Capítulo~\ref{ch:customizing}).}
+
+Duas práticas mantêm a fatura de tokens na nuvem previsível: rotear críticos ou implementadores para modelos locais em \file{.damascus/models.conf} (Capítulo~\ref{ch:customizing}) e obter offline, com o \code{assay}, estimativas P25/P50/P80 baseadas em dados reais (Seção~\ref{sec:assay}).
+
+\begin{summarybox}[Resumo do Capítulo 1]
+\begin{itemize}
+  \item Agentes sem direção falham ao adivinhar escopo, inflar diffs, esconder bugs de especificação, enfraquecer testes e entregar verificações falso-verdes.
+  \item O Damascus substitui a memória de chat por artefatos simples versionados no Git ao longo de cinco fases com gates mais o Finish.
+  \item Comece leve na primeira semana com \code{forge}, \code{anvil} e \code{quench}, registrando qualquer revisão pulada com \code{smithy --skip}.
+  \item Pule o pipeline em correções de uma linha, hotfixes de incidente e experimentos descartáveis.
+\end{itemize}
+\end{summarybox}

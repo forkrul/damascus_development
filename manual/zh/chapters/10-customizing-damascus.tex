@@ -1,0 +1,170 @@
+% =============================================================================
+% 第 10 章 — 为你的团队和硬件定制 Damascus
+% =============================================================================
+\chapter{为团队定制 Damascus}
+\label{ch:customizing}
+
+永远不要 fork 或直接修改 \file{vendor/damascus/}。所有扩展点都放在你自己仓库的 \file{.damascus/} 目录下（\code{assay} 的个人配置则放在 XDG 用户目录 \file{\textasciitilde/.config}、\file{\textasciitilde/.cache} 中）。
+
+\section{阶段补充规则（addenda）：对每个功能生效}
+
+把团队通用规则写进 \file{.damascus/addenda/<stage>.md}。文件务必简短，方便塞进本地模型的上下文窗口。每个阶段开工前都会自动读取自己对应的补充文件。
+
+\begin{table}[H]
+  \centering
+  \caption{\file{.damascus/addenda/} 支持的阶段补充文件。}
+  \label{tab:addenda}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small 文件} & \textbf{\sffamily\small 常见项目级规则} \\
+    \midrule
+    \file{forge.md} & 为 REASONS 画布追加业务域专属提问。 \\
+    \file{anvil.md} & 拆解规范（例如：每次数据库结构变更必须写明回滚方案）。 \\
+    \file{temper.md} & 额外审查清单、形式化验证边界，或挂载第四视角 \code{critic-d}。 \\
+    \file{quench.md} & 绿灯阶段必须通过的额外测试、构建或形式化校验命令。 \\
+    \file{hone.md} & 额外的安全/合规核查，或挂载第四视角 \code{critic-d}。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{经验账本（experience.md）：带触发线索的教训}
+
+补充规则对\emph{所有}功能一律生效；而 \file{.damascus/experience.md} 只在未来的某个功能“长得像过去某个踩过坑的功能”时才派上用场。在 Finish 阶段，\code{smithy} 最多只追加一条经验——大多数时候一条都不加。
+
+\begin{terminal}[title={.damascus/experience.md 的条目格式}]
+## 001-cart-discount-codes -- Gate every owner-only route with a foreign-session test
+- Stage: anvil
+- Cue: plan.md has a Safeguard that limits a route or a resource to its owner
+- Lesson: give every task that adds such a route a gate clause that sends another customer's session and expects the refusal the Safeguard names
+- Evidence: code-review.md round 1, security#1 (DELETE shipped without require_cart_owner)
+- Confidence: medium
+\end{terminal}
+
+三条规矩让这份账本长期保持清爽：
+\begin{itemize}
+  \item 每条记录都必须同时包含触发线索（Cue）、经验教训（Lesson）以及指向对应功能轨迹的证据（Evidence）。
+  \item 绝不要把评级或轮次结果写进 Cue 和 Lesson——审查员必须看不到任何历史轮次信息，而 Evidence 不会进入审查包。
+  \item 条目超过 25 条左右时，记得裁剪或合并已经过时的教训。
+\end{itemize}
+
+\section{把审查员路由到不同模型（\code{agent-run} + \code{models.conf}）}
+
+默认情况下，\code{temper} 和 \code{hone} 直接在你当前会话的子智能体里运行。如果你想让不同模型交叉评审，或者想让本地开源模型扛下大头评审流量，可以用 \code{damascus agent-run} 配合 \file{.damascus/models.conf}。
+
+第一步，先探测本机能连上哪些服务：
+
+\begin{terminal}[title={探测可达的本地推理服务、Ollama 模型与智能体 CLI}]
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+然后在 \file{.damascus/models.conf} 中为各个角色分配后端。环境变量（例如 \code{DAMASCUS\_JUDGE\_MODEL}）优先级高于该配置文件：
+
+\begin{terminal}[title={.damascus/models.conf 示例}]
+DEFAULT_BACKEND=local-openai
+DEFAULT_MODEL=<your-local-model>
+JUDGE_BACKEND=claude
+CRITIC_C_BACKEND=ollama
+CRITIC_C_MODEL=<an-ollama-model>
+\end{terminal}
+
+支持的后端包括 \code{local-openai}（llama.cpp、vLLM、SGLang、LM Studio、LocalAI）、\code{ollama}、\code{claude}、\code{gemini}、\code{codex}、\code{opencode}、\code{llm}、\code{custom} 与 \code{rule-auditor}。默认状态下，\code{agent-run} 会剥离审查员回复里的模型名与厂商信息，确保裁判在盲评时不被品牌偏见左右。
+
+\begin{warnbox}[\code{models.conf} 的安全护栏]
+因为 \file{.damascus/models.conf} 位于仓库内，\code{LOCAL\_OPENAI\_URL} 默认仅限回环地址（\code{127.0.0.1}、\code{localhost}、\code{::1}），除非显式传入 \code{--allow-remote}；而且 \code{agent-run} 绝不会转发 \code{OPENAI\_API\_KEY} 或 \code{DAMASCUS\_API\_KEY}。远程接口请通过环境变量配置。如果你希望在没有可用模型时直接以退出码 \code{3} 失败，而不是退化为 \code{rule-auditor} 正则检查，请加上 \code{--no-fallback}。
+\end{warnbox}
+
+\section{确定性硬护栏（\code{hook-guard}）}
+
+技能文件说到底只是纯文本，智能体有时还是可能“不小心越界”。把 \code{damascus hook-guard} 挂成 \file{.claude/settings.json} 里的 \code{PreToolUse} 钩子，就能实现硬拦截：任何试图修改 \file{vendor/damascus/}、\file{.damascus/locks/} 或已锁定测试文件的操作，都会直接以退出码 \code{2} 拦死。
+
+\begin{terminal}[title={可选的 .claude/settings.json 硬护栏配置片段}]
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "./vendor/damascus/install.sh hook-guard",
+        "onFailure": "block"
+      }]
+    }]
+  },
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./secrets/**)"]
+  }
+}
+\end{terminal}
+
+\section{可选的成本与返工统计（\chcode{assay}）}
+\label{sec:assay}
+
+\code{assay}（别名 \code{prd-cost-estimate}）是一款可选的个人级统计工具。它读取你过去的 PR 时间记录和本地智能体日志，离线输出 P25/P50/P80 工期估算以及三视角成本对比表（API 计费、订阅席位与本地硬件电费）。
+
+你的私有账单数据始终保存在 Git 之外：\file{\textasciitilde/.config/damascus/pricing.json} 与 \file{\textasciitilde/.cache/damascus/costing.db}（权限 \code{0600}）。如果你没有创建这些文件，相关钩子会静默跳过，不写入任何内容。
+
+\begin{terminal}[title={离线初始化并运行 assay}]
+# 1. 创建可编辑的本地费率卡（0600）
+python3 .claude/skills/assay/scripts/assay_cli.py pricing init
+
+# 2. 同步历史 PR 时间线与本地工具日志
+python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --months 18 --logs
+
+# 3. 离线估算任意 PRD 或 A++ 规格三件套
+python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+
+# 4. 查看实测返工率、干净轮次与各阶段 Token 占比
+python3 .claude/skills/assay/scripts/assay_cli.py churn --repo-dir . --format markdown
+\end{terminal}
+
+下面是 \code{assay\_cli.py} 在 \file{001-cart-discount-codes/} 上输出的真实字段结构。在没有同步过历史数据时，\code{assay} 会诚实地标出 \code{uncalibrated}，绝不凭空编数字。
+
+\begin{terminal}[title={001-cart-discount-codes 上真实的 assay churn 输出}]
+# Verification vs. Rework Churn Telemetry -- `examples/cart-discounts/specs/001-cart-discount-codes`
+
+- **Status:** `uncalibrated`
+- **Specs Scanned:** `1`
+
+## Trail Verification & Rework Churn
+- **Temper:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Hone:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Rework-Round Share:** `2/6` (`33.33%`)
+- **Quench:** `6` tasks, `1` back-to-red retries, `1` waivers, `1` freeze exceptions
+- **Smithy:** `0` `STALL:` events, `0` `BYPASS:` events, `0` `SCR-NNN` micro-tempers
+
+| Spec | Temper (clean/rework) | Hone (clean/rework) | Tasks | Retries | Waivers | Freeze Exc | Stalls | SCR | Rework Share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `001-cart-discount-codes` | 3 (2/1) | 3 (2/1) | 6 | 1 | 1 | 1 | 0 | 0 | 33.3% |
+\end{terminal}
+
+\begin{terminal}[title={001-cart-discount-codes 上真实的 assay estimate 字段（未校准缓存）}]
+# Cost & Timeline Estimate -- `examples/cart-discounts/specs/001-cart-discount-codes/`
+
+- **Status:** `uncalibrated`
+- **Cohort Sizes:** `n_timeline = 0`, `n_tokens = 0`
+- **Display Currency:** `USD`
+
+## Complexity Vector
+- `source_type`: `triplet` | `has_triplet`: `1` | `spec_words`: `2360`
+- `fr_count`: `5` | `nfr_count`: `0` | `entity_count`: `3` | `operation_count`: `7`
+- `task_count`: `6` | `parallel_task_ratio`: `0.16666666666666666` | `ux_task_count`: `0` | `file_touch_count`: `14`
+
+## P25 / P50 / P80 Bands
+- **Wall-Clock (`h`):** N/A
+- **Token Bands:** N/A (uncalibrated / timeline-only)
+
+## 3-Lens Execution Comparison Matrix (Stage Split: 0.25 cloud / 0.75 quench)
+_Matrix unavailable (`uncalibrated`). Run `assay sync` to populate cache._
+\end{terminal}
+
+执行完 \code{assay sync} 后，这些 P25/P50/P80 行就会填入实测工时（\code{h}）与 Token 数量（\code{input}、\code{cached\_input}、\code{output}、\code{reasoning}），下方的对比矩阵也会填上 API、订阅和本地硬件成本（\code{kWh} 与货币金额）。
+
+\mgnote{数据不足绝不造假。只要经过 Token 核验的 PR 少于 3 个，\code{assay} 就会老老实实降级为 \code{timeline-only} 或 \code{uncalibrated}（\code{N/A}）。}
+
+\begin{summarybox}[第 10 章要点]
+\begin{itemize}
+  \item 长期生效的规则写进 \file{.damascus/addenda/<stage>.md}；按线索触发的教训写进 \file{.damascus/experience.md}。
+  \item 通过 \file{.damascus/models.conf} 和 \code{agent-run} 把审查员与裁判路由到本地或其他 CLI 模型。
+  \item 开启 \code{hook-guard}，确定性地拦住对 \file{vendor/damascus/} 和琥珀锁定测试的误改。
+  \item 在本机运行 \code{assay} 获取真实的工期、成本与返工统计，私有计费文件绝不入库。
+\end{itemize}
+\end{summarybox}

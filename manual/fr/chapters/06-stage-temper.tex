@@ -1,0 +1,127 @@
+% =============================================================================
+% Chapitre 6 — Phase 3 : temper (Revue à charge de la spécification)
+% =============================================================================
+\chapter{Phase 3~: \chcode{temper} --- traquer les défauts de spécification avant le code}
+\label{ch:temper}
+
+\begin{whybox}[L'enjeu de cette phase]
+Corriger une exigence ambiguë dans du Markdown prend une phrase. Corriger cette même ambiguïté une fois le code, les migrations et les tests écrits coûte une heure de reprise. \code{temper} lance trois critiques à charge sur votre triplet de spécification et refuse de passer au codage tant que deux tours consécutifs ne se sont pas soldés par zéro défaut bloquant.
+\end{whybox}
+
+Lancez-le avec \code{/temper} (alias \code{/adversarial-review-loop}) ou approuvez le jalon \code{anvil}. La boucle s'exécute entièrement en local via les sous-agents de votre session (\code{temper-critic} et \code{review-judge}). Elle n'exige ni clé API ni accès réseau, même si le chapitre~\ref{ch:customizing} explique comment confier les critiques à d'autres modèles, locaux ou hébergés dans le cloud.
+
+\beat{Point 1 sur 6}{Votre rôle et celui de l'agent}
+
+\begin{jobsplit}
+  Examiner les constats rejetés et les points \code{UNCONFIRMED} encore ouverts. & Préparer un dossier de revue en aveugle \file{critic-bundle.md} sans numéro de tour ni note antérieure. \\
+  Répondre à tout choix de vérification formelle non consigné signalé par \code{critic-b}. & Lancer trois critiques en parallèle (80\,\% angle dédié + 20\,\% balayage commun) et un juge travaillant en aveugle. \\
+  Décider du correctif amont si \code{temper} atteint la limite de 5 tours. & Appliquer les correctifs \code{BLOCKING} retenus, compléter \file{review.md} et boucler jusqu'à A++. \\
+\end{jobsplit}
+
+\beat{Point 2 sur 6}{Au cœur d'un tour de revue à charge}
+
+Chaque tour suit trois étapes~: \textbf{Heat} (chauffe), \textbf{Adjudicate} (arbitrage) et \textbf{Cool} (refroidissement). Voici pourquoi Damascus retire le numéro de tour et la note précédente avant d'appeler les critiques~: si un critique lit «~Tour 3, note précédente A+~», il devient complaisant et approuve le document par réflexe. Des critiques qui travaillent en aveugle restent affûtés.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=23mm, minimum height=12mm] (bundle) {\textbf{critic-bundle.md}\\{\tiny triplet + diff préc.}\\{\tiny (sans tour ni note)}};
+
+    \node[damBlueBox, right=8mm of bundle, yshift=11mm, minimum width=31mm] (ca) {\textbf{critic-a~: Complétude}\\{\tiny redérive entités et opérations}};
+    \node[damBlueBox, right=8mm of bundle, minimum width=31mm] (cb) {\textbf{critic-b~: Faisabilité}\\{\tiny trace un flux complet}};
+    \node[damBlueBox, right=8mm of bundle, yshift=-11mm, minimum width=31mm] (cc) {\textbf{critic-c~: Testabilité}\\{\tiny squelettes + réfutateur}};
+
+    \node[damAmberBox, right=9mm of cb, minimum width=27mm, minimum height=18mm] (judge) {\textbf{review-judge}\\{\tiny (nouvelle instance, en aveugle)}\\{\tiny dédoublonne · trie}\\{\tiny contrôle le recouvrement}\\{\tiny note le tour}};
+
+    \node[damBox, right=8mm of judge, minimum width=24mm, minimum height=12mm] (cool) {\textbf{Cool}\\{\tiny applique BLOCKING}\\{\tiny trace \file{review.md}}};
+
+    \node[damGreenBox, below=9mm of cool, minimum width=28mm] (pass) {\textbf{A++ (sortie)}\\{\tiny 2 tours consécutifs}\\{\tiny 0 BLOCKING}};
+
+    \draw[damArr] (bundle.east) |- (ca.west);
+    \draw[damArr] (bundle.east) -- (cb.west);
+    \draw[damArr] (bundle.east) |- (cc.west);
+    \draw[damArr] (ca.east) -| (judge.north);
+    \draw[damArr] (cb.east) -- (judge.west);
+    \draw[damArr] (cc.east) -| (judge.south);
+    \draw[damArr] (judge.east) -- (cool.west);
+    \draw[damGreenArr] (cool.south) -- node[right, font=\sffamily\tiny\color{damGreen}] {propre $\times 2$} (pass.north);
+    \draw[damAmberArr, rounded corners=4pt] (cool.north) -- ++(0,9mm) -| node[pos=0.25, above, font=\sffamily\tiny\color{damAmber}] {pas A++ et tours $< 5$~: tour suivant aussitôt (nouvelle équipe de critiques pour A+$\to$A++)} (bundle.north);
+  \end{tikzpicture}%
+  }
+  \caption{Un tour de revue à charge dans \code{temper}. Les critiques doivent chercher à prendre le triplet en défaut et joindre des preuves concrètes. Toute opinion sans artefact est écartée par le juge.}
+  \label{fig:adversarial-round}
+  \end{fullwidthblock}
+\end{figure}
+
+Chaque critique répartit son effort~: 80\,\% sur son angle propre et 20\,\% sur un balayage commun (correspondance entre FR et tâches, contradictions de haut niveau). Ce recouvrement de 20\,\% sert d'indicateur statistique~:
+
+\begin{itemize}
+  \item \textbf{Artefacts obligatoires~:} chaque critique doit joindre une trace tangible de son travail. \code{critic-a} redérive les entités et les opérations. \code{critic-b} trace un flux de données complet. \code{critic-c} rédige des squelettes de tests et un réfutateur pour chaque SC. Sans artefact, le juge écarte le constat.
+  \item \textbf{BLOCKING, NIT ou UNCONFIRMED~:} un constat \code{BLOCKING} cite la question exacte qu'un implémenteur devrait poser à l'auteur. Un \code{NIT} porte sur un point purement cosmétique. Un point \code{UNCONFIRMED} signale un doute que le critique n'a pas pu trancher~; le juge le règle, l'élimine, le reporte ou le soumet à votre arbitrage.
+  \item \textbf{Le plafond de recouvrement~:} notons $D_B$ le nombre de constats \code{BLOCKING} distincts après dédoublonnage, et $m_B$ ceux repérés par au moins deux critiques. Si $D_B \geq 4$ et $m_B / D_B < 25\,\%$, les critiques trouvent des défauts sans lien entre eux --- signe qu'il en reste probablement d'autres cachés dans la spécification. Le juge plafonne ce tour à \textbf{B+}. Lorsque $D_B = 0$, des NIT disjoints ne plafonnent jamais le tour.
+\end{itemize}
+
+\mgnote{Lors du tour de confirmation après un \textbf{A+}, Damascus change le modèle utilisé par les critiques ou adopte une posture d'équipe rouge (\emph{red team}~: «~supposez que le triplet cache un défaut~») sans révéler la note antérieure.}
+
+\beat{Point 3 sur 6}{L'échelle de notation et pourquoi A++ exige deux tours}
+
+Un seul tour propre vaut au mieux \textbf{A+}. Pourquoi ne pas s'arrêter là~? Parce qu'un tour isolé sans constat peut relever de la chance. Décrocher \textbf{A++} exige deux tours consécutifs avec zéro constat \code{BLOCKING}, zéro point \code{UNCONFIRMED} reporté et aucun plafond de recouvrement.
+
+\begin{table}[H]
+  \centering
+  \caption{L'échelle de notation de \code{temper}.}
+  \label{tab:temper-ladder}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Note} & \textbf{\sffamily\small Signification} \\
+    \midrule
+    \textbf{F / D} & Incohérent, contradictoire ou amputé d'une intention majeure. \\
+    \textbf{C / B} & Vague ou non testable~; l'implémenteur devrait encore deviner. \\
+    \textbf{B+} & Solide dans l'ensemble, ou plafonné par le signal de recouvrement ($D_B \geq 4$, $m_B/D_B < 25\,\%$). \\
+    \textbf{A} & Clair et bien relié, avec encore quelques lacunes ou remarques bloquantes. \\
+    \textbf{A+} & Tour propre 1 sur 2~: zéro constat \code{BLOCKING}, SC non triviaux. \\
+    \textbf{A++} & Tour propre 2 sur 2~: jalon de sortie ouvert. Prêt pour \code{quench}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\beat{Point 4 sur 6}{Parcours guidé~: \code{001-cart-discount-codes}}
+
+Voici ce que \file{review.md} a effectivement consigné au fil des trois tours sur la fonctionnalité de Mara~:
+
+\begin{itemize}
+  \item \textbf{Tour 1 (A)~:} trois constats \code{BLOCKING} ont révélé de vraies lacunes. \code{FR-002} avait perdu la règle d'arrondi au demi supérieur du PRD (\code{151.5 -> 152}). \code{FR-003} ne précisait pas si un code dont \code{expires\_at == now} est expiré ou encore valide (tranché~: \code{expires\_at <= now}). \code{T006} omettait le chemin du crochet de validation de commande client (\emph{checkout}) et le contrôle de double utilisation. Un constat --- ajouter un cache Redis --- a été \emph{rejeté} au nom du principe YAGNI et journalisé avec son motif afin que le tour 2 ne le soulève pas de nouveau.
+  \item \textbf{Tour 2 (A+)~:} zéro constat \code{BLOCKING}. Deux NIT (une FR de limitation de débit et un renommage de test) ont été écartés par le juge comme hors périmètre ou cosmétiques. Tour propre 1 sur 2.
+  \item \textbf{Tour 3 (A++)~:} zéro constat \code{BLOCKING}, zéro NIT. Les critiques ont tenté quatre angles d'attaque (paniers invités, sous-totaux modifiés, codes supprimés, pourcentage égal à 0) sans parvenir à prendre la spécification en défaut. Passage à \code{quench}.
+\end{itemize}
+
+\beat{Point 5 sur 6}{Au jalon~: lire «~Votre décision est requise~»}
+
+\begin{gatebox}[Avant de saisir y au jalon temper]
+\begin{itemize}
+  \item Le fichier \file{review.md} se termine-t-il par \textbf{A++} (deux tours consécutifs à 0 BLOCKING)~?
+  \item Relisez chaque \textbf{constat rejeté}. Approuvez-vous le motif avancé par l'auteur~?
+  \item Vérifiez tout point \code{UNCONFIRMED} laissé \textbf{ouvert}. Pouvez-vous le confirmer vous-même~?
+  \item Si la spécification traite de concurrence ou de protocoles sans choix \code{Formal verification:}, tranchez maintenant.
+  \item Si \code{assay} est configuré, consultez l'estimation P50 (délai et coût) jointe au message de jalon.
+\end{itemize}
+\end{gatebox}
+
+\beat{Point 6 sur 6}{Quand tout ne se passe pas comme prévu}
+
+\begin{warnbox}[Ne forcez pas au-delà du tour 5]
+\code{temper} s'arrête au bout de \textbf{cinq tours}. S'il n'a pas atteint A++ au cinquième tour, le problème vient presque toujours non pas des critiques, mais d'un PRD flou ou d'une spécification surdimensionnée. Revenez à \code{anvil} ou à \code{forge}, simplifiez la conception centrale et relancez \code{temper}.
+\end{warnbox}
+
+Si vous voyez un jour \code{> rule-auditor fallback} dans la sortie d'un critique, arrêtez-vous. Cela signifie que \code{damascus agent-run --backend auto} n'a trouvé aucun modèle actif et s'est replié sur de simples vérifications par expressions régulières. Ne comptabilisez pas ce tour~: rétablissez un véritable sous-agent ou un modèle, puis relancez-le.
+
+\begin{summarybox}[L'essentiel en une minute~: temper]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Entrée} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} (indexés/validés) \\
+  \textbf{\sffamily Sortie} & \file{review.md}, alimenté uniquement par ajout, aboutissant à \textbf{A++} (5 tours au maximum) \\
+  \textbf{\sffamily Règle de jalon} & Deux tours consécutifs à 0 BLOCKING, aucun \code{UNCONFIRMED} reporté, aucun plafond B+ \\
+  \textbf{\sffamily Phase suivante} & \code{quench} (chapitre~\ref{ch:quench}) \\
+\end{tabularx}
+\end{summarybox}
