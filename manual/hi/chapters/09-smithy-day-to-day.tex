@@ -1,0 +1,110 @@
+% =============================================================================
+% अध्याय 9 — रोज़मर्रा के काम में smithy का उपयोग
+% =============================================================================
+\chapter{रोज़मर्रा के काम में \chcode{smithy} का उपयोग}
+\label{ch:smithy}
+
+\code{smithy} (उपनाम \code{/spdd-pipeline}) पाइपलाइन का स्थिति-रहित (स्टेटलेस) ऑर्केस्ट्रेटर है। यह सेशनों के बीच कुछ भी याद नहीं रखता। जब भी आप इसे चलाते हैं, यह \file{.prd/} और \file{specs/NNN-<slug>/} पढ़ता है, पता लगाता है कि अगला चरण कौन-सा है, उस चरण को चलाता है और गेट पर रुक जाता है।
+
+\section{डिस्क-संचालित स्टेट मशीन}
+
+चित्र~\ref{fig:smithy-state} दिखाता है कि \code{smithy} केवल डिस्क पर मौजूद फ़ाइलों से अगला कदम कैसे तय करता है। इसलिए चाहे आप किसी आर्टिफ़ैक्ट को हाथ से संपादित करें, टर्मिनल बंद करें या मशीन बदलें, \code{smithy --resume} ठीक उसी जगह से काम आगे बढ़ाता है।
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=6mm and 5.5mm]
+    % पंक्ति 1: पाँच गेट-आधारित चरण
+    \node[damBox, minimum width=22mm, minimum height=10mm] (s0) {PRD नहीं\\{\tiny \file{.prd/NNN\_*.md}}};
+    \node[damBlueBox, right=5.5mm of s0, minimum width=21mm, minimum height=10mm] (s1) {\textbf{forge}\\{\tiny 7 खंड?}};
+    \node[damBlueBox, right=5.5mm of s1, minimum width=21mm, minimum height=10mm] (s2) {\textbf{anvil}\\{\tiny त्रयी?}};
+    \node[damAmberBox, right=5.5mm of s2, minimum width=22mm, minimum height=10mm] (s3) {\textbf{temper}\\{\tiny A++?}};
+    \node[damAmberBox, right=5.5mm of s3, minimum width=23mm, minimum height=10mm] (s4) {\textbf{quench}\\{\tiny सब हरे?}};
+    \node[damGreenBox, right=5.5mm of s4, minimum width=22mm, minimum height=10mm] (s5) {\textbf{hone}\\{\tiny A++?}};
+
+    % पंक्ति 2: A++ के बाद Finish और PR हैंडऑफ़
+    \node[damGreenBox, below=8mm of s5, minimum width=22mm, minimum height=9.5mm] (fin) {\textbf{Finish}\\{\tiny \code{FINISH:} पंक्ति}};
+    \node[damStage, left=10mm of fin, fill=damTableAlt, draw=damSteel, minimum width=28mm, minimum height=9.5mm] (pr) {PR हैंडऑफ़\\{\tiny finishing-a-branch}};
+
+    \draw[damArr] (s0) -- (s1);
+    \draw[damArr] (s1) -- node[above=1pt, font=\sffamily\tiny] {गेट} (s2);
+    \draw[damArr] (s2) -- node[above=1pt, font=\sffamily\tiny] {गेट} (s3);
+    \draw[damArr] (s3) -- node[above=1pt, font=\sffamily\tiny] {गेट} (s4);
+    \draw[damArr] (s4) -- node[above=1pt, font=\sffamily\tiny] {गेट*} (s5);
+    \draw[damArr] (s5) -- node[right=2pt, font=\sffamily\tiny] {गेट} (fin);
+    \draw[damGreenArr] (fin) -- (pr);
+
+    % पंक्ति 3: छह अनिवार्य विराम पट्टी
+    \coordinate (haltsMid) at ($(s0.west |- pr.south)!0.5!(s5.east |- pr.south) + (0,-7mm)$);
+    \node[damBox, anchor=north, text width=154mm, align=left, inner sep=4.5pt,
+      font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts) at (haltsMid)
+      {\textbf{\color{damAmber}छह अनिवार्य विराम:} (1) चरण समाप्ति (*स्वच्छ \code{quench} के बाद \code{--auto-after-temper} को छोड़कर) \enspace\textbullet\enspace (2) राउंड सीमा (\code{temper} में 5, \code{hone} में 3) \enspace\textbullet\enspace (3) बीच रास्ते दायरे में बदलाव \enspace\textbullet\enspace (4) स्पेक अस्पष्टता \enspace\textbullet\enspace (5) ड्रिफ़्ट डिटेक्टर अलर्ट \enspace\textbullet\enspace (6) 3-बार विफलता पर \code{STALL:} सर्किट-ब्रेकर};
+  \end{tikzpicture}%
+  }
+  \caption{\code{smithy} का स्थिति-रहित निर्णय ग्राफ़। हर संक्रमण (ट्रांज़िशन) केवल डिस्क आर्टिफ़ैक्ट के आधार पर होता है। \code{STALL:} लगातार तीन समान विफलताओं के बाद अनंत लूप रोकता है।}
+  \label{fig:smithy-state}
+  \end{fullwidthblock}
+\end{figure}
+
+\code{quench} को पूरा मानने के लिए एक बारीकी बहुत मायने रखती है: \code{smithy} \emph{दोनों} बातें जाँचता है---कि \file{tasks.md} का हर बॉक्स टिक किया गया हो और \file{quench-log.md} में हर टास्क के लिए एक हरी प्रविष्टि हो। और \code{smithy} को Finish चरण पूरा होने का पता तभी चलता है जब \file{smithy-log.md} के अंत में \code{FINISH:} पंक्ति हो।
+
+\section{छह अनिवार्य विराम}
+
+गेटों के बीच \code{smithy} चलता रहता है। यह केवल इन्हीं छह अवसरों पर रुकता है:
+
+\begin{enumerate}
+  \item \textbf{चरण समाप्ति:} अगला चरण शुरू करने से पहले पूछता है (अपवाद: \code{--auto-after-temper} चालू हो, तो स्वच्छ \code{quench} के बाद \code{hone} सीधे शुरू हो जाता है)।
+  \item \textbf{राउंड सीमा पूरी होना:} \code{temper} में 5 राउंड या \code{hone} में 3 राउंड के बाद रुकता है। कभी अपने आप रीट्राई नहीं करता।
+  \item \textbf{कार्यान्वयन के बीच दायरे में बदलाव:} \code{quench} के बीच आपके ``चलो X भी जोड़ देते हैं'' कहने पर रुक जाता है।
+  \item \textbf{स्पेक अस्पष्टता:} टेस्ट या कोड बदलने से पहले \file{spec.md}/\file{tasks.md} संपादित करने के लिए रुकता है।
+  \item \textbf{ड्रिफ़्ट डिटेक्टर अलर्ट:} यदि कोई प्री-कमिट हुक चेतावनी दे कि \file{specs/**} के बिना \file{src/**} बदल गया, तो रुकता है।
+  \item \textbf{अटकाव सर्किट-ब्रेकर (3 बार):} लगातार तीन समान विफल प्रयासों के बाद रुकता है, \code{STALL: <stage> <reason>} दर्ज करता है और आपकी मदद माँगता है।
+\end{enumerate}
+
+\section{फ़्लैग और सुरक्षित विकल्प}
+
+\code{smithy} एक समय में एक फ़ीचर (\code{NNN}) पर काम करता है। जब काम फिर से शुरू करना हो, किसी चरण पर सीधे जाना हो या ऑडिट करना हो, तब ये फ़्लैग इस्तेमाल करें:
+
+\begin{table}[H]
+  \centering
+  \caption{\code{smithy} फ़्लैग और \file{smithy-log.md} में दर्ज होने वाली प्रविष्टि।}
+  \label{tab:smithy-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small फ़्लैग} & \textbf{\sffamily\small यह क्या करता है} & \textbf{\sffamily\small लॉग प्रविष्टि} \\
+    \midrule
+    \code{--resume} & डिस्क पढ़कर वर्तमान चरण से जारी रखता है। & \code{RESUME: detected stage=<x>} \\
+    \code{--start-from <stage>} & पिछले चरणों को पूर्ण मानकर उस चरण से शुरू करता है। & \code{OVERRIDE: started from <stage>} \\
+    \code{--skip <stage>} & एक चरण छोड़ता है और इससे QA में आई कमी को स्पष्ट रूप से दर्ज करता है। & \code{BYPASS: <stage> skipped ...} \\
+    \code{--auto-after-temper} & \code{temper} की A++ मंज़ूरी के बाद बिना रुके \code{quench} $\to$ \code{hone} चलाता है। & \code{AUTO: auto-after-temper enabled ...} \\
+    \code{--dry-run} & किसी भी फ़ाइल को बदले बिना योजना प्रिंट करता है। & \emph{(कोई नहीं)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[\code{--auto-after-temper} का उपयोग केवल A++ लॉक होने के बाद करें]
+\code{--auto-after-temper} केवल स्वच्छ \code{quench} और \code{hone} के बीच का एकल विराम छोड़ता है। यह \code{forge}, \code{anvil} या \code{temper} की मंज़ूरी कभी नहीं छोड़ता। बाकी सभी सुरक्षा विराम (\code{STALL:} सहित विराम 2--6) सक्रिय रहते हैं।
+\end{warnbox}
+
+\section{बीच रास्ते के बदलाव: SCR-NNN और M0 माइक्रो-टेम्पर}
+
+असली काम में \code{quench} या \code{hone} के दौरान छोटे-मोटे नए पहलू सामने आते हैं। एक छोटे स्पष्टीकरण के लिए पूरा 3-राउंड का \code{temper} चक्र फिर से चलाने के बजाय Damascus आपको \textbf{M0 माइक्रो-टेम्पर} नामक एक संक्षिप्त मार्ग देता है:
+
+\begin{enumerate}
+  \item \file{spec.md} के निचले हिस्से में एक \textbf{स्पेक चेंज रिकॉर्ड (\code{SCR-NNN})} जोड़ें। उसमें \code{Trigger}, \code{Changed FR/SC/Task} और \code{Blast Radius} लिखें।
+  \item केवल \code{SCR-NNN} और उससे जुड़े FR/टास्कों तक सीमित एक \code{temper} राउंड चलाएँ।
+  \item यदि तीनों में से कोई भी समीक्षक \code{BLOCKING} निष्कर्ष न दे, तो \code{SCR-NNN} मंज़ूर करके आगे बढ़ें।
+  \item यदि कोई समीक्षक \code{BLOCKING} निष्कर्ष उठाए (या बदलाव मुख्य आर्किटेक्चर को छूता हो), तो पूर्ण \code{temper} चक्र चलाएँ।
+\end{enumerate}
+
+\mgnote{\code{smithy-log.md} append-only फ़ाइल है। कोई भी \code{BYPASS:}, \code{OVERRIDE:} या \code{STALL:} रिकॉर्ड में साफ़ दिखता है ताकि टीम जान सके कि कहाँ शॉर्टकट लिया गया।}
+
+\begin{summarybox}[अध्याय 9 का सारांश]
+\begin{itemize}
+  \item \code{smithy} केवल डिस्क स्थिति पढ़ता है; क्रैश और रीस्टार्ट के बाद भी \code{smithy --resume} काम करता है।
+  \item यह 3-बार विफलता वाले \code{STALL:} सर्किट-ब्रेकर सहित छह तय विरामों पर रुकता है।
+  \item चुपचाप शॉर्टकट लेने के बजाय \code{--skip} का उपयोग करें ताकि \file{smithy-log.md} बाईपास दर्ज करे।
+  \item बीच रास्ते में आए छोटे स्पेक बदलावों को \code{SCR-NNN} और 1-राउंड M0 माइक्रो-टेम्पर से सँभालें।
+\end{itemize}
+\end{summarybox}

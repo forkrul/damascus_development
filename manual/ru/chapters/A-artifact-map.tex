@@ -1,0 +1,54 @@
+% =============================================================================
+% Приложение A — Карта артефактов (СТРОГО 1 СТРАНИЦА)
+% =============================================================================
+\chapter{Карта артефактов}
+\label{app:artifacts}
+
+Весь рабочий контекст Damascus хранится в обычных файлах. В таблице~\ref{tab:artifact-map} перечислены все пути, которые встретятся вам в целевом репозитории.
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{0.94}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{55mm} L{18mm} L{24mm} L{12mm} L{54mm}@{}}
+  \caption{Полная карта артефактов Damascus в целевом репозитории.}
+  \label{tab:artifact-map} \\
+  \toprule
+  \textbf{\sffamily\footnotesize Путь} & \textbf{\sffamily\footnotesize Создаёт} & \textbf{\sffamily\footnotesize Читает} & \textbf{\sffamily\footnotesize Git?} & \textbf{\sffamily\footnotesize Назначение} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize Путь} & \textbf{\sffamily\footnotesize Создаёт} & \textbf{\sffamily\footnotesize Читает} & \textbf{\sffamily\footnotesize Git?} & \textbf{\sffamily\footnotesize Назначение} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \scriptsize\ttfamily .prd/NNN\_<slug>.md & \footnotesize\code{forge} & \footnotesize\code{anvil}, \code{smithy} & \footnotesize Да & \footnotesize REASONS PRD и сырая идея. \\
+  \scriptsize\ttfamily specs/NNN/spec.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{hone} & \footnotesize Да & \footnotesize Истории, FR, INV, SC, \code{SCR-NNN}. \\
+  \scriptsize\ttfamily specs/NNN/plan.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{hone} & \footnotesize Да & \footnotesize REASONS Canvas, базовые замеры, фазы. \\
+  \scriptsize\ttfamily specs/NNN/tasks.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{smithy} & \footnotesize Да & \footnotesize Задачи \code{T001+}, теги, файлы, шлюзы. \\
+  \scriptsize\ttfamily specs/NNN/critic-bundle.md & \footnotesize\code{temper} & \footnotesize\code{temper-critic} & \footnotesize Опц. & \footnotesize Слепой пакет раунда (без оценок). \\
+  \scriptsize\ttfamily specs/NNN/review.md & \footnotesize\code{temper} & \footnotesize\code{quench}, \code{smithy} & \footnotesize Да & \footnotesize История ревью спецификации до A++. \\
+  \scriptsize\ttfamily specs/NNN/quench-log.md & \footnotesize\code{quench} & \footnotesize\code{hone}, \code{smithy} & \footnotesize Да & \footnotesize Журнал Red/Amber/Green и исключения. \\
+  \scriptsize\ttfamily specs/NNN/live-checks.json & \footnotesize\code{quench} & \footnotesize\code{live-check} & \footnotesize Да & \footnotesize Позитив./негатив. пробы (\tagLIVE{}). \\
+  \scriptsize\ttfamily specs/NNN/live-qa-report.json & \footnotesize\code{live-check} & \footnotesize\code{hone} (\code{critic-a}) & \footnotesize Да & \footnotesize Отчёт о реальных проверках процесса. \\
+  \scriptsize\ttfamily specs/NNN/autoresearch-<T>.tsv & \footnotesize\code{labcoat} & \footnotesize\code{quench}, чел. & \footnotesize Да & \footnotesize Журнал метрик \tagHARD{}. \\
+  \scriptsize\ttfamily specs/NNN/diff-bundle.md & \footnotesize\code{hone} & \footnotesize\code{hone-critic} & \footnotesize Опц. & \footnotesize Слепой пакет диффа блока. \\
+  \scriptsize\ttfamily specs/NNN/cases.json & \footnotesize\code{hone} & \footnotesize\code{revert-proof} & \footnotesize Да & \footnotesize Коммиты с исправлениями и защищающие тесты. \\
+  \scriptsize\ttfamily specs/NNN/revert-proof-report.json & \footnotesize\code{revert-proof} & \footnotesize\code{proof-coverage} & \footnotesize Да & \footnotesize Итоги RED/GREEN/INCONCLUSIVE. \\
+  \scriptsize\ttfamily specs/NNN/code-review.md & \footnotesize\code{hone} & \footnotesize\code{smithy}, чел. & \footnotesize Да & \footnotesize История ревью диффа до A++. \\
+  \scriptsize\ttfamily specs/NNN/smithy-log.md & \footnotesize\code{smithy} & \footnotesize\code{smithy}, чел. & \footnotesize Да & \footnotesize Остановки, обходы, \code{FINISH:}. \\
+  \scriptsize\ttfamily specs/NNN/cost-estimate.md & \footnotesize\code{assay} & \footnotesize чел., \code{smithy} & \footnotesize Опц. & \footnotesize Оценка P25/P50/P80. \\
+  \scriptsize\ttfamily tests/features/<slug>.feature & \footnotesize\code{quench} & \footnotesize\code{bdd-check}, шаги & \footnotesize Да & \footnotesize Привязанные сценарии Gherkin. \\
+  \scriptsize\ttfamily tests/e2e/<slug>.spec.ts & \footnotesize\code{quench} & \footnotesize Playwright & \footnotesize Да & \footnotesize Браузерные E2E-тесты (\tagUX{}). \\
+  \scriptsize\ttfamily .damascus/locks/amber-tests.sha256.json & \footnotesize\code{test-lock} & \footnotesize\code{test-lock}, \code{hook-guard} & \footnotesize Нет & \footnotesize Активный манифест Amber SHA-256. \\
+  \scriptsize\ttfamily .damascus/addenda/<stage>.md & \footnotesize чел. & \footnotesize нужный этап & \footnotesize Да & \footnotesize Постоянные правила или \code{critic-d}. \\
+  \scriptsize\ttfamily .damascus/experience.md & \footnotesize\code{smithy} & \footnotesize все этапы & \footnotesize Да & \footnotesize Уроки по триггеру ($\leq 25$). \\
+  \scriptsize\ttfamily .damascus/models.conf & \footnotesize чел. & \footnotesize\code{agent-run} & \footnotesize Ком. & \footnotesize Loopback-маршрутизация ролей. \\
+  \scriptsize\ttfamily \textasciitilde/.config/damascus/pricing.json & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize Нет* & \footnotesize Личная таблица тарифов (\code{0600}). \\
+  \scriptsize\ttfamily \textasciitilde/.cache/damascus/costing.db & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize Нет* & \footnotesize Локальная БД PR/токенов (\code{0600}). \\
+\end{longtable}
+\endgroup
+{\sffamily\scriptsize\color{damSlateMuted}Примечание: \code{NNN} обозначает \code{NNN-<slug>} внутри \file{specs/}. Сокращения: \emph{чел.} — человек, \emph{Ком.} — команда, \emph{Опц.} — опционально, \emph{Нет*} — никогда не добавляется в Git.\par}

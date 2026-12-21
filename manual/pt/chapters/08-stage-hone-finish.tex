@@ -1,0 +1,119 @@
+% =============================================================================
+% Capítulo 8 — Fase 5: hone e a etapa Finish
+% =============================================================================
+\chapter{Fase 5: \chcode{hone} e a etapa Finish}
+\label{ch:hone}
+
+\begin{whybox}[Por que esta fase importa]
+Testes verdes provam que o código faz o que os testes verificam. Eles não detectam uma dependência de autenticação esquecida, um teste cheio de mocks nem uma correção apressada feita no fim de uma sessão longa. O \code{hone} aponta o mesmo painel de três críticos cegos para o seu diff commitado e exige prova mecânica de que o teste de cada correção falha quando essa correção é revertida.
+\end{whybox}
+
+Inicie com \code{/hone} (alias \code{/code-review-loop}) ou aprove o gate do \code{quench}. Ele grava \file{specs/NNN-<slug>/code-review.md}. Assim que o \code{hone} atinge \textbf{A++}, o \code{smithy} executa o Finish e entrega o trabalho para o fluxo de PR.
+
+\beat{Passo 1 de 6}{Seu papel x o papel do agente}
+
+\begin{jobsplit}
+  Ler achados rejeitados, NITs adiados e qualquer nota \code{UNCONFIRMED} em aberto. & Agrupar commits em unidades de revisão com no máximo 400 linhas alteradas. \\
+  Confirmar que \code{revert-proof} e \code{proof-coverage} passaram em toda correção. & Rodar 3 agentes \code{hone-critic} em paralelo e 1 \code{review-judge} cego por unidade. \\
+  Aprovar qualquer nova lição adicionada a \file{.damascus/experience.md}. & Reavaliar todas as correções de uma rodada na rodada seguinte antes de conceder A++. \\
+\end{jobsplit}
+
+\beat{Passo 2 de 6}{Unidades de revisão e as três lentes de código}
+
+A precisão da revisão cai drasticamente acima de cerca de 400 linhas alteradas (especialmente em modelos locais com janela de contexto de 8k--32k tokens). O \code{hone} agrupa tarefas consecutivas de \file{quench-log.md} em unidades de até ~400 linhas alteradas. Se uma tarefa sozinha passar de 400 linhas, o \code{hone} a divide por commit e registra feedback para o \code{anvil}.
+
+Cada unidade recebe três subagentes \code{hone-critic} em paralelo (80\% na própria lente, 20\% em varredura compartilhada de corretude), que leem apenas o \file{diff-bundle.md}, sem contexto das rodadas anteriores:
+
+\begin{table}[H]
+  \centering
+  \caption{As três lentes de crítico do \code{hone} e seus artefatos obrigatórios de prova.}
+  \label{tab:hone-lenses}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Lente do crítico} & \textbf{\sffamily\small Artefato obrigatório e o que dispara BLOCKING} \\
+    \midrule
+    \textbf{Conformidade} (\code{critic-a}) & Duplo rastreamento por FR/INV: \emph{\file{arquivo:linha} de produção} + \emph{\file{arquivo:linha} da asserção falseadora}. Sinaliza metades ausentes, testes falso-verdes ou tarefas \tagLIVE{} sem \file{live-qa-report.json} aprovado. \\
+    \textbf{Segurança} (\code{critic-b}) & Fluxo da entrada até o destino (\emph{input-to-sink}) para toda entrada externa: validação, autenticação, injeção, segredos, vazamento em erros, novas dependências, Unicode oculto e edições fora de escopo em \file{AGENTS.md}, \file{.damascus/} ou CI. \\
+    \textbf{Simplicidade} (\code{critic-c}) & Lista concreta de remoções ou simplificações (código morto, wrappers desnecessários, duplicação), ou uma lista vazia acompanhada da justificativa de por que nada pode ser removido. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Testes falso-verdes são sempre BLOCKING]
+O \code{critic-a} rejeita quatro defeitos de teste, desde que consiga reproduzi-los:
+\begin{itemize}
+  \item Sistema sob teste substituído por mock.
+  \item Teste sem asserção ou tautológico (como \code{assert True}).
+  \item Teste de propriedade \code{INV-NNN} pulado ou enfraquecido.
+  \item Verificação E2E só de existência, ou tarefa \tagLIVE{} sem \file{live-qa-report.json}.
+\end{itemize}
+\end{warnbox}
+
+\beat{Passo 3 de 6}{Provando cada correção: \code{revert-proof} e \code{proof-coverage}}
+
+O commit de correção feito durante uma revisão costuma ser o ponto mais arriscado de um branch. Ele é escrito tarde, sob pressão, pelo mesmo agente que introduziu o bug. Na execução do Damascus que deu origem a essa regra, quatro de seis achados bloqueantes da rodada 3 eram regressões introduzidas pelas correções das rodadas 1 e 2 (três delas, vazamentos de credenciais), enquanto a suíte inteira continuava verde.
+
+Duas regras mecânicas barram esse padrão:
+
+\begin{enumerate}
+  \item Rodar \code{damascus revert-proof} sobre um manifesto \file{cases.json}.
+  \item Rodar \code{damascus proof-coverage} sobre todos os arquivos de produção alterados.
+\end{enumerate}
+
+Para cada caso, o \code{revert-proof} faz checkout da correção em um worktree descartável e confirma que o teste passa. Depois reverte apenas os arquivos de produção. O teste de proteção precisa ficar \textbf{RED}, e não \textbf{GREEN} nem \textbf{INCONCLUSIVE} por erro de importação. Em seguida, o \code{proof-coverage} falha se algum arquivo de produção alterado ficar sem prova RED verificada.
+
+\begin{terminal}[title={Verificando mecanicamente um commit de correção do hone}]
+damascus revert-proof --cases specs/001-x/cases.json \
+  --report-out specs/001-x/revert-proof-report.json
+
+damascus proof-coverage --base-ref <round-base-sha> --fix-ref HEAD \
+  --report specs/001-x/revert-proof-report.json
+\end{terminal}
+
+Além disso, duas regras de nível humano valem sempre que uma correção altera um limiar (como uma máscara ou uma verificação de permissão): \textbf{medir novamente nos dois sentidos} e garantir que a rodada $N+1$ revise os commits de correção da rodada $N$. Uma rodada só conta como limpa depois que todas as correções anteriores tiverem sido revisadas.
+
+\mgnote{Correções nunca alteram testes congelados em silêncio. Se um novo teste entrar em um arquivo travado em Amber, siga a Regra de Ouro: atualize \file{tasks.md} primeiro, rode \code{test-lock unlock}, adicione o teste e trave de novo.}
+
+\beat{Passo 4 de 6}{Exemplo prático: \code{001-cart-discount-codes}}
+
+O \code{hone} agrupou as seis tarefas de Mara em três unidades: \textbf{U1} (\code{T001}+\code{T002}, 246 linhas), \textbf{U2} (\code{T003}+\code{T004}+\code{T005}, 393 linhas) e \textbf{U3} (\code{T006}, 127 linhas).
+
+\begin{itemize}
+  \item \textbf{Rodada 1 (C):} \code{security\#1} encontrou um bug real. A rota \code{DELETE /cart/\{id\}/discount} não tinha a verificação \code{require\_cart\_owner} presente no \code{POST}. Qualquer cliente autenticado conseguia remover o desconto do carrinho de outra pessoa. Todos os testes existentes usavam a sessão do dono, então a suíte verde não percebeu.
+  \item \textbf{A correção:} em \file{tasks.md}, \code{T004} ganhou primeiro uma cláusula de gate para sessão alheia. O \code{tdd-test-generator} destravou o arquivo sob \code{AMBER-AMEND}, adicionou o novo teste (\code{test\_fr005\_...}), confirmou Amber (\code{expected 404, got 204}) e travou novamente. O commit de correção \code{7c2e41d} moveu a verificação para o roteador (+2/\ensuremath{-}1 linhas). O \code{revert-proof} devolveu \code{[PASS:RED]} e \code{proof-coverage} atingiu 100\%. O dono recebeu \code{204}/\code{200}; a sessão alheia recebeu \code{404}.
+  \item \textbf{Rodada 2 (A+):} uma suspeita \code{UNCONFIRMED} herdada da rodada anterior (vazamento pelo tempo de resposta do cupom) foi verificada com a medição de 1.000 requisições para cada caso: mediana de \textbf{2,1\,ms} em ambos. Descartada. As três unidades incluíram \code{7c2e41d} e concluíram a rodada limpa 1 de 2.
+  \item \textbf{Rodada 3 (A++):} nenhum achado e nenhum nit. Todas as unidades completaram a rodada limpa 2 de 2. Saída liberada para o Finish.
+\end{itemize}
+
+\beat{Passo 5 de 6}{A etapa Finish (após A++)}
+
+Antes de passar o bastão para que \code{finishing-a-development-branch} (da lista KEEP) abra o seu PR, o \code{smithy} executa quatro tarefas de encerramento:
+
+\begin{enumerate}
+  \item Sincronizar \file{plan.md} com as refatorações feitas e atualizar \file{README.md} (se a mudança for visível ao usuário) e \file{CHANGELOG.md} em \code{[Unreleased]}.
+  \item Rodar a skill \code{atlas} limitada à funcionalidade \code{NNN}, se estiver instalada; caso contrário, pular sem aviso.
+  \item Acrescentar no máximo uma lição respaldada por evidências em \file{.damascus/experience.md} e listá-la em \textbf{Precisa da sua decisão}.
+  \item Acrescentar uma linha \code{FINISH:} em \file{smithy-log.md} para que chamadas futuras de \code{smithy --resume} saibam que a funcionalidade foi concluída.
+\end{enumerate}
+
+\beat{Passo 6 de 6}{No gate e quando algo sai dos trilhos}
+
+\begin{gatebox}[Antes de digitar y no gate do hone]
+\begin{itemize}
+  \item Todas as unidades terminaram em \textbf{A++} (duas rodadas seguidas com 0 BLOCKING), com as correções da rodada $N$ revisadas na rodada $N+1$?
+  \item \code{damascus revert-proof} ficou RED e \code{proof-coverage} atingiu 100\% em todas as correções?
+  \item Revise todos os achados rejeitados, NITs adiados e qualquer nova entrada em \file{.damascus/experience.md}.
+  \item Confirme que nenhuma edição em \file{AGENTS.md} ou em \file{.damascus/} foi feita sem solicitação.
+\end{itemize}
+\end{gatebox}
+
+\textbf{Limite de rodadas:} se o \code{hone} não alcançar A++ em três rodadas, ele para e pede intervenção humana. Em geral isso aponta para uma especificação insuficiente (volte ao \code{temper}) ou uma tarefa grande demais (volte ao \code{anvil}).
+
+\begin{summarybox}[Resumo de um minuto: hone e Finish]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Entrada} & Diff verde e commitado + \file{quench-log.md} do \code{quench} \\
+  \textbf{\sffamily Saída} & \file{code-review.md} (A++), relatório de \code{revert-proof}, docs atualizados, linha \code{FINISH:} \\
+  \textbf{\sffamily Regra do gate} & Todas as unidades $\leq 400$ linhas em A++, \code{proof-coverage} 100\%, docs sincronizados \\
+  \textbf{\sffamily Próximo passo} & Abrir PR via \code{finishing-a-development-branch} (e CI local) \\
+\end{tabularx}
+\end{summarybox}

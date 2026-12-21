@@ -1,0 +1,167 @@
+% =============================================================================
+% Chapitre 7 — Phase 4 : quench (Exécution BDD/TDD & tests gelés)
+% =============================================================================
+\chapter{Phase 4~: \chcode{quench} --- rouge, ambre, vert et tests gelés}
+\label{ch:quench}
+
+\begin{whybox}[L'enjeu de cette phase]
+Le TDD classique demande à l'agent d'écrire un test qui échoue, puis de le faire passer. En pratique, les agents IA se jettent directement sur le code, ou modifient le test quand leur code casse. \code{quench} intercale une \textbf{phase ambre} entre le rouge et le vert~: le test doit échouer pour la \emph{bonne raison} avant qu'aucun code n'existe, et \code{damascus test-lock} le fige par empreintes SHA-256.
+\end{whybox}
+
+Lancez-le avec \code{/quench} (alias \code{/bdd-tdd-execution}) ou approuvez le jalon \code{temper}. Il produit les scénarios BDD sous \file{tests/features/}, les tests unitaires et d'intégration, les éventuels artefacts Playwright ou de contrôle en conditions réelles, le code de production ainsi que \file{specs/NNN-<slug>/quench-log.md}, journal de bord alimenté uniquement par ajout.
+
+\beat{Point 1 sur 6}{Votre rôle et celui de l'agent}
+
+\begin{jobsplit}
+  Rester en retrait entre les tâches~; \code{quench} ne s'arrête pas après chaque tâche. & Écrire d'abord les scénarios BDD, puis enchaîner rouge $\to$ ambre $\to$ vert pour chaque tâche, dans l'ordre. \\
+  Passer en revue chaque dérogation, exception de gel et note \code{formal: tool not installed} au jalon. & Relancer soi-même chaque vérification des phases ambre et verte au lieu de se fier au compte rendu d'un sous-agent. \\
+  Approuver les modifications dictées par la règle d'or (\file{spec.md}/\file{tasks.md}) avant de déverrouiller un test. & Ne jamais laisser un agent de test écrire du code, ni un implémenteur modifier un test. \\
+\end{jobsplit}
+
+\beat{Point 2 sur 6}{Le cycle rouge-ambre-vert et le gel des tests}
+
+Un test qui échoue sur \code{ImportError} ne prouve rien~: il montre seulement que le fichier n'existe pas encore. La phase ambre exige un véritable échec d'assertion --- par exemple \code{AssertionError: expected 152, got None}. Ce n'est qu'à ce moment que \code{quench} fait confiance au test et le fige.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 8mm]
+    \node[damRedBox, minimum width=22mm, minimum height=10mm] (red) {\textbf{Rouge}\\{\tiny test présent~;}\\{\tiny échec quelconque}};
+    \node[damAmberBox, right=12mm of red, minimum width=26mm, minimum height=10mm] (amber) {\textbf{Ambre}\\{\tiny échoue sur une}\\{\tiny vraie assertion}};
+    \node[damAmberBox, below=5mm of amber, draw=damAmber, line width=1pt, minimum width=26mm] (lock) {\textbf{test-lock lock}\\{\tiny SHA-256 gelé}};
+    \node[damGreenBox, right=13mm of amber, minimum width=24mm, minimum height=10mm] (green) {\textbf{Vert}\\{\tiny code minimal}\\{\tiny tests intacts}};
+    \node[damBlueBox, right=10mm of green, minimum width=25mm, minimum height=10mm] (sg) {\textbf{Vert stable}\\{\tiny 3$\times$ ordre aléatoire}\\{\tiny test-lock verify}};
+    \node[damStage, right=10mm of sg, fill=damGreenBg, draw=damGreen, minimum width=25mm, minimum height=10mm] (gates) {\textbf{Contrôles}\\{\tiny statique · bdd · live}\\{\tiny mutation · trace}};
+
+    \draw[damRedArr] (red) -- node[above=1pt, font=\sffamily\tiny\color{damRed}] {corriger l'outillage} (amber);
+    \draw[damAmberArr] (amber) -- (lock);
+    \draw[damAmberArr] (amber) -- node[above=1pt, font=\sffamily\tiny\color{damAmber}] {agent impl.} (green);
+    \draw[damGreenArr] (green) -- (sg);
+    \draw[damGreenArr] (sg) -- (gates);
+    \draw[damRedArr, rounded corners=3pt] (sg.north) -- ++(0,5.5mm) -| node[pos=0.25, above=1pt, font=\sffamily\tiny\color{damRed}] {tout résultat intermittent $\to$ retour au rouge (trouver la cause, ne jamais relancer)} (red.north);
+    \draw[damRedArr, rounded corners=3pt] (gates.south) -- ++(0,-6.5mm) -| node[pos=0.25, below=1pt, font=\sffamily\tiny\color{damRed}] {constat statique sur ligne modifiée $\to$ retour au rouge} (green.south);
+  \end{tikzpicture}%
+  }
+  \caption{Le cycle rouge-ambre-vert par tâche. La phase ambre fige les tests avec \code{damascus test-lock} avant que l'agent d'implémentation n'écrive une seule ligne de code de production.}
+  \label{fig:rag-cycle}
+  \end{fullwidthblock}
+\end{figure}
+
+\begin{terminal}[title={Comment quench verrouille, vérifie et (rarement) déverrouille les tests}]
+# At Amber, freeze every test for task T001
+damascus test-lock lock --task T001
+
+# At Green, prove zero edits occurred during implementation
+damascus test-lock verify
+
+# Only after spec.md/tasks.md changed first (Golden Rule / SCR-NNN)
+damascus test-lock unlock --reason "AMBER-AMEND: tasks.md T004 gate clause"
+\end{terminal}
+
+\mgnote{Pour une protection absolue au niveau des outils, activez \code{damascus hook-guard} comme crochet \code{PreToolUse} (chapitre~\ref{ch:customizing}).}
+
+\beat{Point 3 sur 6}{BDD d'abord, recette en conditions réelles et modes \tagHARD{}}
+
+Avant de traiter les tâches une par une, \code{quench} rédige des scénarios Gherkin clairs pour chaque récit utilisateur et les relie à de véritables définitions d'étapes (\emph{step definitions}). Il lance ensuite \code{damascus bdd-check}, ce qui déjoue un piège subtil~: des fichiers \file{.feature} non reliés qui passent silencieusement sous \code{pytest} sans qu'aucun scénario soit collecté.
+
+Pour les invariants (\code{INV-NNN}), \code{quench} écrit des tests fondés sur les propriétés (avec Hypothesis, \code{fast-check} ou \code{proptest}) en complément des tests à base d'exemples.
+
+Trois étiquettes spéciales modifient l'exécution d'une tâche dans \code{quench}~:
+
+\begin{itemize}
+  \item \textbf{\tagUX{} (interface navigateur)~:} rédiger un fichier Playwright \file{.spec.ts} et l'exécuter sous Chromium et Firefox en cycle rouge-ambre-vert.
+  \item \textbf{\tagLIVE{} (interface d'exécution réelle)~:} exécuter \code{damascus live-check} sur la vraie CLI ou un serveur éphémère en boucle locale (\emph{loopback}). Chaque interface exposée exige une sonde positive et une sonde négative afin qu'une doublure renvoyant toujours \code{200 OK} échoue systématiquement. Les groupes de processus sont nettoyés dans un bloc \code{finally:}.
+  \item \textbf{\tagHARD{} (tâches délicates)~:} choisir l'un des trois modes expérimentaux~:
+    \begin{enumerate}
+      \item \emph{Échantillonnage avec sélection~:} lancer deux ou trois tentatives indépendantes et retenir la solution gagnante la plus simple.
+      \item \emph{\code{autoresearch} borné~:} lancer jusqu'à cinq cycles hypothèse/évaluation/retour arrière via \code{labcoat}. Consigner les résultats dans \file{autoresearch-<T>.tsv}.
+      \item \emph{Vérification formelle facultative~:} exécuter \code{TLA+/TLC}, \code{Lean 4}, \code{Alloy} ou \code{Z3} lorsque l'option a été activée.
+    \end{enumerate}
+\end{itemize}
+
+\beat{Point 4 sur 6}{Tâches \tagP{} en parallèle et contrôles de durcissement}
+
+Au sein d'une même phase, les tâches \tagP{} peuvent s'exécuter en parallèle --- mais seulement après un contrôle préalable strict. Si deux tâches se chevauchent ou touchent un pivot partagé, \code{quench} retire \tagP{}, consigne une remarque à l'intention d'\code{anvil} et les exécute l'une après l'autre.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=22mm, minimum height=9mm] (batch) {Lot de phase\\{\tiny tâches \tagP{}}};
+    \node[damAmberBox, right=7mm of batch, minimum width=29mm, minimum height=9mm] (check) {Contrôle étape 0\\{\tiny disjointes et sans pivot~?}};
+    \node[damRedBox, below=7mm of check, minimum width=29mm] (strip) {Retirer \tagP{}\\{\tiny exécuter en série}};
+    \node[damBlueBox, right=12mm of check, yshift=7mm, minimum width=27mm] (wt1) {arbre Git~: T002\\{\tiny rouge$\to$ambre$\to$vert}};
+    \node[damBlueBox, right=12mm of check, yshift=-7mm, minimum width=27mm] (wt2) {arbre Git~: T003\\{\tiny rouge$\to$ambre$\to$vert}};
+    \node[damBox, right=12mm of check, xshift=40mm, minimum width=28mm, minimum height=12mm] (merge) {Fusionner UNE\\{\tiny relancer la suite 3$\times$}\\{\tiny + contrôles statiques}};
+    \node[damGreenBox, right=8mm of merge, minimum width=25mm, minimum height=9mm] (log) {Cocher \file{tasks.md}\\{\tiny cocher sur la branche}};
+
+    \draw[damArr] (batch) -- (check);
+    \draw[damRedArr] (check) -- node[right=2pt, font=\sffamily\tiny\color{damRed}] {non} (strip);
+    \draw[damArr] (check.east) -- ++(5mm,0) node[above=1pt, font=\sffamily\tiny] {oui} |- (wt1.west);
+    \draw[damArr] (check.east) -- ++(5mm,0) |- (wt2.west);
+    \draw[damArr] (wt1.east) -- ++(5mm,0) |- ([yshift=2mm]merge.west);
+    \draw[damArr] (wt2.east) -- ++(5mm,0) |- ([yshift=-2mm]merge.west);
+    \draw[damGreenArr] (merge) -- (log);
+  \end{tikzpicture}%
+  }
+  \caption{Exécution parallèle \tagP{} dans \code{quench}. Les tâches sont réalisées dans des arbres de travail Git isolés (\emph{worktrees}) et sont fusionnées une à une dans la branche de travail, sans jamais modifier \file{tasks.md} ni \file{quench-log.md} dans un arbre de travail.}
+  \label{fig:parallel-worktrees}
+  \end{fullwidthblock}
+\end{figure}
+
+En phase verte, une seule exécution réussie ne suffit jamais. Chaque tâche doit franchir ces contrôles de durcissement avant d'être cochée~:
+
+\begin{itemize}
+  \item \textbf{Vert stable (3$\times$)~:} exécuter les tests nouveaux et modifiés trois fois dans un ordre aléatoire. Au moindre échec intermittent, retour au rouge. Ne relancez jamais un test intermittent en espérant qu'il passe.
+  \item \textbf{Contrôles statiques~:} vérificateur de types, analyseur de code (\emph{linter}), outil d'analyse de sécurité et audit de dépendances configurés par le dépôt hôte.
+  \item \textbf{Tests de mutation ciblés~:} lancer \code{mutmut}, \code{Stryker} ou \code{cargo-mutants} uniquement sur les fichiers modifiés. Un mutant survivant révèle un test faible --- renforcez-le en appliquant la règle d'or ou consignez une dérogation explicite. La couverture de lignes est affichée, mais n'est jamais bloquante.
+  \item \textbf{Balayage de traçabilité FR/INV~:} vérifier que chaque identifiant \code{FR-NNN} et \code{INV-NNN} de \file{spec.md} apparaît dans \file{tests/}. Aucun identifiant \code{UNTESTED} toléré.
+\end{itemize}
+
+\beat{Point 5 sur 6}{Parcours guidé~: \code{001-cart-discount-codes}}
+
+Trois épisodes réels tirés du \file{quench-log.md} de Mara montrent que ces contrôles en valent la peine~:
+
+\begin{table}[H]
+  \centering
+  \caption{Échantillonnage avec sélection sur \code{T003} (\tagHARD{})~: comparaison des tentatives.}
+  \label{tab:t003-select}
+  \begin{tabularx}{\linewidth}{@{}L{17mm} L{14mm} L{21mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Tentative} & \textbf{\sffamily\small Tests} & \textbf{\sffamily\small Mutation} & \textbf{\sffamily\small Résultat et motif} \\
+    \midrule
+    A & 16/17 & --- & Utilisait \code{ROUND\_HALF\_EVEN}~; a échoué sur la règle \code{2.5 -> 3}. Rejetée. \\
+    \textbf{B} & \textbf{17/17} & \textbf{0 survivant} & Calcul entier \code{(subtotal * value + 50) // 100}, 41 lignes. \textbf{Retenue.} \\
+    C & 17/17 & 1 survivant & Ajoutait une clause de garde inutile, \code{subtotal < 0} (code mort)~; mutant survivant. Rejetée. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Puis, sur \code{T006}, le nouveau test de concurrence n'est passé que \textbf{deux fois sur trois}. Lors d'une exécution, une violation de contrainte d'unicité s'est traduite par une erreur HTTP 500, car \code{IntegrityError} était interceptée hors de \code{session.begin()}. \code{quench} a renvoyé la tâche au rouge, déplacé le bloc \code{except} à l'intérieur de la transaction et obtenu 20 exécutions réussies sur 20 --- sans modifier un seul test.
+
+Enfin, dans \code{T004}, un mutant modifiait le message passé à \code{logger.info}. Aucune exigence ne contraignait le libellé du journal, et un autre test prouvait déjà qu'aucun code de remise n'apparaissait dans les journaux. La dérogation correspondante (mutant survivant toléré) a été consignée honnêtement dans \file{quench-log.md} pour relecture humaine au jalon.
+
+\beat{Point 6 sur 6}{Au jalon et quand tout dérape}
+
+\begin{gatebox}[Avant de saisir y au jalon quench]
+\begin{itemize}
+  \item Chaque tâche de \file{tasks.md} est-elle cochée avec sa trace rouge/ambre/vert~?
+  \item La traçabilité signale-t-elle zéro FR ou INV \code{UNTESTED}~?
+  \item \code{live-qa:} indique-t-il \code{ok} (avec chemin du rapport) ou explicitement \code{skipped}~?
+  \item Avez-vous relu chaque \textbf{dérogation de mutation}, \textbf{exception de gel} et mention \code{formal: tool not installed}~?
+  \item Approuvez-vous une justification comme celle de \code{T004}~? Sinon, resserrez la spécification et le test dès maintenant.
+\end{itemize}
+\end{gatebox}
+
+\textbf{Si un agent vous demande de «~sauter les tests juste une fois~», refusez.} Sans \code{quench}, il n'existe aucune preuve par le test. Si vous tenez vraiment à une dérogation consignée pour l'audit, lancez \code{smithy --skip quench}.
+
+\begin{summarybox}[L'essentiel en une minute~: quench]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Entrée} & Triplet A++ et \file{review.md} issus de \code{temper} \\
+  \textbf{\sffamily Sortie} & Tests verts, code, rapport de recette en conditions réelles (pour les tâches \tagLIVE{}) et \file{quench-log.md} \\
+  \textbf{\sffamily Règle de jalon} & Toutes les tâches au vert, \code{test-lock verify} propre, 3$\times$ vert stable, 0 FR/INV \code{UNTESTED} \\
+  \textbf{\sffamily Phase suivante} & \code{hone} (chapitre~\ref{ch:hone}) \\
+\end{tabularx}
+\end{summarybox}

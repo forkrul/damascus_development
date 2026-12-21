@@ -1,0 +1,88 @@
+% =============================================================================
+% परिशिष्ट C — एक-पृष्ठीय मुद्रण-योग्य गेट स्वीकृति कार्ड (सख्ती से 1 पृष्ठ)
+% =============================================================================
+\clearpage
+\newgeometry{top=9mm, bottom=9mm, left=12mm, right=12mm}
+\chapter*{एक-पृष्ठीय गेट स्वीकृति कार्ड}
+\addcontentsline{toc}{chapter}{परिशिष्ट C: एक-पृष्ठीय गेट स्वीकृति कार्ड}
+\markboth{गेट स्वीकृति कार्ड}{गेट स्वीकृति कार्ड}
+\thispagestyle{plain}
+
+\vspace{-6mm}
+{\sffamily\scriptsize\color{damSlateMuted}किसी भी Damascus गेट पर \code{y/N} का उत्तर देते समय यह पृष्ठ खुला रखें। हर ज़रूरी निर्णय हैंडऑफ़ में सबसे ऊपर, ``\textbf{आपका निर्णय चाहिए}'' खंड में दिखता है।\par}
+\vspace{1mm}
+
+\begin{tcolorbox}[damboxbase, colback=damPlanBg, colframe=damPlanBlue, coltitle=damPlanBlue,
+  title={SPDD का स्वर्णिम नियम}, before skip=1pt, after skip=2pt, top=1mm, bottom=1mm, fontupper=\scriptsize]
+\textbf{जब वास्तविकता प्रॉम्प्ट से अलग हो जाए, तो कोड बदलने से पहले प्रॉम्प्ट को ठीक करें।}
+फ़्रीज़ टेस्ट या व्यवहार बदलने से पहले \file{spec.md}/\file{tasks.md} संपादित करें। साफ़ रीफ़ैक्टर वापस \file{plan.md} में सिंक करें।
+\end{tcolorbox}
+
+\newcommand{\chk}{{\color{damSteel}\tiny\faSquare[regular]}\hspace{1pt}}
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.04}
+\renewcommand{\baselinestretch}{1.05}\selectfont
+\begin{tabularx}{\textwidth}{@{}L{18mm} L{29mm} Y@{}}
+  \toprule
+  \textbf{\sffamily चरण} & \textbf{\sffamily आर्टिफ़ैक्ट} & \textbf{\sffamily \code{y} टाइप करने से पहले जाँच} \\
+  \midrule
+  \textbf{1. \code{forge}} & \file{.prd/NNN\_slug.md} &
+  \chk कच्चा विचार ज्यों का त्यों \enspace \chk सभी 7 REASONS खंड भरे \enspace \chk स्पष्ट नॉन-गोल दर्ज \enspace \chk Norms असली टूल नामों सहित \enspace \chk हर \code{INV-NNN} परीक्षण योग्य \enspace \chk समवर्तिता/धन होने पर \code{Formal verification:} भरा \enspace \chk कोई \code{[ASSUMED]} बिंदु अपुष्ट नहीं \enspace \chk फ़ाइल स्टेज/कमिट \\
+  \midrule
+  \textbf{2. \code{anvil}} & \file{spec.md}, \file{plan.md}, \file{tasks.md} &
+  \chk \code{Recon \& Baseline} ने \code{HEAD} जाँचा \enspace \chk हर FR पर \tagDELTA{}/\tagINV{} टैग \enspace \chk हर SC के खंडन का तरीका दर्ज \enspace \chk हर FR/INV $\geq 1$ टास्क से जुड़ा \enspace \chk टास्क $\leq 400$ पंक्तियाँ \enspace \chk \tagP{} टास्क अलग, कोई साझा हब नहीं \enspace \chk \tagLIVE{}/\tagUX{}/\tagHARD{} टैग लगे \enspace \chk फ़ाइलें स्टेज/कमिट \\
+  \midrule
+  \textbf{3. \code{temper}} & \file{review.md} &
+  \chk \textbf{A++} पर समाप्त (लगातार दो 0-BLOCKING राउंड) \enspace \chk कोई B+ ओवरलैप सीमा नहीं \enspace \chk समीक्षक राउंड/रेटिंग से अनजान \enspace \chk कोई \code{rule-auditor fallback} नहीं गिना गया \enspace \chk सभी खारिज निष्कर्ष देखे \enspace \chk खुले \code{UNCONFIRMED} जाँचे \enspace \chk लंबित औपचारिक-सत्यापन विकल्प तय किया \\
+  \midrule
+  \textbf{4. \code{quench}} & \file{quench-log.md},\newline टेस्ट + कोड &
+  \chk हर टास्क रेड/एम्बर/ग्रीन लॉग सहित टिक \enspace \chk \code{bdd-check} साफ़ \enspace \chk \code{test-lock verify} साफ़ \enspace \chk 3$\times$ स्थिर-हरा \enspace \chk स्टैटिक + सीमित म्यूटेशन पास या छूट दर्ज \enspace \chk 0 \code{UNTESTED} FR/INV \enspace \chk \code{live-qa:} \code{ok} या \code{skipped} \enspace \chk सभी छूटें और \code{formal:} नोट देखे \\
+  \midrule
+  \textbf{5. \code{hone}} & \file{code-review.md},\newline\file{revert-proof.json} &
+  \chk हर $\leq 400$-पंक्ति इकाई \textbf{A++} पर समाप्त \enspace \chk राउंड $N$ के सुधार राउंड $N+1$ में जाँचे \enspace \chk ड्यूल ट्रेस (\code{prod+test}) संलग्न \enspace \chk कोई नकली-हरा टेस्ट नहीं \enspace \chk \code{revert-proof} RED व \code{proof-coverage} 100\% \enspace \chk दोनों दिशाओं (अनुमति/निषेध) में दोबारा जाँचा \enspace \chk कोई अनपेक्षित \file{AGENTS.md}/\file{.damascus/} बदलाव नहीं \\
+  \midrule
+  \textbf{Finish} & \file{smithy-log.md},\newline\file{experience.md} &
+  \chk \file{plan.md} सिंक \enspace \chk \file{README.md} व \file{CHANGELOG.md} अपडेट \enspace \chk \code{atlas} चला या छोड़ा \enspace \chk नई \file{experience.md} प्रविष्टि जाँची (यदि हो) \enspace \chk \code{FINISH:} पंक्ति दर्ज \enspace \chk PR वर्कफ़्लो को सौंपा \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{1.5mm}
+\begin{tcolorbox}[damboxbase, colback=damAmberBg, colframe=damAmber, coltitle=damAmber,
+  title={छह मौके जब smithy को रुकना ही पड़ता है}, before skip=1pt, after skip=1.8pt, top=1mm, bottom=1mm, fontupper=\scriptsize]
+\renewcommand{\baselinestretch}{1.04}\selectfont
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  1. चरण समाप्ति (\code{--auto-after-temper} केवल \code{quench}$\to$\code{hone} के बीच का विराम छोड़ता है) &
+  4. \code{quench} के बीच उभरी स्पेक अस्पष्टता \\
+  2. राउंड सीमा (\code{temper} में 5, \code{hone} में 3) &
+  5. होस्ट ड्रिफ़्ट डिटेक्टर अलर्ट (\file{specs/**} के बिना \file{src/**}) \\
+  3. बीच रास्ते में दायरे का बदलाव (``चलो X भी जोड़ देते हैं'') &
+  6. 3-बार विफलता पर \code{STALL:} सर्किट-ब्रेकर \\
+\end{tabularx}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damRedBg, colframe=damRed, coltitle=damRed,
+  title={चार बातें, जो कभी न करें}, before skip=1pt, after skip=1.8pt, top=1mm, bottom=1mm, fontupper=\scriptsize]
+\renewcommand{\baselinestretch}{1.04}\selectfont
+\begin{itemize}[leftmargin=4mm, itemsep=0.3pt, topsep=0.3pt]
+  \item \textbf{A या A+ पर मर्ज न करें।} A++ (लगातार दो स्वच्छ राउंड) का इंतज़ार करें।
+  \item \textbf{पास कराने के लिए एम्बर-लॉक टेस्ट न बदलें।} कोड सुधारें, या पहले \file{spec.md}/\file{tasks.md} बदलकर \code{test-lock unlock} चलाएँ।
+  \item \textbf{हरा होने तक अस्थिर टेस्ट दोबारा न चलाएँ।} हर अस्थिरता एक बग है (\code{T006} याद रखें)।
+  \item \textbf{\file{vendor/damascus/} संपादित न करें।} प्रोजेक्ट नियम \file{.damascus/addenda/<stage>.md} में रखें।
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damCodeBg, colframe=damSteel, coltitle=damSteel,
+  title={झटपट कमांड (उपभोक्ता रिपो के रूट से)}, before skip=1pt, after skip=0pt, top=1mm, bottom=1mm, fontupper=\scriptsize\ttfamily]
+./vendor/damascus/install.sh --verify\hfill \textsf{\# लिंक स्वास्थ्य}\\
+./vendor/damascus/install.sh test-lock verify\hfill \textsf{\# एम्बर फ़्रीज़ जाँच}\\
+./vendor/damascus/install.sh bdd-check\hfill \textsf{\# .feature बाइंडिंग}\\
+./vendor/damascus/install.sh revert-proof --cases specs/NNN/cases.json --report-out specs/NNN/rp.json\\
+./vendor/damascus/install.sh proof-coverage --base-ref <SHA> --fix-ref HEAD --report specs/NNN/rp.json\\
+./vendor/damascus/install.sh agent-run --probe\hfill \textsf{\# उपलब्ध मॉडल}
+\end{tcolorbox}
+
+\restoregeometry

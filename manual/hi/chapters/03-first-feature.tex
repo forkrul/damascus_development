@@ -1,0 +1,109 @@
+% =============================================================================
+% अध्याय 3 — शुरू से अंत तक आपका पहला फ़ीचर (15 मिनट की पढ़ाई)
+% =============================================================================
+\chapter{शुरू से अंत तक आपका पहला फ़ीचर (15 मिनट की पढ़ाई)}
+\label{ch:first-feature}
+
+इस अध्याय को पढ़ने में लगभग 15 मिनट लगते हैं। यह आपको एक असली रन की शुरुआत से अंत तक की सैर कराता है ताकि आप प्रत्येक चरण में गहराई से जाने से पहले पूरा ढाँचा देख सकें। Damascus यह पूरा उदाहरण \file{examples/cart-discounts/} में उपलब्ध कराता है।
+
+पढ़ने के समय को बनाने का समय न समझ बैठें। मारा ने फ़ीचर \code{001-cart-discount-codes} तीन कैलेंडर दिनों (\code{2026-03-09 09:12} से \code{2026-03-11 12:45}) में बनाया था, जिसमें 6 टास्क, 57 टेस्ट और कुल 6 समीक्षा राउंड (3 \code{temper} में, 3 \code{hone} में) थे।
+
+\mgnote{\textbf{पढ़ना बनाम चलाना:} अभी रिकॉर्ड पढ़ने में 15 मिनट लगाएँ। एक असली 6-टास्क फ़ीचर कई सेशनों में चलता है और \code{smithy --resume} से सुरक्षित रूप से रुकता-चलता है।}
+
+\section{कच्चा विचार}
+
+सब कुछ मारा के ठीक उन्हीं शब्दों से शुरू होता है, जिन्हें ज्यों का त्यों PRD के शीर्ष पर चिपकाया गया था:
+
+\begin{terminal}[title={.prd/001\_cart-discount-codes.md में दर्ज कच्चा विचार}]
+"we need discount codes on the cart -- percentage ones like SPRING20 and
+fixed ones like a fiver off. they should expire, and a customer should only
+get to use a code once. and it must never make the cart cheaper than free
+or, god forbid, more expensive."
+\end{terminal}
+
+यह प्रॉम्प्ट इंसान को एकदम साफ़ लगता है, फिर भी इसमें छह असली बग छिपे हैं। प्रतिशत की राउंडिंग कैसे होगी? कोड ठीक समाप्ति वाले सेकंड पर एक्सपायर होगा या एक सेकंड बाद? गेस्ट यूज़र कोड लगाए तो क्या होगा? क्या दो समवर्ती चेकआउट एक ही कोड को दो बार इस्तेमाल कर सकते हैं? Damascus मर्ज से पहले इनमें से हर सवाल सामने ले आएगा।
+
+\section{\code{smithy} से पाइपलाइन शुरू करना}
+
+अपने एजेंट सेशन में \code{/smithy} चलाएँ (या एजेंट से इस फ़ीचर के लिए \code{smithy} स्किल चलाने को कहें)। \code{smithy} \file{.prd/} और \file{specs/} देखता है, पाता है कि अभी कुछ नहीं बना है और \code{forge} शुरू कर देता है।
+
+यह रहा मारा के रन का असली \file{smithy-log.md}। ध्यान दें कि काम तीन कैलेंडर दिनों तक चला और एक चरण के बीच में रुकने के बाद भी कोई जानकारी नहीं खोई:
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md}]
+2026-03-09 09:12  START: no .prd/001_*.md -> run forge
+2026-03-09 10:05  GATE: forge complete -- .prd/001_cart-discount-codes.md -- user: y (run anvil)
+2026-03-09 11:48  GATE: anvil complete -- specs/001-cart-discount-codes/{spec,plan,tasks}.md -- user: N (halt; "smithy --resume" to continue)
+2026-03-10 09:02  RESUME: detected stage=temper (triplet present, no review.md)
+2026-03-10 10:31  GATE: temper complete -- review.md A++ in 3 rounds -- user: y (run quench)
+2026-03-10 15:40  HALT: session ended mid-quench -- tasks.md T001-T004 checked, T005-T006 unchecked; resume with "smithy --resume"
+2026-03-11 08:15  RESUME: detected stage=quench (tasks.md has 2 unchecked items)
+2026-03-11 10:22  GATE: quench complete -- quench-log.md (6 tasks green, 57 tests, 0 UNTESTED FRs, CI #412) -- user: y (run hone)
+2026-03-11 12:30  GATE: hone complete -- code-review.md A++ in 3 rounds (1 blocking finding fixed via tasks.md -> test -> code) -- user: y (run finish step)
+2026-03-11 12:45  FINISH: docs updated · atlas skipped (atlas skill not available) · experience Gate every owner-only route with a foreign-session test
+2026-03-11 12:45  HANDOFF: superpowers:finishing-a-development-branch -- PR "feat(cart): discount codes (001)"
+\end{terminal}
+
+\mgnote{पंक्ति 6 देखें: मारा का सेशन \code{T004} के बाद रुक गया था। अगली सुबह \code{smithy --resume} ने \file{tasks.md} पढ़ा और ठीक \code{T005} से काम आगे बढ़ाया।}
+
+\section{गेट हैंडऑफ़ पढ़ना}
+
+हर चरण के अंत में \code{smithy} एक जैसे ढाँचे वाला संक्षिप्त हैंडऑफ़ प्रिंट करता है। ज़रूरी निर्णय सबसे ऊपर रहते हैं ताकि किसी लंबे सारांश के नीचे दबी हुई कोई छूट आपकी नज़र से ओझल न रह जाए।
+
+\begin{terminal}[title={एक सामान्य गेट हैंडऑफ़ कैसा दिखता है}]
+[OK] Stage quench complete.
+  Needs your call: 1 mutation waiver (T004 log-string mutant, quench-log.md)
+  Changed: src/shop/discounts/*, alembic/versions/20260310_discount_codes.py, tests/*
+  Found: 6 tasks green, 57 tests passing, 0 UNTESTED FRs, CI #412 green
+  Next stage: hone -- run? (y/N)
+  To resume later: smithy --resume
+  To skip the next stage: smithy --skip hone
+\end{terminal}
+
+आप \file{quench-log.md} खोलकर देख सकते हैं कि लॉग-स्ट्रिंग छूट उचित है या नहीं, और फिर \code{hone} शुरू करने के लिए \code{y} टाइप कर सकते हैं, या दिन खत्म करने के लिए \code{N} टाइप करके बाद में वहीं से काम जारी रख सकते हैं।
+
+\section{प्रत्येक चरण ने वास्तव में क्या पकड़ा}
+
+देखें कि अगर मारा चैट प्रॉम्प्ट से सीधे कोड लिखवा लेतीं तो क्या-क्या प्रोडक्शन में पहुँच जाता:
+
+\begin{table}[H]
+  \centering
+  \caption{\code{001-cart-discount-codes} के दौरान Damascus द्वारा पकड़े गए वास्तविक दोष।}
+  \label{tab:cart-catches}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{26mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small चरण} & \textbf{\sffamily\small क्या हुआ} & \textbf{\sffamily\small प्रभाव} \\
+    \midrule
+    \code{forge} & नॉन-गोल और NFR लॉक हुए & एडमिन CRUD और स्टैक्ड कोड दायरे से बाहर रहे; फ़्लोटिंग-पॉइंट गणित प्रतिबंधित हुआ। \\
+    \code{anvil} & काम 6 टास्कों में बँटा & सबसे बड़ा डिफ़ केवल 171 पंक्तियों का रहा, जो 400 पंक्तियों के समीक्षा बजट से काफ़ी नीचे है। \\
+    \code{temper} & राउंड 1 में 3 खामियाँ मिलीं & हाफ़-अप राउंडिंग जोड़ी गई, समाप्ति नियम \code{expires\_at <= now} तय हुआ और चेकआउट हुक पथ पक्का हुआ। Redis कैश का सुझाव YAGNI मानकर खारिज हुआ। \\
+    \code{quench} & \code{T003} का चयन और \code{T006} की अस्थिरता & \code{T003} में गलत \code{ROUND\_HALF\_EVEN} गणित खारिज हुआ। \code{T006} के 3 में से केवल 2 बार पास होने से असली ट्रांज़ैक्शन-स्कोप रेस पकड़ी गई। \\
+    \code{hone} & राउंड 1 सुरक्षा जाँच & पकड़ा गया कि \code{DELETE /cart/\{id\}/discount} में \code{require\_cart\_owner} नहीं था। दूसरे ग्राहक के सेशन वाला टेस्ट जोड़ा गया और \code{revert-proof} से RED की पुष्टि हुई। \\
+    Finish & 1 सबक दर्ज हुआ & भविष्य के फ़ीचरों के लिए दूसरे ग्राहक के सेशन वाले टेस्ट का सबक \file{.damascus/experience.md} में सहेजा गया। \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{इन नौ फ़ाइलों को पहचानें}
+
+पूरा हो चुका फ़ीचर एक साफ़-सुथरा फ़ोल्डर रिकॉर्ड छोड़ जाता है जो ऑडिट लॉग का भी काम करता है:
+
+\begin{itemize}
+  \item \file{.prd/001\_cart-discount-codes.md}: मंज़ूर किया गया REASONS PRD।
+  \item \file{specs/001-cart-discount-codes/spec.md}, \file{plan.md}, \file{tasks.md}: आवश्यकताएँ, योजना और टास्क सूची।
+  \item \file{review.md}: A++ पर समाप्त होने वाले \code{temper} के तीन राउंड।
+  \item \file{quench-log.md}: \code{T001}--\code{T006} के रेड, एम्बर, ग्रीन, छूटें और गेट।
+  \item \file{code-review.md}: A++ पर समाप्त होने वाले \code{hone} के तीन राउंड।
+  \item \file{smithy-log.md}: टाइमस्टैम्प, विराम, रेज़्यूमे और अंतिम \code{FINISH:} पंक्ति।
+  \item \file{.damascus/experience.md}: इस रन से अर्जित एक पुनरुपयोगी सबक।
+\end{itemize}
+
+\mgnote{हर फ़ाइल सादे Markdown में है। आपका कोई भी साथी PR समीक्षा करते समय पाँच मिनट में साक्ष्य की पूरी कड़ी जाँच सकता है।}
+
+\begin{summarybox}[अध्याय 3 का सारांश]
+\begin{itemize}
+  \item फ़ीचर \code{/smithy} से शुरू करें; रुका हुआ फ़ीचर \code{smithy --resume} से आगे बढ़ाएँ।
+  \item स्थिति डिस्क पर रहती है, इसलिए सेशन बदलने या रुकने पर कुछ भी नहीं खोता।
+  \item असली दोष अलग-अलग चरणों में पकड़े जाते हैं: दायरे की गड़बड़ियाँ \code{forge} में, सीमा-स्थितियाँ \code{temper} में, रेस \code{quench} में और ऑथ बग \code{hone} में।
+  \item भाग~II इसी फ़ीचर के सहारे प्रत्येक चरण का विस्तार से वर्णन करता है।
+\end{itemize}
+\end{summarybox}

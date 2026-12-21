@@ -1,0 +1,158 @@
+% =============================================================================
+% Chapitre 2 — Installer Damascus et l'intégrer à votre dépôt
+% =============================================================================
+\chapter{Installer Damascus et l'intégrer à votre dépôt}
+\label{ch:install-and-wire}
+
+Damascus est distribué sous forme de sous-module Git, et non de paquet global. Vous l'épinglez sur une étiquette de version dans \file{vendor/damascus}, puis vous lancez \code{install.sh} pour créer des liens symboliques relatifs dans les dossiers de configuration de vos environnements d'agents.
+
+\begin{whybox}[Pourquoi épingler une étiquette de version~?]
+Les fichiers de compétences façonnent la manière dont votre agent réfléchit, planifie et relit du code. Si vous suivez une branche mouvante, une modification amont peut changer vos règles de revue du jour au lendemain. Épinglez une étiquette comme \code{v0.2.0} afin que chaque mise à jour reste un commit délibéré, vérifiable et réversible.
+\end{whybox}
+
+\section{Prérequis}
+
+Vérifiez quatre points de base avant d'ajouter le sous-module~:
+
+\begin{itemize}
+  \item \textbf{Git 2.13 ou plus récent} pour la prise en charge des sous-modules imbriqués.
+  \item \textbf{Bash 3.2 ou plus récent} (le Bash standard de macOS convient tel quel).
+  \item \textbf{Python 3.9 ou plus récent} pour les vérificateurs CLI \code{damascus} (bibliothèque standard de Python 3.9+ uniquement, rien à installer via pip).
+  \item \textbf{Prise en charge des liens symboliques} sur le système de fichiers hébergeant votre dépôt.
+\end{itemize}
+
+\textbf{Remarque pour Windows~:} utilisez \textbf{WSL2} (recommandé) pour bénéficier de liens symboliques POSIX natifs et de Bash 3.2+. Hors WSL2, activez le mode développeur Windows et exécutez \code{git config core.symlinks true} avant de cloner ou de lancer \code{install.sh}.
+
+Pour les agents d'exécution livrés par défaut avec \code{quench}, Damascus suppose une pile Python, pytest et FastAPI, ainsi que Playwright pour les tâches liées au navigateur. Le pipeline, lui, est indépendant du langage. Consultez la section~\ref{sec:non-python} ci-dessous pour un exemple TypeScript + Playwright, ainsi que les équivalents Go et Rust.
+
+\section{Installer en cinq commandes}
+
+Exécutez ces commandes depuis la racine de votre propre dépôt. Ne les lancez pas à l'intérieur d'un clone séparé de Damascus.
+
+\begin{enumerate}
+  \item Ajoutez Damascus en sous-module dans \file{vendor/damascus}.
+  \item Placez-vous sur l'étiquette figée \code{v0.2.0}.
+  \item Initialisez les sous-modules imbriqués propres à Damascus (\code{superpowers} et \code{spec-kit}).
+  \item Exécutez l'installateur pour créer les liens symboliques relatifs.
+  \item Indexez et validez \file{.gitmodules} et \file{vendor/damascus}.
+\end{enumerate}
+
+\begin{terminal}[title={Installer Damascus v0.2.0 dans un dépôt consommateur}]
+git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
+git -C vendor/damascus checkout v0.2.0
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
+\end{terminal}
+
+\mgnote{L'étape 3 utilise \code{git -C vendor/damascus}, car un simple \code{git submodule update} depuis la racine remet le sous-module sur l'ancien commit (voir section~\ref{sec:upgrading}).}
+
+Validez toujours dans Git les dossiers de liens partagés par votre équipe (comme \file{.claude/}). Comme chaque lien créé par \code{install.sh} est relatif, les liens validés fonctionnent tels quels chez tous vos collègues, sans chemin absolu propre à une machine.
+
+\section{Liens pour plusieurs environnements d'agents et contrôles d'intégrité}
+
+Par défaut, \code{install.sh} lie les compétences et les agents dans \file{.claude/}. Si \file{.agents/} ou \file{.gemini/} existent déjà dans votre dépôt, il les remplit également. Utilisez ces options pour prévisualiser, élargir, vérifier ou retirer les liens~:
+
+\begin{table}[H]
+  \centering
+  \caption{Options courantes d'\code{install.sh} pour la mise en place et la maintenance.}
+  \label{tab:install-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Option} & \textbf{\sffamily\small Effet} \\
+    \midrule
+    \code{--dry-run} & Affiche chaque modification de lien prévue sans toucher au disque. \\
+    \code{--all-harnesses} & Crée et remplit \file{.agents/} et \file{.gemini/} en plus de \file{.claude/}. \\
+    \code{--verify} & Contrôle l'intégrité des liens sur les environnements d'agents actifs~; renvoie le code de sortie \code{1} si une réparation est nécessaire. \\
+    \code{--uninstall} & Supprime uniquement les liens symboliques qui pointent vers \file{vendor/damascus}. \\
+    \code{--print-root} & Affiche le chemin canonique de la racine de Damascus puis se termine. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Ne modifiez jamais les fichiers de \file{vendor/damascus/}]
+Ce dossier appartient à Damascus. Toute modification locale compromet les mises à jour et fait échouer les contrôles d'intégrité. Placez vos règles propres au projet dans \file{.damascus/addenda/<stage>.md} et vos leçons dans \file{.damascus/experience.md} (chapitre~\ref{ch:customizing}).
+\end{warnbox}
+
+L'installateur ne touche qu'aux liens qui lui appartiennent. Si un fichier du même nom existe déjà à l'emplacement cible, \code{install.sh} vérifie vers quoi il pointe~; s'il ne pointe pas vers \file{vendor/damascus}, l'installateur le laisse intact et se termine avec un code de sortie non nul.
+
+\section{Comment fonctionne \code{damascus <cmd>}}
+
+Vous verrez des commandes comme \code{damascus test-lock} ou \code{damascus revert-proof} tout au long de ce manuel. Damascus n'installe \emph{aucun} binaire global dans votre \code{PATH}. Dans un dépôt consommateur, \code{damascus <cmd>} signifie toujours~:
+
+\begin{terminal}[title={Exécuter une commande CLI Damascus depuis la racine du dépôt}]
+./vendor/damascus/install.sh <cmd> [flags...]
+
+# Example: check which local models and CLIs agent-run can reach
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+Dans le dépôt Damascus lui-même, la même commande est \code{./install.sh <cmd>}. Chaque script auxiliaire utilise exclusivement la bibliothèque standard de Python 3.9+ et accepte \code{--help}.
+
+\section{Utiliser Damascus avec d'autres langages que Python}
+\label{sec:non-python}
+
+Le pipeline lui-même fonctionne avec n'importe quel langage. Seuls les modèles d'agents livrés par défaut pour \code{quench} ciblent Python et FastAPI. Sur une autre pile technique, laissez \file{vendor/damascus/} intact et déclarez vos vérifications dans \file{.damascus/addenda/quench.md}~:
+
+\begin{terminal}[title={Exemple de .damascus/addenda/quench.md pour TypeScript + Playwright}]
+# Quench gates (TypeScript / Next.js stack)
+- Dispatch general test-writer and implementer subagents under the
+  red-amber-green contract (tests frozen at Amber via test-lock).
+- Static typecheck: `npx tsc --noEmit`
+- Unit / integration tests: `npm test` (run 3x random order at green)
+- `[UX]` browser tasks: `npx playwright test` (Chromium + Firefox)
+- Scoped mutation gate: `npx stryker run --mutate <changed-files>`
+\end{terminal}
+
+Les équipes Go utilisent \code{go test -race} et \code{golangci-lint}. Les équipes Rust utilisent \code{cargo test}, \code{cargo clippy} et \code{cargo-mutants}.
+
+\section{Ajouter un bloc d'aiguillage dans \file{AGENTS.md}}
+
+Les agents ont besoin d'une courte indication précisant quand entrer dans le pipeline. Ajoutez ces quatre lignes dans le fichier \file{AGENTS.md} de votre dépôt (et placez \code{@AGENTS.md} dans \file{CLAUDE.md} si vous utilisez Claude Code)~:
+
+\begin{terminal}[title={Bloc recommandé dans le fichier AGENTS.md de votre dépôt}]
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
+\end{terminal}
+
+Ce court bloc évite à l'agent de deviner si une demande mérite un PRD ou une modification directe.
+
+\section{Ce qui est lié~: la politique relative à superpowers}
+
+Damascus intègre \code{obra/superpowers} à l'étiquette \code{v7.0.2} pour la discipline générale d'ingénierie. Toutefois, certaines compétences amont ne peuvent pas cohabiter sans risque avec Damascus, car plusieurs chevauchent une phase du pipeline ou font dévier les demandes «~construisons X~».
+
+Le tableau~\ref{tab:superpowers-policy} résume les trois catégories de traitement.
+
+\begin{table}[H]
+  \centering
+  \caption{Traitement des compétences amont \code{obra/superpowers} par Damascus.}
+  \label{tab:superpowers-policy}
+  \begin{tabularx}{\linewidth}{@{}L{25mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Catégorie} & \textbf{\sffamily\small Compétences} & \textbf{\sffamily\small Pourquoi} \\
+    \midrule
+    \textbf{DENY} (7)\newline\emph{non liées} &
+    \code{brainstorming}, \code{writing-plans}, \code{executing-plans}, \code{requesting-code-review}, \code{using-superpowers}, \code{subagent-driven-development}, \code{diagnosing-superpowers} &
+    Elles chevauchent une phase de Damascus ou renvoient vers une compétence qui le fait. Utilisez plutôt \code{forge}, \code{anvil}, \code{quench}, \code{hone} et \code{smithy}. \\
+    \textbf{CONDITIONAL} (1)\newline\emph{liée} &
+    \code{test-driven-development} &
+    Liée pour les réflexes TDD généraux, mais \code{quench} remplace son cycle rouge-vert par un cycle rouge-ambre-vert à tests gelés. \\
+    \textbf{KEEP} (7)\newline\emph{liées telles quelles} &
+    \code{systematic-debugging}, \code{dispatching-parallel-agents}, \code{verification-before-completion}, \code{receiving-code-review}, \code{finishing-a-development-branch}, \code{using-git-worktrees}, \code{writing-skills} &
+    Elles complètent proprement le pipeline sans concurrencer ses jalons. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{L'intégration continue (CI) de Damascus confronte chaque compétence amont à ce tableau. Aucune nouvelle compétence superpowers ne peut être intégrée sans revue lors d'une montée de version.}
+
+\begin{summarybox}[L'essentiel du chapitre 2]
+\begin{itemize}
+  \item Épinglez \file{vendor/damascus} sur une étiquette de version (\code{v0.2.0}) et initialisez ses sous-modules imbriqués.
+  \item Exécutez \code{./vendor/damascus/install.sh} (puis \code{--verify} pour contrôler l'intégrité des liens).
+  \item Ajoutez le bloc d'aiguillage de quatre lignes dans \file{AGENTS.md} afin que les agents invoquent automatiquement \code{smithy}.
+  \item Conservez vos règles dans \file{.damascus/}~; ne touchez jamais à \file{vendor/damascus/}.
+\end{itemize}
+\end{summarybox}

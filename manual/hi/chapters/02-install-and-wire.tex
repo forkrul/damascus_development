@@ -1,0 +1,158 @@
+% =============================================================================
+% अध्याय 2 — अपनी रिपो में Damascus इंस्टॉल और कनेक्ट करना
+% =============================================================================
+\chapter{अपनी रिपो में Damascus इंस्टॉल और कनेक्ट करना}
+\label{ch:install-and-wire}
+
+Damascus ग्लोबल पैकेज के रूप में नहीं, बल्कि Git सबमॉड्यूल के रूप में आता है। आप इसे \file{vendor/damascus} के अंदर किसी रिलीज़ टैग पर पिन करते हैं और फिर \code{install.sh} चलाकर अपने एजेंट हार्नेस फ़ोल्डरों में सापेक्ष (रिलेटिव) सिमलिंक बनाते हैं।
+
+\begin{whybox}[रिलीज़ टैग पर पिन क्यों करें?]
+स्किल फ़ाइलें तय करती हैं कि आपका एजेंट कैसे सोचता है, योजना बनाता है और कोड की समीक्षा करता है। यदि आप लगातार बदलती किसी ब्रांच को ट्रैक करेंगे, तो कोई अपस्ट्रीम बदलाव रातोंरात आपके समीक्षा नियम बदल सकता है। \code{v0.2.0} जैसा टैग पिन करें ताकि हर अपग्रेड सोच-समझकर किया गया, समीक्षा-योग्य और वापस लिया जा सकने वाला कमिट हो।
+\end{whybox}
+
+\section{पूर्वापेक्षाएँ}
+
+सबमॉड्यूल जोड़ने से पहले चार बुनियादी बातें जाँच लें:
+
+\begin{itemize}
+  \item नेस्टेड सबमॉड्यूल समर्थन के लिए \textbf{Git 2.13 या उससे नया संस्करण}।
+  \item \textbf{Bash 3.2 या उससे नया संस्करण} (macOS का डिफ़ॉल्ट Bash सीधे काम करता है)।
+  \item \code{damascus} CLI गेटों के लिए \textbf{Python 3.9 या उससे नया संस्करण} (केवल स्टैंडर्ड लाइब्रेरी, कोई pip इंस्टॉल नहीं)।
+  \item आपकी रिपो रखने वाले फ़ाइल सिस्टम पर \textbf{सिमलिंक समर्थन}।
+\end{itemize}
+
+\textbf{Windows के लिए टिप्पणी:} नेटिव POSIX सिमलिंक और Bash 3.2+ के लिए \textbf{WSL2} का उपयोग करें। WSL2 के बाहर Windows Developer Mode चालू करें और क्लोन करने या \code{install.sh} चलाने से पहले \code{git config core.symlinks true} चलाएँ।
+
+\code{quench} के साथ आने वाले डिस्पैच एजेंट Python, pytest और FastAPI स्टैक तथा ब्राउज़र टास्क के लिए Playwright मानकर चलते हैं। लेकिन पाइपलाइन खुद किसी भी भाषा के साथ काम करती है। TypeScript + Playwright के उदाहरण तथा Go व Rust के समतुल्य तरीकों के लिए नीचे खंड~\ref{sec:non-python} देखें।
+
+\section{पाँच कमांड में इंस्टॉल करें}
+
+ये कमांड अपनी रिपॉज़िटरी के रूट से चलाएँ। इन्हें Damascus के अलग क्लोन के अंदर न चलाएँ।
+
+\begin{enumerate}
+  \item \file{vendor/damascus} पर Damascus को सबमॉड्यूल के रूप में जोड़ें।
+  \item पिन किए गए रिलीज़ टैग \code{v0.2.0} पर चेकआउट करें।
+  \item Damascus के अपने नेस्टेड सबमॉड्यूल (\code{superpowers} और \code{spec-kit}) इनिशियलाइज़ करें।
+  \item सापेक्ष सिमलिंक बनाने के लिए इंस्टॉलर चलाएँ।
+  \item \file{.gitmodules} और \file{vendor/damascus} को स्टेज और कमिट करें।
+\end{enumerate}
+
+\begin{terminal}[title={उपभोक्ता रिपॉज़िटरी में Damascus v0.2.0 इंस्टॉल करना}]
+git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
+git -C vendor/damascus checkout v0.2.0
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
+\end{terminal}
+
+\mgnote{कदम 3 में \code{git -C vendor/damascus} का उपयोग इसलिए किया गया है, क्योंकि रूट से सादा \code{git submodule update} चलाने पर पिन वापस पुराने कमिट पर चला जाता है (खंड~\ref{sec:upgrading} देखें)।}
+
+अपनी टीम द्वारा साझा किए जाने वाले हार्नेस सिमलिंक फ़ोल्डरों (जैसे \file{.claude/}) को हमेशा कमिट करें। \code{install.sh} द्वारा बनाया गया हर लिंक सापेक्ष होता है, इसलिए कमिट किए गए लिंक हर साथी के क्लोन पर बिना किसी हार्डकोडेड होम पथ के ठीक से काम करते हैं।
+
+\section{मल्टी-हार्नेस लिंकिंग और स्वास्थ्य जाँच}
+
+डिफ़ॉल्ट रूप से \code{install.sh} स्किलों और एजेंटों को \file{.claude/} में लिंक करता है। यदि आपकी रिपो में \file{.agents/} या \file{.gemini/} पहले से मौजूद हों, तो यह उन्हें भी भर देता है। लिंक की झलक देखने, दायरा बढ़ाने, जाँचने या हटाने के लिए इन फ़्लैगों का उपयोग करें:
+
+\begin{table}[H]
+  \centering
+  \caption{सेटअप और रखरखाव के लिए सामान्य \code{install.sh} फ़्लैग।}
+  \label{tab:install-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small फ़्लैग} & \textbf{\sffamily\small यह क्या करता है} \\
+    \midrule
+    \code{--dry-run} & डिस्क को छुए बिना हर नियोजित सिमलिंक बदलाव प्रिंट करता है। \\
+    \code{--all-harnesses} & \file{.claude/} के साथ-साथ \file{.agents/} और \file{.gemini/} भी बनाता और भरता है। \\
+    \code{--verify} & सक्रिय हार्नेसों में लिंक स्वास्थ्य जाँचता है; मरम्मत ज़रूरी हो तो एग्ज़िट कोड \code{1} के साथ बाहर निकलता है। \\
+    \code{--uninstall} & केवल वही सिमलिंक हटाता है जो \file{vendor/damascus} की ओर जाते हैं। \\
+    \code{--print-root} & Damascus चेकआउट का कैनोनिकल पथ प्रिंट करके बाहर निकलता है। \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[\file{vendor/damascus/} के भीतर कभी फ़ाइलें संपादित न करें]
+उस फ़ोल्डर का स्वामित्व Damascus के पास है। लोकल बदलाव अपग्रेड को साफ़-सुथरा नहीं रहने देते और सत्यापन जाँच को विफल कर देते हैं। प्रोजेक्ट-विशिष्ट नियम \file{.damascus/addenda/<stage>.md} में और सीखे गए सबक \file{.damascus/experience.md} में रखें (अध्याय~\ref{ch:customizing})।
+\end{warnbox}
+
+इंस्टॉलर फ़ाइलों के स्वामित्व की सावधानी से जाँच करता है। यदि लक्ष्य पथ पर पहले से उसी नाम की कोई फ़ाइल मौजूद हो, तो \code{install.sh} देखता है कि उसका मालिक कौन है। यदि वह \file{vendor/damascus} की ओर नहीं जाती, तो इंस्टॉलर उसे अछूता छोड़कर नॉन-ज़ीरो एग्ज़िट कोड के साथ बाहर निकल जाता है।
+
+\section{\code{damascus <cmd>} कैसे काम करता है}
+
+इस पूरी पुस्तिका में आपको \code{damascus test-lock} या \code{damascus revert-proof} जैसे कमांड दिखेंगे। Damascus आपके \code{PATH} पर कोई ग्लोबल बाइनरी इंस्टॉल \emph{नहीं} करता। किसी उपभोक्ता रिपो के अंदर \code{damascus <cmd>} का मतलब हमेशा यह होता है:
+
+\begin{terminal}[title={अपनी रिपो के रूट से Damascus CLI गेट चलाना}]
+./vendor/damascus/install.sh <cmd> [flags...]
+
+# Example: check which local models and CLIs agent-run can reach
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+Damascus की अपनी रिपो के अंदर यही कमांड \code{./install.sh <cmd>} बन जाता है। हर हेल्पर स्क्रिप्ट केवल Python 3.9+ की स्टैंडर्ड लाइब्रेरी पर चलती है और \code{--help} स्वीकार करती है।
+
+\section{गैर-Python स्टैक पर Damascus का उपयोग}
+\label{sec:non-python}
+
+पाइपलाइन और हर \code{damascus} गेट भाषा-निरपेक्ष हैं। केवल \code{quench} के डिफ़ॉल्ट एजेंट टेम्पलेट Python और FastAPI के लिए बने हैं। किसी अन्य स्टैक पर \file{vendor/damascus/} को अछूता रखें और अपनी जाँचें \file{.damascus/addenda/quench.md} में घोषित करें:
+
+\begin{terminal}[title={TypeScript + Playwright के लिए .damascus/addenda/quench.md का उदाहरण}]
+# Quench gates (TypeScript / Next.js stack)
+- Dispatch general test-writer and implementer subagents under the
+  red-amber-green contract (tests frozen at Amber via test-lock).
+- Static typecheck: `npx tsc --noEmit`
+- Unit / integration tests: `npm test` (run 3x random order at green)
+- `[UX]` browser tasks: `npx playwright test` (Chromium + Firefox)
+- Scoped mutation gate: `npx stryker run --mutate <changed-files>`
+\end{terminal}
+
+Go टीमें \code{go test -race} और \code{golangci-lint} का उपयोग करती हैं। Rust टीमें \code{cargo test}, \code{cargo clippy} और \code{cargo-mutants} का उपयोग करती हैं।
+
+\section{\file{AGENTS.md} में एक रूटिंग ब्लॉक जोड़ें}
+
+एजेंटों को एक छोटे रूटिंग ब्लॉक की ज़रूरत होती है ताकि उन्हें पता रहे कि पाइपलाइन में कब प्रवेश करना है। अपनी रिपो की \file{AGENTS.md} में ये चार पंक्तियाँ जोड़ें (और यदि Claude Code इस्तेमाल करते हैं तो \file{CLAUDE.md} में \code{@AGENTS.md} लिखें):
+
+\begin{terminal}[title={आपकी रिपो की AGENTS.md के लिए अनुशंसित रूटिंग ब्लॉक}]
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
+\end{terminal}
+
+इस छोटे ब्लॉक की वजह से एजेंट को यह अंदाज़ा नहीं लगाना पड़ता कि किसी अनुरोध के लिए PRD चाहिए या सीधा बदलाव काफ़ी है।
+
+\section{क्या लिंक होता है: Superpowers नीति}
+
+सामान्य इंजीनियरिंग अनुशासन के लिए Damascus \code{obra/superpowers} को \code{v7.0.2} पर शामिल करता है। हर अपस्ट्रीम स्किल को Damascus के साथ लिंक करना सुरक्षित नहीं होता, क्योंकि कई स्किल किसी पाइपलाइन चरण से टकराती हैं या ``चलो X बनाते हैं'' जैसे अनुरोधों को गलत दिशा में मोड़ देती हैं।
+
+तालिका~\ref{tab:superpowers-policy} तीनों नीति श्रेणियों को सरल भाषा में समझाती है।
+
+\begin{table}[H]
+  \centering
+  \caption{Damascus अपस्ट्रीम \code{obra/superpowers} स्किलों को कैसे सँभालता है।}
+  \label{tab:superpowers-policy}
+  \begin{tabularx}{\linewidth}{@{}L{29mm} L{37mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small श्रेणी} & \textbf{\sffamily\small स्किल} & \textbf{\sffamily\small कारण} \\
+    \midrule
+    \textbf{DENY} (7)\newline\emph{लिंक नहीं की जातीं} &
+    \code{brainstorming}, \code{writing-plans}, \code{executing-plans}, \code{requesting-code-review}, \code{using-superpowers}, \code{subagent-driven-development}, \code{diagnosing-superpowers} &
+    ये किसी Damascus चरण से टकराती हैं या अनुरोधों को उस चरण से भटकाकर अपनी ओर मोड़ लेती हैं। इनकी जगह \code{forge}, \code{anvil}, \code{quench}, \code{hone} और \code{smithy} का उपयोग करें। \\
+    \textbf{CONDITIONAL} (1)\newline\emph{लिंक की जाती है} &
+    \code{test-driven-development} &
+    सामान्य TDD आदतों के लिए लिंक की गई है, लेकिन \code{quench} इसके रेड-ग्रीन चक्र को रेड-एम्बर-ग्रीन और फ़्रीज़ टेस्ट से बदल देता है। \\
+    \textbf{KEEP} (7)\newline\emph{ज्यों की त्यों लिंक की जाती हैं} &
+    \code{systematic-debugging}, \code{dispatching-parallel-agents}, \code{verification-before-completion}, \code{receiving-code-review}, \code{finishing-a-development-branch}, \code{using-git-worktrees}, \code{writing-skills} &
+    ये गेटों से टकराए बिना पाइपलाइन की पूरक बनती हैं। \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{Damascus CI हर अपस्ट्रीम स्किल को इस तालिका से मिलाकर जाँचता है। संस्करण अपग्रेड के दौरान कोई नई superpowers स्किल बिना समीक्षा अंदर नहीं आ सकती।}
+
+\begin{summarybox}[अध्याय 2 का सारांश]
+\begin{itemize}
+  \item \file{vendor/damascus} को किसी रिलीज़ टैग (\code{v0.2.0}) पर पिन करें और उसके अंदर नेस्टेड सबमॉड्यूल इनिशियलाइज़ करें।
+  \item \code{./vendor/damascus/install.sh} चलाएँ (और लिंक स्वास्थ्य जाँचने के लिए \code{--verify})।
+  \item \file{AGENTS.md} में चार पंक्तियों का रूटिंग ब्लॉक जोड़ें ताकि एजेंट स्वतः \code{smithy} बुलाएँ।
+  \item अपने नियम \file{.damascus/} में रखें; \file{vendor/damascus/} को कभी संपादित न करें।
+\end{itemize}
+\end{summarybox}

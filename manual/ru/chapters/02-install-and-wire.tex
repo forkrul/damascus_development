@@ -1,0 +1,158 @@
+% =============================================================================
+% Глава 2 — Установка и подключение Damascus к репозиторию
+% =============================================================================
+\chapter{Установка и подключение Damascus к репозиторию}
+\label{ch:install-and-wire}
+
+Damascus поставляется как подмодуль Git, а не как глобальный пакет. Вы закрепляете его на теге релиза в каталоге \file{vendor/damascus}, а затем запускаете \code{install.sh}, который создаёт относительные символические ссылки в каталогах ваших агентских сред.
+
+\begin{whybox}[Зачем закреплять тег релиза?]
+Файлы навыков определяют, как агент думает, планирует и проверяет код. Если отслеживать плавающую ветку, правка в исходном репозитории проекта способна за ночь изменить правила ревью. Закрепляйте тег вроде \code{v0.2.0}, чтобы любое обновление было осознанным коммитом, который можно проверить и откатить.
+\end{whybox}
+
+\section{Требования}
+
+Перед добавлением подмодуля проверьте четыре базовых условия:
+
+\begin{itemize}
+  \item \textbf{Git 2.13 или новее} — для поддержки вложенных подмодулей.
+  \item \textbf{Bash 3.2 или новее} — штатный Bash в macOS подходит сразу.
+  \item \textbf{Python 3.9 или новее} — для проверочных скриптов \code{damascus} (только стандартная библиотека, без установки через pip).
+  \item \textbf{Поддержка символических ссылок} в файловой системе, где лежит репозиторий.
+\end{itemize}
+
+\textbf{Замечание для Windows:} используйте \textbf{WSL2} (рекомендуется) — в нём есть полноценные символические ссылки POSIX и Bash 3.2+. Вне WSL2 включите режим разработчика Windows и выполните \code{git config core.symlinks true} до клонирования или запуска \code{install.sh}.
+
+Агенты-исполнители этапа \code{quench}, входящие в поставку, рассчитаны на стек Python, pytest и FastAPI, а также Playwright для браузерных задач. Сам конвейер при этом не зависит от языка. В разделе~\ref{sec:non-python} ниже показан пример для TypeScript + Playwright, а также аналоги для Go и Rust.
+
+\section{Установка в пять команд}
+
+Выполняйте эти команды из корня своего репозитория, а не внутри отдельного клона самого Damascus.
+
+\begin{enumerate}
+  \item Добавьте Damascus как подмодуль в \file{vendor/damascus}.
+  \item Переключитесь на закреплённый тег релиза \code{v0.2.0}.
+  \item Инициализируйте вложенные подмодули Damascus (\code{superpowers} и \code{spec-kit}).
+  \item Запустите установщик, чтобы создать относительные символические ссылки.
+  \item Добавьте \file{.gitmodules} и \file{vendor/damascus} в индекс и сделайте коммит.
+\end{enumerate}
+
+\begin{terminal}[title={Установка Damascus v0.2.0 в целевой репозиторий}]
+git submodule add https://github.com/forkrul/damascus_development.git vendor/damascus
+git -C vendor/damascus checkout v0.2.0
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+git add .gitmodules vendor/damascus && git commit -m "chore: vendor damascus v0.2.0"
+\end{terminal}
+
+\mgnote{В шаге 3 используется \code{git -C vendor/damascus}, потому что обычный \code{git submodule update} из корня вернёт подмодуль к старому коммиту (см.\ раздел~\ref{sec:upgrading}).}
+
+Всегда добавляйте в коммит каталоги с символическими ссылками для тех сред, которыми пользуется команда (например, \file{.claude/}). Все ссылки, которые создаёт \code{install.sh}, относительные, поэтому работают в любом клоне без жёстко прописанных путей к домашним каталогам.
+
+\section{Подключение нескольких сред и проверка целостности}
+
+По умолчанию \code{install.sh} подключает навыки и агентов в \file{.claude/}. Если в репозитории уже существуют \file{.agents/} или \file{.gemini/}, он заполнит и их. Флаги позволяют посмотреть план, расширить список сред, проверить или удалить ссылки:
+
+\begin{table}[H]
+  \centering
+  \caption{Основные флаги \code{install.sh} для настройки и обслуживания.}
+  \label{tab:install-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Флаг} & \textbf{\sffamily\small Что делает} \\
+    \midrule
+    \code{--dry-run} & Выводит все планируемые изменения ссылок, ничего не трогая на диске. \\
+    \code{--all-harnesses} & Создаёт и заполняет \file{.agents/} и \file{.gemini/} наряду с \file{.claude/}. \\
+    \code{--verify} & Проверяет состояние ссылок во всех активных средах; завершается с кодом \code{1}, если ссылки нужно исправить. \\
+    \code{--uninstall} & Удаляет только те символические ссылки, которые указывают внутрь \file{vendor/damascus}. \\
+    \code{--print-root} & Выводит канонический путь к копии Damascus и завершает работу. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Никогда не правьте файлы внутри \file{vendor/damascus/}]
+Этим каталогом управляет Damascus. Локальные правки мешают чистым обновлениям, и из-за них не проходит проверка целостности. Проектные правила кладите в \file{.damascus/addenda/<stage>.md}, а накопленные уроки — в \file{.damascus/experience.md} (глава~\ref{ch:customizing}).
+\end{warnbox}
+
+Установщик тщательно проверяет, кому принадлежит ссылка. Если по целевому пути уже что-то лежит, \code{install.sh} проверяет, ссылка ли это и куда она ведёт. Если объект не указывает внутрь \file{vendor/damascus}, установщик не трогает его и завершается с ненулевым кодом.
+
+\section{Как работает \code{damascus <cmd>}}
+
+Далее в книге вы встретите команды вроде \code{damascus test-lock} или \code{damascus revert-proof}. Damascus \emph{не} устанавливает глобальный бинарный файл в \code{PATH}. Внутри целевого репозитория \code{damascus <cmd>} всегда означает:
+
+\begin{terminal}[title={Запуск шлюзовой команды Damascus из корня репозитория}]
+./vendor/damascus/install.sh <cmd> [flags...]
+
+# Example: check which local models and CLIs agent-run can reach
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+Внутри самого репозитория Damascus та же команда выглядит как \code{./install.sh <cmd>}. Каждый вспомогательный скрипт использует только стандартную библиотеку Python 3.9+ и поддерживает \code{--help}.
+
+\section{Использование Damascus вне стека Python}
+\label{sec:non-python}
+
+Сам конвейер и все шлюзы \code{damascus} не привязаны к языку. К Python и FastAPI привязаны только стандартные шаблоны агентов \code{quench}. На другом стеке оставьте \file{vendor/damascus/} нетронутым и опишите свои проверки в \file{.damascus/addenda/quench.md}:
+
+\begin{terminal}[title={Пример .damascus/addenda/quench.md для TypeScript + Playwright}]
+# Quench gates (TypeScript / Next.js stack)
+- Dispatch general test-writer and implementer subagents under the
+  red-amber-green contract (tests frozen at Amber via test-lock).
+- Static typecheck: `npx tsc --noEmit`
+- Unit / integration tests: `npm test` (run 3x random order at green)
+- `[UX]` browser tasks: `npx playwright test` (Chromium + Firefox)
+- Scoped mutation gate: `npx stryker run --mutate <changed-files>`
+\end{terminal}
+
+Для Go подойдут \code{go test -race} и \code{golangci-lint}, для Rust — \code{cargo test}, \code{cargo clippy} и \code{cargo-mutants}.
+
+\section{Добавьте блок маршрутизации в \file{AGENTS.md}}
+
+Агентам нужна короткая подсказка о том, когда запускать конвейер. Добавьте эти четыре строки в \file{AGENTS.md} вашего репозитория (а для Claude Code пропишите \code{@AGENTS.md} в \file{CLAUDE.md}):
+
+\begin{terminal}[title={Рекомендуемый указатель в AGENTS.md вашего репозитория}]
+## Feature workflow (Damascus SPDD)
+- For non-trivial features or refactors, invoke the `smithy` skill (or `smithy --resume`).
+- Skip SPDD for one-line typos, incident hotfixes, and exploratory spikes.
+- Project-specific norms and lessons live in `.damascus/addenda/` and `.damascus/experience.md`; never edit `vendor/damascus/`.
+\end{terminal}
+
+Этот короткий блок не даёт агенту гадать, нужен ли для задачи PRD или достаточно прямой правки.
+
+\section{Что именно подключается: политика Superpowers}
+
+Damascus включает подмодуль \code{obra/superpowers} версии \code{v7.0.2} для общей инженерной дисциплины. Однако не каждый его навык безопасно подключать вместе с Damascus: часть дублирует этапы конвейера или уводит запросы вида «давай соберём X» в сторону.
+
+Таблица~\ref{tab:superpowers-policy} поясняет три класса политики простым языком.
+
+\begin{table}[H]
+  \centering
+  \caption{Как Damascus обрабатывает навыки из \code{obra/superpowers}.}
+  \label{tab:superpowers-policy}
+  \begin{tabularx}{\linewidth}{@{}L{26mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Класс} & \textbf{\sffamily\small Навыки} & \textbf{\sffamily\small Почему} \\
+    \midrule
+    \textbf{DENY} (7)\newline\emph{не подключаются} &
+    \code{brainstorming}, \code{writing-plans}, \code{executing-plans}, \code{requesting-code-review}, \code{using-superpowers}, \code{subagent-driven-development}, \code{diagnosing-superpowers} &
+    Дублируют этап Damascus или перенаправляют к другому такому навыку. Вместо них используйте \code{forge}, \code{anvil}, \code{quench}, \code{hone} и \code{smithy}. \\
+    \textbf{CONDITIONAL} (1)\newline\emph{подключается} &
+    \code{test-driven-development} &
+    Подключается ради общих привычек TDD, но \code{quench} заменяет цикл red-green на цикл red-amber-green с заморозкой тестов. \\
+    \textbf{KEEP} (7)\newline\emph{подключаются как есть} &
+    \code{systematic-debugging}, \code{dispatching-parallel-agents}, \code{verification-before-completion}, \code{receiving-code-review}, \code{finishing-a-development-branch}, \code{using-git-worktrees}, \code{writing-skills} &
+    Хорошо дополняют конвейер и не конфликтуют с его шлюзами. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{CI самого Damascus сверяет каждый внешний навык с этой таблицей. Новый навык из superpowers не проскочит незамеченным при обновлении версии.}
+
+\begin{summarybox}[Резюме главы 2]
+\begin{itemize}
+  \item Закрепите \file{vendor/damascus} на теге релиза (\code{v0.2.0}) и инициализируйте вложенные подмодули внутри него.
+  \item Запустите \code{./vendor/damascus/install.sh} (и \code{--verify} для проверки ссылок).
+  \item Добавьте короткий указатель в \file{AGENTS.md}, чтобы агенты сами вызывали \code{smithy}.
+  \item Храните свои правила в \file{.damascus/}; никогда не редактируйте \file{vendor/damascus/}.
+\end{itemize}
+\end{summarybox}

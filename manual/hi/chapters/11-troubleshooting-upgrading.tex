@@ -1,0 +1,92 @@
+% =============================================================================
+% अध्याय 11 — समस्या निवारण और सुरक्षित अपग्रेड
+% =============================================================================
+\chapter{समस्या निवारण और सुरक्षित अपग्रेड}
+\label{ch:troubleshooting}
+
+Damascus के ज़्यादातर विराम दरअसल अपना काम ठीक से कर रहे होते हैं। तालिका~\ref{tab:troubleshooting} से अपने लक्षण को उसके सटीक कारण और समाधान से मिलाएँ।
+
+\section{सामान्य विराम और उनके उपाय}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{28mm} L{33mm} L{50mm}@{}}
+  \caption{Damascus रनों के लिए लक्षण-से-समाधान सूची।}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize लक्षण} & \textbf{\sffamily\footnotesize संभावित कारण} & \textbf{\sffamily\footnotesize सटीक उपाय} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize लक्षण} & \textbf{\sffamily\footnotesize संभावित कारण} & \textbf{\sffamily\footnotesize सटीक उपाय} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  3 प्रयासों के बाद \code{STALL:} & डिफ़ में कोई प्रगति हुए बिना वही विफलता तीन बार दोहराई गई। & \file{smithy-log.md} में दर्ज कारण पढ़ें, मूल कारण (या स्पेक) ठीक करें, फिर \code{smithy --resume} चलाएँ। \\
+  \code{revert-proof} ने \code{INCONCLUSIVE} दिया & टेस्ट अपने असर्शन के बजाय इम्पोर्ट, सिंटैक्स या कलेक्शन पर टूटा। & टेस्ट सेटअप या \code{test\_cmd} सुधारें ताकि टेस्ट असर्शन तक पहुँचे, फिर \code{revert-proof} दोबारा चलाएँ। \\
+  \code{revert-proof} ने \code{GREEN} दिया & सुधार वापस लेने पर भी टेस्ट पास हो रहा है। & स्वर्णिम नियम के रास्ते असर्शन कड़ा करें और दोबारा चलाएँ। \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto} को कोई मॉडल नहीं मिला या टाइमआउट हो गया। & इस राउंड को न गिनें। अपना सर्वर/CLI सुधारें (\code{agent-run --probe}) या \code{--no-fallback} दें। \\
+  \code{quench} में \tagP{} हट गया & टास्क एक ही फ़ाइल या साझा हब छू रहे हैं। & \code{quench} को उन्हें क्रम से चलाने दें; अगली बार \code{anvil} में हब वायरिंग अलग रखें। \\
+  \code{test-lock verify} फ़ेल हुआ & कार्यान्वयन के दौरान कोई लॉक की गई टेस्ट फ़ाइल बदल गई। & बदलाव वापस लें। पहले \file{spec.md}/\file{tasks.md} बदलें और \code{test-lock unlock} चलाएँ। \\
+  \code{bdd-check} फ़ेल हुआ & किसी \file{.feature} फ़ाइल में परिदृश्य या जुड़ा हुआ रनर कॉल नहीं है। & इसे \code{scenarios("...")}, \code{@scenario(...)}, \code{loadFeature(...)} या \code{defineFeature(...)} से जोड़ें। \\
+  \code{hone} शुरू होने से मना करे & वर्किंग ट्री में अनकमिटेड बदलाव हैं। & पहले \code{quench} के सभी कोड व टेस्ट कमिट करें; \code{hone} केवल कमिट किए गए कोड की समीक्षा करता है। \\
+  \code{install.sh} एग्ज़िट कोड \code{1} के साथ रुका & सिमलिंक पथ पर कोई गैर-Damascus फ़ाइल है, या नेस्टेड सबमॉड्यूल खाली हैं। & टकराव खोजने के लिए \code{install.sh --verify} चलाएँ; अपनी फ़ाइल हटाएँ या नेस्टेड सबमॉड्यूल इनिशियलाइज़ करें। \\
+\end{longtable}
+\endgroup
+
+\section{\file{vendor/damascus} को सुरक्षित रूप से अपग्रेड करना}
+\label{sec:upgrading}
+
+पिन किया गया टैग आगे बढ़ाकर सोच-समझकर अपग्रेड करें। सबमॉड्यूल अपडेट हमेशा \file{vendor/damascus} के \emph{भीतर} चलाएँ।
+
+\begin{enumerate}
+  \item \file{vendor/damascus} के भीतर रिलीज़ टैग फ़ेच करें।
+  \item नया रिलीज़ टैग (जैसे \code{vX.Y.Z}) चेकआउट करें।
+  \item \file{vendor/damascus} के अंदर Damascus के नेस्टेड सबमॉड्यूल अपडेट करें।
+  \item सिमलिंक ताज़ा करने और पुराने लिंक हटाने के लिए रिपो रूट से \code{install.sh} दोबारा चलाएँ।
+  \item \code{--verify} से लिंक स्वास्थ्य सत्यापित करें।
+  \item बढ़ाया गया सबमॉड्यूल पॉइंटर और अपडेट हुए हार्नेस लिंक कमिट करें।
+\end{enumerate}
+
+\begin{terminal}[title={पिन किए गए Damascus सबमॉड्यूल को अपग्रेड करना}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[रिपो रूट से \code{git submodule update} न चलाएँ]
+रूट फ़ोल्डर से सादा \code{git submodule update} चलाने पर \file{vendor/damascus} आपकी रिपो में दर्ज पुराने कमिट पर लौट जाता है, जिससे टैग चेकआउट रद्द हो जाता है। हमेशा \code{-C vendor/damascus} दें।
+\end{warnbox}
+
+अपग्रेड से पहले \file{CHANGELOG.md} पढ़ें। जब तक Damascus 1.0 से नीचे है, ब्रेकिंग बदलाव आने पर माइनर संस्करण संख्या बढ़ती है।
+
+\section{कई उपभोक्ता रिपो की एक साथ जाँच}
+
+यदि आप Damascus का उपयोग करने वाली कई रिपो सँभालते हैं, तो एक बार में ऑडिट या री-लिंक करने के लिए \code{upgrade-consumers} चलाएँ। यह किसी रिपो का पिन टैग नहीं बदलता; पहले प्रत्येक पिन को अलग से बढ़ाएँ।
+
+\begin{terminal}[title={उपभोक्ता रिपॉज़िटरी का ऑडिट और री-लिंकिंग}]
+# Report harnesses, pinned commit, and writability without changing anything
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Re-link one repository and verify it
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+रीड-ओनली चेकआउट और बिना \file{vendor/damascus} वाली रिपो सुरक्षित रूप से छोड़ दी जाती हैं (\code{SKIPPED\_NO\_VENDOR})। झलक के लिए \code{--dry-run} या मशीन-पठनीय आउटपुट के लिए \code{--json} जोड़ें।
+
+\begin{summarybox}[अध्याय 11 का सारांश]
+\begin{itemize}
+  \item \code{STALL:}, \code{INCONCLUSIVE} और \code{test-lock} विफलताओं को परेशानी नहीं, बल्कि असली संकेत मानें।
+  \item \code{> rule-auditor fallback} आउटपुट को कभी प्रतिकूल समीक्षा राउंड के रूप में न गिनें।
+  \item नेस्टेड सबमॉड्यूल हमेशा \code{git -C vendor/damascus} से अपडेट करें।
+  \item Damascus वाली रिपो के समूह का ऑडिट करने के लिए \code{upgrade-consumers --check} का उपयोग करें।
+\end{itemize}
+\end{summarybox}

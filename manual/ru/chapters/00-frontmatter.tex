@@ -1,0 +1,143 @@
+% =============================================================================
+% Титульная часть: обложка + карта конвейера + как читать это руководство
+% =============================================================================
+
+\newgeometry{margin=20mm}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{6mm}
+
+  % Top accent line + metadata strip
+  {\sffamily\footnotesize\bfseries\color{damPlanBlue}DAMASCUS\enspace\textbar\enspace STRUCTURED PROMPT-DRIVEN DEVELOPMENT (SPDD)}%
+  \hfill
+  {\sffamily\footnotesize\color{damSlateMuted}РУКОВОДСТВО v0.0.1}
+  \par\vspace{2mm}
+  {\color{damSteel}\hrule height 1.2pt}
+
+  \vspace*{16mm}
+
+  % Main Title
+  {\sffamily\bfseries\fontsize{30}{35}\selectfont\color{damInk}Руководство пользователя\\Damascus\par}
+  \vspace{5mm}
+  {\sffamily\Large\color{damSteel}Практическое руководство для разработчиков,\\управляющих ИИ-агентами от идеи до слияния кода\par}
+
+  \vspace{8mm}
+  {\color{damAmber}\rule{42mm}{2pt}}
+  \vspace{12mm}
+
+  % Visual Pipeline Map
+  \begin{center}
+    \includegraphics[width=0.98\textwidth]{assets/pipeline-map.png}
+  \end{center}
+  \vspace{2mm}
+  {\centering\sffamily\scriptsize\color{damSlateMuted}%
+  Пять этапов Damascus со шлюзами: \textbf{forge}, \textbf{anvil}, \textbf{temper}, \textbf{quench} и \textbf{hone} под управлением \textbf{smithy}.\par}
+
+  \vfill
+
+  % Bottom metadata bar
+  {\color{damRule}\hrule height 0.6pt}
+  \vspace{4mm}
+  \begin{tabularx}{\textwidth}{@{}L{50mm} L{54mm} Y@{}}
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}ЦЕЛЕВАЯ АУДИТОРИЯ}\newline
+    {\sffamily\small Разработчики, управляющие ИИ-агентами} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}СКВОЗНОЙ ПРИМЕР}\newline
+    {\sffamily\small \code{examples/cart-discounts/}} &
+    {\sffamily\scriptsize\bfseries\color{damSlateMuted}ИСХОДНАЯ ВЕРСИЯ}\newline
+    {\sffamily\small Damascus \code{v0.2.0} (\code{0cf10ee})\newline декабрь 2026 г.}
+  \end{tabularx}
+  \vspace{2mm}
+\end{titlepage}
+\restoregeometry
+
+% --- Выходные данные / Об этом руководстве ---------------------------------
+\thispagestyle{empty}
+\vspace*{12mm}
+{\sffamily\bfseries\large\color{damInk}Об этом руководстве}\par
+\vspace{2mm}
+{\color{damRule}\hrule height 0.6pt}
+\vspace{4mm}
+
+Эта книга учит управлять ИИ-агентами для программирования с помощью Damascus. Она не рассказывает, как изменять сам Damascus, — для этого в репозитории есть руководство участника (\file{AGENTS.md}) и справочник Sphinx (\file{docs/}).
+
+Это руководство версии \code{0.0.1}. Все команды, флаги, пути к артефактам и примеры на этих страницах взяты напрямую из Damascus \code{v0.2.0} (коммит \code{0cf10ee}). Сквозной пример частей~I и~II — реальная история задачи \code{001-cart-discount-codes} из каталога \file{examples/cart-discounts/}.
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}Условные обозначения}\par
+\vspace{2mm}
+\begin{tabularx}{\linewidth}{@{}L{36mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small Обозначение} & \textbf{\sffamily\small Значение} \\
+  \midrule
+  \code{smithy --resume} & Команда или флаг, которые вы вводите вручную. \\
+  \file{specs/NNN-slug/} & Путь к файлу или каталогу внутри вашего репозитория. \\
+  \tagP{} \tagLIVE{} \tagHARD{} & Теги задач, которые \code{anvil} проставляет в \file{tasks.md}. \\
+  \textcolor{damPlanBlue}{\faCompass}\enspace Синий блок & Зачем существует этап и какую ошибку он предотвращает. \\
+  \textcolor{damAmber}{\faClipboardCheck}\enspace Янтарный блок & Чек-лист перед тем, как ответить \code{y} на шлюзе. \\
+  \textcolor{damRed}{\faExclamationTriangle}\enspace Красный блок & Сигнал немедленной остановки или распространённая ловушка. \\
+  \textcolor{damGreen}{\faCheckCircle}\enspace Зелёный блок & Резюме на минуту чтения: что на входе, что на выходе и какой шаг следующий. \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{6mm}
+{\sffamily\bfseries\small\color{damSteel}Что потребуется перед началом чтения}\par
+\begin{itemize}
+  \item Уверенное владение ветками, коммитами и подмодулями Git.
+  \item Агентская среда (harness): например, Claude Code, Gemini CLI или OpenCode.
+  \item Git 2.13+, Bash 3.2+ и Python 3.9+.
+\end{itemize}
+
+\vfill
+{\sffamily\scriptsize\color{damSlateMuted}%
+Damascus распространяется под лицензией MIT. Сторонние подмодули (\code{obra/superpowers} версии \code{v7.0.2} и \code{github/spec-kit} версии \code{v1.5.0}) сохраняют свои исходные лицензии.\par}
+
+\clearpage
+
+% --- Как читать это руководство (навигатор на 1 страницу) --------------------
+\chapter*{Как читать это руководство}
+\addcontentsline{toc}{chapter}{Как читать это руководство}
+
+В первый день вовсе не обязательно читать книгу от корки до корки. Используйте таблицу ниже, чтобы сразу перейти к главам, которые помогут с вашей текущей задачей.
+
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{22mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize Ваша цель} & \textbf{\sffamily\footnotesize Читайте} & \textbf{\sffamily\footnotesize Что вы узнаете} \\
+  \midrule
+  Первое знакомство с Damascus & Главы 1--3 & Почему агенты без контроля ошибаются, как установить \code{vendor/damascus} и как одна функция проходит путь от идеи до PR. \\
+  Разработка функции прямо сейчас & Главы 4--8 & Что делает каждый этап, зачем он нужен и что проверить до подтверждения на шлюзе. \\
+  Управление процессом на лету & Глава 9 & Как \code{smithy} хранит состояние на диске, когда он останавливается и как менять рамки задачи по ходу работы. \\
+  Настройка репозитория команды & Глава 10 & Как добавлять правила этапов, подключать локальные модели, включать \code{hook-guard} и запускать \code{assay}. \\
+  Сбой или зависший прогон & Глава 11 & Что делать при \code{STALL:}, проверках \code{INCONCLUSIVE}, ошибках блокировки и как безопасно обновляться. \\
+  Быстрая справка под рукой & Приложения A--C & Карта всех артефактов, шпаргалка по CLI и одностраничная карточка проверки на шлюзах. \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2mm}
+\begin{whybox}[Единственное правило, на котором держится вся книга]
+Damascus опирается на \textbf{Золотое правило SPDD}: когда реальность расходится с промптом, сначала исправьте промпт, а потом код. Каждый шлюз в этом руководстве следит за тем, чтобы ваш замысел, тесты и реализация согласовывались друг с другом.
+\end{whybox}
+
+\vspace{2mm}
+\begin{fullwidthblock}
+{\sffamily\bfseries\footnotesize\color{damSteel}Пять этапов с первого взгляда}\par
+\vspace{1mm}
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.06}
+\begin{tabularx}{\linewidth}{@{}L{11mm} L{16mm} L{42mm} L{42mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\footnotesize Этап} & \textbf{\sffamily\footnotesize Имя} & \textbf{\sffamily\footnotesize Выходной файл} & \textbf{\sffamily\footnotesize Главная защита} & \textbf{\sffamily\footnotesize Проверка на шлюзе} \\
+  \midrule
+  1 & \code{forge} & \file{.prd/NNN\_slug.md} & Не даёт размыть рамки задачи & Проверить все 7 разделов REASONS \\
+  2 & \code{anvil} & \file{spec/plan/tasks.md} & Не допускает запутанных диффов & Проверить теги и задачи $\leq 400$ строк \\
+  3 & \code{temper} & \file{review.md} & Ловит ошибки спецификации на раннем этапе & Дождаться двух чистых раундов (A++) \\
+  4 & \code{quench} & тесты, код, \file{quench-log.md} & Замораживает тесты в фазе Amber & Проверить исключения и live-проверки \\
+  5 & \code{hone} & \file{code-review.md} & Проверяет каждое исправление изолированно & Подтвердить A++ и переход к Finish \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+\end{fullwidthblock}

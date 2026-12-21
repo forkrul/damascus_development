@@ -1,0 +1,75 @@
+% =============================================================================
+% الملحق B — مرجع أوامر CLI والبوابات السريع
+% =============================================================================
+\chapter{مرجع سريع لأوامر \chcode{CLI} والبوابات}
+\label{app:cli}
+
+شغّل كل أمر أدناه من جذر مستودعك عبر المثبّت (\code{install.sh <cmd>} داخل \file{vendor/damascus/}). أمّا داخل مستودع \en{Damascus} نفسه، فشغّل \code{./install.sh}. وتعتمد جميع سكربتات البوابات على المكتبة القياسية لـ \en{Python 3.9+} فقط وتقبل الخيار \code{--help}.
+
+\section{خيارات المثبّت (\chcode{install.sh})}
+
+\begin{tabularx}{\linewidth}{@{}L{40mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small الأمر} & \textbf{\sffamily\small الإجراء} \\
+  \midrule
+  \code{install.sh [--install]} & ربط المهارات والوكلاء ومهارات \en{superpowers} المصنَّفة \en{KEEP} داخل المنصّات النشطة. \\
+  \code{install.sh --all-harnesses} & إنشاء مجلدَي \file{.agents/} و\file{.gemini/} وملؤهما أيضاً. \\
+  \code{install.sh --verify} & تدقيق سلامة الروابط؛ والخروج بالرمز \code{1} عند حاجة أي رابط إلى الإصلاح. \\
+  \code{install.sh --dry-run} & طباعة الإجراءات المخطّطة دون تعديل القرص. \\
+  \code{install.sh --uninstall} & إزالة الروابط الرمزية التي تشير إلى \file{vendor/damascus} فقط. \\
+  \code{install.sh --print-root} & طباعة المسار المرجعي (\en{canonical}) لجذر \en{Damascus} والخروج. \\
+  \bottomrule
+\end{tabularx}
+
+\section{البوابات الآلية والأدوات المساعدة}
+
+\begin{fullwidthblock}
+\begin{tabularx}{\linewidth}{@{}L{34mm} L{62mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small الأمر الفرعي} & \textbf{\sffamily\small الاستخدام الشائع} & \textbf{\sffamily\small رموز الخروج \code{0} / \code{1}} \\
+  \midrule
+  \code{agent-run} & \code{--probe} أو \code{--role critic-a --input-file bundle.md} [\code{--no-fallback}] [\code{--allow-remote}] & يشغّل نموذجاً محلياً أو \en{CLI} ويجرّد الردود من بيانات هوية النموذج. يخرج بالرمز \code{3} إذا لم يُعثَر على نموذج مع تمرير \code{--no-fallback}. \\
+  \code{test-lock} & \code{lock --task T001 [--path f]} \newline \code{verify [--allow-new]} \newline \code{unlock --reason "SCR-001"} & يجمّد بصمات \en{SHA-256} لاختبارات المرحلة الكهرمانية؛ يخرج بالرمز \code{1} عند أي تعديل أو حذف أثناء القفل. \\
+  \code{bdd-check} & \code{[--feature-dir tests/features]} & يخرج بالرمز \code{1} إذا خلا أي ملف \file{.feature} من سيناريو أو ربط تنفيذي بمشغِّل. \\
+  \code{revert-proof} & \code{--cases cases.json --report-out out.json} [\code{--allow-shell}] [\code{--timeout 180}] & يُعيد ملفات الإصلاح الإنتاجية إلى حالتها السابقة في شجرة عمل معزولة؛ يخرج بالرمز \code{0} فقط عند تحوّل الاختبار الحارس إلى \textbf{\en{RED}}. \\
+  \code{proof-coverage} & \code{--base-ref SHA --fix-ref HEAD --report out.json} [\code{--exempt-glob pat}] & يخرج بالرمز \code{1} إن افتقر أي ملف إنتاجي معدَّل إلى إثبات تراجع بحالة \en{RED}. \\
+  \code{live-check} & \code{--manifest live-checks.json --report-out live-qa-report.json} & يشغّل مسابير على عمليات تشغيل حقيقية أو محلية؛ يشترط مسباراً إيجابياً واحداً وسلبياً واحداً على الأقل لكل سطح. \\
+  \code{hook-guard} & يُربَط بوصفه خطّاف \code{PreToolUse} في \en{Claude Code} على \code{Edit|Write} & يخرج بالرمز \code{2} لحظر التعديل على \file{vendor/damascus/} أو \file{.damascus/locks/} أو ملفات الاختبار المجمّدة. \\
+  \code{upgrade-consumers} & \code{--scan-dir ~/src --check} أو \code{--repo path} [\code{--dry-run}] [\code{--json}] & يفحص المستودعات المستهلِكة أو يعيد ربطها وفق وحدتها الفرعية المُقيَّدة بالوسم. \\
+  \code{eval} & \code{./install.sh eval} [\code{--live-llm --backend b}] [\code{--check-corpus}] & أمر المساهمين لتقييم \en{Damascus} نفسه (يتطلّب \code{J\_damascus} $\geq 95$). \\
+  \bottomrule
+\end{tabularx}
+\end{fullwidthblock}
+
+\section{أداة \chcode{assay} الاختيارية}
+
+تُستدعى عبر الأمر التالي (وهي مربوطة أيضاً تحت \file{.agents/} و\file{.gemini/}):
+\begin{terminal}
+python3 .claude/skills/assay/scripts/assay_cli.py <subcmd>
+\end{terminal}
+
+\begin{tabularx}{\linewidth}{@{}L{36mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small الأمر الفرعي} & \textbf{\sffamily\small الإجراء} \\
+  \midrule
+  \code{pricing init} & إنشاء ملف \file{\textasciitilde/.config/damascus/pricing.json} قابل للتعديل (\code{0600}). \\
+  \code{sync --org ORG --logs} & جمع الجداول الزمنية لطلبات الدمج في \en{GitHub} وقياسات التوكنات المحلية في \file{costing.db}. \\
+  \code{estimate <path>} & تقدير تكلفة وثيقة \en{PRD} أو ثلاثية مواصفة حاصلة على \en{A++} دون اتصال (أضف \code{--write-report} أو \code{--if-configured}). \\
+  \code{churn [--repo-dir .]} & تقرير الجولات النظيفة مقابل المعادة، والإعفاءات، وحالات التعثّر، وتقسيم التوكنات الفعلي بين المراحل. \\
+  \code{status} & عرض حالة المعايرة ومسارات قاعدة البيانات والإعدادات (\code{--format text|json}). \\
+  \bottomrule
+\end{tabularx}
+
+\section{خيارات \chcode{smithy}}
+
+\begin{tabularx}{\linewidth}{@{}L{38mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\small الخيار} & \textbf{\sffamily\small الأثر} \\
+  \midrule
+  \code{smithy --resume} & اكتشاف المرحلة الحالية من القرص والمتابعة. \\
+  \code{smithy --start-from <s>} & البدء من المرحلة \code{<s>} مع تسجيل \code{OVERRIDE:}. \\
+  \code{smithy --skip <s>} & تخطّي المرحلة \code{<s>} مع تسجيل \code{BYPASS:}. \\
+  \code{smithy --auto-after-temper} & تشغيل \code{quench} $\leftarrow$ \code{hone} تلقائياً بعد اعتماد \en{A++}. \\
+  \code{smithy --dry-run} & طباعة الإجراء التالي المخطَّط دون أي تعديل على القرص. \\
+  \bottomrule
+\end{tabularx}

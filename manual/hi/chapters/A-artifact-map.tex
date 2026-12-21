@@ -1,0 +1,53 @@
+% =============================================================================
+% परिशिष्ट A — आर्टिफ़ैक्ट मानचित्र (1 पृष्ठ)
+% =============================================================================
+\chapter{आर्टिफ़ैक्ट मानचित्र}
+\label{app:artifacts}
+
+Damascus की पूरी स्थिति सादी फ़ाइलों में रहती है। तालिका~\ref{tab:artifact-map} उन सभी पथों को सूचीबद्ध करती है जो आपको उपभोक्ता रिपॉज़िटरी में मिलेंगे।
+
+\begin{table}[H]
+\begin{fullwidthblock}
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.04}
+\renewcommand{\baselinestretch}{1.05}\selectfont
+  \centering
+  \caption{उपभोक्ता रिपॉज़िटरी के भीतर Damascus आर्टिफ़ैक्ट का पूर्ण मानचित्र।}
+  \label{tab:artifact-map}
+  \begin{tabularx}{\linewidth}{@{}L{56mm} L{20mm} L{26mm} L{14mm} Y@{}}
+  \toprule
+  \textbf{\sffamily\scriptsize पथ} & \textbf{\sffamily\scriptsize लेखक} & \textbf{\sffamily\scriptsize पाठक} & \textbf{\sffamily\scriptsize कमिट?} & \textbf{\sffamily\scriptsize उद्देश्य} \\
+  \midrule
+  \foreignlanguage{english}{\ttfamily .prd/NNN\_<slug>.md} & \code{forge} & \code{anvil}, \code{smithy} & हाँ & REASONS PRD और कच्चा विचार। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/spec.md} & \code{anvil} & \code{temper}, \code{quench}, \code{hone} & हाँ & कहानियाँ, FR, INV, SC, \code{SCR-NNN}। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/plan.md} & \code{anvil} & \code{temper}, \code{quench}, \code{hone} & हाँ & REASONS कैनवास, बेसलाइन, फ़ेज़। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/tasks.md} & \code{anvil} & \code{temper}, \code{quench}, \code{smithy} & हाँ & \code{T001+} टास्क, टैग, फ़ाइल सूची, गेट। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/critic-bundle.md} & \code{temper} & \code{temper-critic} & वैकल्पिक & ब्लाइंड राउंड बंडल (रेटिंग रहित)। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/review.md} & \code{temper} & \code{quench}, \code{smithy} & हाँ & A++ पर समाप्त स्पेक समीक्षा रिकॉर्ड। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/quench-log.md} & \code{quench} & \code{hone}, \code{smithy} & हाँ & रेड/एम्बर/ग्रीन लॉग और छूटें। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/live-checks.json} & \code{quench} & \code{live-check} & हाँ & सकारात्मक + नकारात्मक प्रोब सूची (\tagLIVE{})। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/live-qa-report.json} & \code{live-check} & \code{hone} (\code{critic-a}) & हाँ & असली प्रोसेस प्रोब रिपोर्ट। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/autoresearch-<T>.tsv} & \code{labcoat} & \code{quench}, मानव & हाँ & \tagHARD{} रैचेट मीट्रिक लॉग। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/diff-bundle.md} & \code{hone} & \code{hone-critic} & वैकल्पिक & ब्लाइंड इकाई डिफ़ बंडल। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/cases.json} & \code{hone} & \code{revert-proof} & हाँ & सुधार कमिट और रक्षक टेस्ट केस। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/revert-proof-report.json} & \code{revert-proof} & \code{proof-coverage} & हाँ & RED/GREEN/INCONCLUSIVE परिणाम। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/code-review.md} & \code{hone} & \code{smithy}, मानव & हाँ & A++ पर समाप्त डिफ़ समीक्षा रिकॉर्ड। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/smithy-log.md} & \code{smithy} & \code{smithy}, मानव & हाँ & विराम, रेज़्यूमे, बाईपास, \code{FINISH:}। \\
+  \foreignlanguage{english}{\ttfamily specs/NNN/cost-estimate.md} & \code{assay} & मानव, \code{smithy} & वैकल्पिक & P25/P50/P80 अनुमान (केवल \code{assay} कॉन्फ़िगर होने पर)। \\
+  \foreignlanguage{english}{\ttfamily tests/features/<slug>.feature} & \code{quench} & \code{bdd-check}, रनर & हाँ & रनर से बँधे Gherkin परिदृश्य। \\
+  \foreignlanguage{english}{\ttfamily tests/e2e/<slug>.spec.ts} & \code{quench} & Playwright & हाँ & ब्राउज़र E2E टेस्ट (\tagUX{})। \\
+  \foreignlanguage{english}{\ttfamily .damascus/locks/amber-tests.sha256.json} & \code{test-lock} & \code{test-lock}, \code{hook-guard} & नहीं & सक्रिय एम्बर SHA-256 मैनिफ़ेस्ट। \\
+  \foreignlanguage{english}{\ttfamily .damascus/addenda/<stage>.md} & मानव & संबंधित चरण & हाँ & स्थायी नियम या \code{critic-d}। \\
+  \foreignlanguage{english}{\ttfamily .damascus/experience.md} & \code{smithy} & सभी चरण & हाँ & संकेत-आधारित सबक ($\leq 25$)। \\
+  \foreignlanguage{english}{\ttfamily .damascus/models.conf} & मानव & \code{agent-run} & टीम तय करे & लूपबैक-सुरक्षित भूमिका रूटिंग। \\
+  \foreignlanguage{english}{\ttfamily \textasciitilde/.config/damascus/pricing.json} & \code{assay} & \code{assay} & कभी नहीं & लोकल रेट कार्ड (\code{0600})। \\
+  \foreignlanguage{english}{\ttfamily \textasciitilde/.cache/damascus/costing.db} & \code{assay} & \code{assay} & कभी नहीं & लोकल PR/टोकन DB (\code{0600})। \\
+  \bottomrule
+  \end{tabularx}
+\endgroup
+\vspace{1.5mm}
+{\sffamily\scriptsize\color{damSlateMuted}टिप्पणी: \code{specs/} के भीतर \code{NNN} का अर्थ \code{NNN-<slug>} है।\par}
+\end{fullwidthblock}
+\end{table}

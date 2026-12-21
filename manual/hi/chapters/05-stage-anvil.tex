@@ -1,0 +1,112 @@
+% =============================================================================
+% अध्याय 5 — चरण 2: anvil (स्पेक त्रयी और टास्क विभाजन)
+% =============================================================================
+\chapter{चरण 2: \chcode{anvil} --- जाँच, स्पेक और टास्कों का आकार}
+\label{ch:anvil}
+
+\begin{whybox}[यह चरण क्यों ज़रूरी है]
+एक अच्छा PRD बताता है कि आपको \emph{क्या} चाहिए। फिर भी बिना मार्गदर्शन वाला एजेंट उसे कोड में बदलते वक्त लड़खड़ा जाता है। वह काल्पनिक फ़ाइल पथ बना लेता है, साझा हबों को समानांतर रूप से बदलता है और 900 पंक्तियों के ऐसे डिफ़ लिख देता है जिनकी कोई समीक्षा नहीं कर सकता। \code{anvil} डिज़ाइन को असली \code{HEAD} कोड से जोड़ता है और काम को छोटे, समीक्षा-योग्य टास्कों में बाँटता है।
+\end{whybox}
+
+इसे \code{/anvil} (उपनाम \code{/speckit-decomposition}) से शुरू करें या \code{smithy} में \code{forge} गेट को मंज़ूर करें। यह \file{specs/NNN-<slug>/} के अंतर्गत तीन फ़ाइलें बनाता है: \file{spec.md}, \file{plan.md} और \file{tasks.md}।
+
+\beat{कदम 1 / 6}{आपका काम बनाम एजेंट का काम}
+
+\begin{jobsplit}
+  जाँचें कि \code{Recon \& Baseline} आपकी असली रिपो संरचना दिखा रहा है। & मसौदा बनाने से पहले \code{HEAD} में लक्षित फ़ाइलों, इंटरफ़ेसों और साझा हबों की जाँच करे। \\
+  सुनिश्चित करें कि हर टास्क लगभग 400 बदली गई पंक्तियों के भीतर रहे। & सख्त क्रम में \file{spec.md}, फिर \file{plan.md} और फिर \file{tasks.md} बनाए। \\
+  पुष्टि करें कि \tagP{} टास्क कभी एक ही फ़ाइल या साझा हब न छुएँ। & हर FR को \tagDELTA{} या \tagINV{} टैग दे और हर टास्क को \code{Satisfies:} व \code{Gate:} से जोड़े। \\
+  PRD में कोई कमी मिलने पर \code{anvil} जो पूछे, उसका तुरंत जवाब दें। & कमियों को \file{spec.md} में छिपाने के बजाय पहले रुककर PRD ठीक करे। \\
+\end{jobsplit}
+
+\beat{कदम 2 / 6}{जाँच (Recon), क्रम और तीन फ़ाइलें}
+
+स्पेक की एक पंक्ति भी लिखने से पहले \code{anvil} \textbf{Recon \& Baseline} चलाता है। यह \code{HEAD} के असली मॉड्यूल देखता है ताकि पथ और सीमाएँ वास्तविकता से मेल खाएँ। जब PRD किसी गति या आकार का लक्ष्य बताता है (जैसे ``p95 पर 100\,ms से कम की बढ़ोतरी''), तो \code{anvil} बेसलाइन कमांड चलाकर माप लेता है और नतीजा सीधे \file{plan.md} में दर्ज करता है।
+
+इसके बाद वह तीनों आर्टिफ़ैक्ट सख्त क्रम में लिखता है। क्रम उलटने पर अंदाज़े आगे की फ़ाइलों में रिस जाते हैं:
+
+\begin{enumerate}
+  \item \file{spec.md}: उपयोगकर्ता कहानियाँ, FR, INV और खंडन-योग्य (फ़ाल्सीफ़ायबल) SC।
+  \item \file{plan.md}: सात REASONS खंड और क्रमबद्ध फ़ेज़।
+  \item \file{tasks.md}: \code{T001+} टास्क, फ़ाइल सूचियाँ और गेट।
+\end{enumerate}
+
+\file{spec.md} में हर ब्राउनफ़ील्ड FR पर एक टैग होता है: नए व्यवहार के लिए \tagDELTA{}, जिसका टेस्ट एम्बर अवस्था में \code{HEAD} पर फ़ेल होना चाहिए, या मौजूदा व्यवहार के लिए \tagINV{}, जिसे अपरिवर्तित रहना चाहिए। हर SC दो चीज़ें बताता है: एक जाँच, और उसे गलत साबित करने वाला एक-पंक्ति का म्यूटेशन या स्टब। \file{tasks.md} का हर टास्क वे सभी फ़ाइलें सूचीबद्ध करता है जिन्हें वह छूता है, और साथ में एक \code{Satisfies:} पंक्ति तथा एक ठोस \code{Gate:} पंक्ति भी देता है।
+
+\mgnote{यदि GitHub \code{spec-kit} स्लैश कमांड (\code{/speckit.specify}, \code{.plan}, \code{.tasks}) इंस्टॉल हों, तो \code{anvil} उनका उपयोग करता है। अन्यथा वह अपने-आप \file{vendor/spec-kit/templates/} का सहारा लेता है।}
+
+\beat{कदम 3 / 6}{टास्क टैग और 400-पंक्ति का बजट}
+
+\file{tasks.md} का हर टास्क इतना छोटा रहता है कि समीक्षक---चाहे इंसान हो या लोकल मॉडल---उसे साफ़-साफ़ जाँच सके। इसकी ऊपरी सीमा प्रति टास्क \textbf{लगभग 400 बदली गई पंक्तियाँ} है। इससे बड़ा कोई भी टास्क \code{temper} से पहले बाँटा जाता है।
+
+\begin{table}[H]
+  \centering
+  \caption{\file{tasks.md} में \code{anvil} द्वारा लगाए गए टास्क टैग और \code{quench} पर उनका प्रभाव।}
+  \label{tab:task-tags}
+  \begin{tabularx}{\linewidth}{@{}L{24mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small टैग} & \textbf{\sffamily\small अर्थ और आगे के चरण पर प्रभाव} \\
+    \midrule
+    \tagP{} & समानांतर-सुरक्षित। अलग फ़ाइलें, कोई साझा हब नहीं और उसी फ़ेज़ के किसी अधूरे टास्क पर कोई निर्भरता नहीं। अपने अलग Git वर्क-ट्री में चलता है। \\
+    \tagUX{} & ब्राउज़र-केंद्रित बदलाव। \code{quench} के दौरान Chromium और Firefox में Playwright E2E टेस्ट सक्रिय करता है। \\
+    \tagLIVE{} & असली रनटाइम सीमा (CLI, HTTP/RPC सर्वर, डीमन, DB माइग्रेशन, कंटेनर वायरिंग) जोड़ता या बदलता है। \code{damascus live-check} चलाता है। \\
+    \tagREF{} & पहले से चल रहे कोड की संरचना बदलता है। वर्तमान व्यवहार को सुरक्षित रखने के लिए पहले कैरेक्टराइज़ेशन टेस्ट लिखे जाते हैं। \\
+    \tagINV{} & मौजूदा व्यवहार को बिना बदले बनाए रखना आवश्यक है। बदलाव से पहले लॉक किए गए गोल्डन-मास्टर टेस्ट से सत्यापित किया जाता है। \\
+    \tagHARD{} & जटिल लॉजिक, गणित या परफ़ॉर्मेंस लक्ष्य। सैंपल-एंड-सिलेक्ट, सीमित \code{autoresearch} या चुनी गई औपचारिक मॉडल जाँच का रास्ता खोलता है। \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[साझा हबों पर कभी \tagP{} नहीं लगाया जा सकता]
+यदि कोई टास्क किसी साझा हब---जैसे बैरल/इंडेक्स फ़ाइल, राउटर रजिस्ट्री, साझा स्कीमा, DB माइग्रेशन, लॉकफ़ाइल, \file{conftest.py}, \file{install.sh} या \file{CHANGELOG.md}---को बदलता है, तो \code{anvil} को उस पर \tagP{} लगाने न दें। हब वायरिंग को अलग से एक क्रमिक तैयारी या जॉइन टास्क में रखें।
+\end{warnbox}
+
+\beat{कदम 4 / 6}{उदाहरण: \code{001-cart-discount-codes}}
+
+\code{anvil} ने मारा के PRD को तीन उपयोगकर्ता कहानियों (US1 कोड लगाना, US2 अज्ञात/एक्सपायर्ड कोड अस्वीकार करना, US3 प्रति ग्राहक एक बार उपयोग), पाँच FR, दो INV और छह छोटे टास्कों में बदल दिया:
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/tasks.md का अंश}]
+## Phase 1: Foundation
+- [ ] T001 [US1] Add DiscountCode and Redemption models + Alembic migration
+  - Files: models.py, alembic/versions/20260310_discount_codes.py, tests/unit/test_models.py
+  - Satisfies: FR-001, FR-004, INV-002
+
+## Phase 2: Core
+- [ ] T002 [P] [US1] Repository: case-insensitive lookup + redemption helpers
+- [ ] T003 [P] [US1] [HARD] Pure pricing function: integer minor-unit math, clamp
+- [ ] T004 [US1] [LIVE] FastAPI router: POST/DELETE /cart/{cart_id}/discount
+- [ ] T005 [US2] Expiry check against injected UTC clock
+- [ ] T006 [US3] Checkout hook: record Redemption in checkout transaction
+\end{terminal}
+
+देखें, ये सीमाएँ कितनी साफ़ हैं। \code{T002} और \code{T003} पूरी तरह अलग मॉड्यूल छूते हैं, इसलिए वे सुरक्षित रूप से समानांतर चलते हैं। \code{T004} असली HTTP राउटर जोड़ता है, इसलिए उस पर \tagLIVE{} लगा है। बाद में हर टास्क 74 से 171 बदली गई पंक्तियों के बीच रहा---400 की सीमा से काफ़ी नीचे।
+
+\beat{कदम 5 / 6}{गेट पर: ``आपका निर्णय चाहिए'' पढ़ना}
+
+\begin{gatebox}[anvil गेट पर y टाइप करने से पहले]
+\begin{itemize}
+  \item क्या \code{anvil} ने विभाजन के दौरान PRD बदला? पहले स्वर्णिम नियम के तहत हुए उन बदलावों की समीक्षा करें।
+  \item क्या हर \code{FR-NNN} और \code{INV-NNN} कम-से-कम एक टास्क से जुड़ा है?
+  \item क्या रनटाइम-सीमा वाले टास्क \tagLIVE{} और ब्राउज़र टास्क \tagUX{} से टैग किए गए हैं?
+  \item क्या हर \tagP{} टास्क की फ़ाइलें अलग-अलग हैं, और क्या कोई भी \tagP{} टास्क साझा हब से दूर रहता है?
+  \item क्या हर टास्क वास्तव में 400 बदली गई पंक्तियों से कम है?
+  \item क्या \file{spec.md}, \file{plan.md} और \file{tasks.md} स्टेज या कमिट कर दी गई हैं?
+\end{itemize}
+\end{gatebox}
+
+\beat{कदम 6 / 6}{जब काम पटरी से उतर जाए}
+
+\begin{itemize}
+  \item \textbf{\code{anvil} शुरू होने से मना कर दे:} अक्सर इसकी वजह कोई छूटा PRD खंड या अनसुलझा \code{[ASSUMED]} चिह्न होता है। \code{forge} पर लौटें, छूटा हिस्सा पूरा करें और \code{anvil} दोबारा चलाएँ।
+  \item \textbf{\file{plan.md} में कोड या स्यूडोकोड दिख जाए:} आपत्ति जताएँ। एजेंट से कोड हटाने को कहें; स्पेक व्यवहार और सीमाएँ बताते हैं, कार्यान्वयन नहीं।
+  \item \textbf{कोई टास्क ``पूरा बैकएंड बनाओ'' जैसा लगे:} \code{temper} पर बढ़ने से पहले \code{anvil} से उसे एक-वाक्य वाले छोटे टास्कों में बाँटने को कहें।
+\end{itemize}
+
+\begin{summarybox}[एक मिनट का सारांश: anvil]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily इनपुट} & पूर्ण \file{.prd/NNN\_<slug>.md} (कोई अपुष्ट \code{[ASSUMED]} बिंदु नहीं) \\
+  \textbf{\sffamily आउटपुट} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} \\
+  \textbf{\sffamily गेट नियम} & पूर्ण FR/INV मैपिंग, सही-सही टैग, अलग \tagP{} फ़ाइल समूह, $\leq 400$ पंक्तियों के टास्क \\
+  \textbf{\sffamily अगला चरण} & \code{temper} (अध्याय~\ref{ch:temper}) \\
+\end{tabularx}
+\end{summarybox}

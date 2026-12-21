@@ -1,0 +1,107 @@
+% =============================================================================
+% Chapitre 4 — Phase 1 : forge (PRD REASONS Canvas)
+% =============================================================================
+\chapter{Phase 1~: \chcode{forge} --- transformer une idée en PRD}
+\label{ch:forge}
+
+\begin{whybox}[L'enjeu de cette phase]
+Les agents livrés à eux-mêmes foncent directement vers l'architecture et le code. Quand une idée est encore floue, cette vitesse ne fait que multiplier le travail perdu. \code{forge} ralentit le départ pendant cinq minutes afin de verrouiller le périmètre, les exclusions, les entités et les garde-fous avant qu'aucune spécification ni aucun code n'existe.
+\end{whybox}
+
+Vous pouvez lancer \code{forge} directement avec \code{/forge} (ou son alias \code{/prd-authoring}), ou laisser \code{smithy} le démarrer lorsque \file{.prd/} ne contient encore aucun fichier pour votre fonctionnalité. Il produit un seul fichier~: \file{.prd/NNN\_<feature-slug>.md}.
+
+\beat{Point 1 sur 6}{Votre rôle et celui de l'agent}
+
+\begin{jobsplit}
+  Exposer l'idée brute avec vos propres mots. & Coller vos mots tels quels en tête du PRD. \\
+  Répondre à de courtes questions à choix multiples (a/b/c/autre) pour chaque section REASONS. & Dresser un rapide état des lieux du code existant afin que les modules et normes réels apparaissent aussitôt. \\
+  Définir explicitement les exclusions (hors périmètre~: ce que vous ne construirez \emph{pas}). & Convertir les adjectifs flous en normes vérifiées par un outil et en garde-fous \code{INV-NNN} testables. \\
+  Confirmer ou corriger chaque élément \code{[ASSUMED]} avant de conclure. & Refuser d'introduire des spécifications formelles \code{FR-NNN} ou des tâches dans le PRD. \\
+\end{jobsplit}
+
+\mgnote{\textbf{Règle du mot à mot~:} toute paraphrase introduit les suppositions de l'agent dès la première ligne. Conservez votre citation exacte en haut du PRD.}
+
+\beat{Point 2 sur 6}{Les sept sections REASONS}
+
+\code{forge} refuse de se terminer si une section reste vide. Chaque lettre répond à une question dont dépendent les phases suivantes~:
+
+\begin{table}[H]
+  \centering
+  \caption{Les sept sections du canevas REASONS rédigées par \code{forge}.}
+  \label{tab:reasons-sections}
+  \begin{tabularx}{\linewidth}{@{}L{30mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Section} & \textbf{\sffamily\small Ce qu'il faut y mettre} \\
+    \midrule
+    \textbf{R}equirements & Résultats utilisateur chiffrés, exclusions explicites et exigences non fonctionnelles (NFR~: vitesse, sécurité, ergonomie). \\
+    \textbf{E}ntities & Structures de données principales et champs clés, en précisant celles qui existent déjà. \\
+    \textbf{A}pproach & Deux à quatre phrases indiquant la direction générale (sans code). \\
+    \textbf{S}tructure & Arborescence proposée des modules ou fichiers montrant où se placera le nouveau code. \\
+    \textbf{O}perations & Actions, méthodes ou routes avec leurs entrées et leurs sorties. \\
+    \textbf{N}orms & Exigences de qualité associées à l'outil exact qui les impose (par exemple \code{mypy --strict} ou \code{ruff}). \\
+    \textbf{S}afeguards & Invariants \code{INV-NNN} testables (ce qui ne doit jamais se produire), modes d'échec, règles de sécurité et choix de vérification formelle. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Surveillez de près les sections \emph{Norms} et \emph{Safeguards}. Des normes rédigées en prose comme «~écrire du code propre~» s'évaporent dès qu'un agent ouvre un fichier. Nommer \code{mypy --strict} et une règle d'analyse statique (lint) interdisant \code{float} donne à \code{quench} un véritable contrôle à exécuter.
+
+Il en va de même pour les garde-fous. «~Ne jamais perdre d'argent~» est un vœu pieux. «~Une remise ne doit jamais augmenter le prix du panier ni rendre le total négatif~» (\code{INV-001}) devient un test fondé sur les propriétés dans \code{quench}.
+
+\beat{Point 3 sur 6}{Choisir (ou écarter) la vérification formelle}
+
+Lorsqu'une fonctionnalité touche aux machines à états, à la concurrence, aux protocoles distribués, aux nouvelles tentatives, à l'idempotence ou aux invariants monétaires, \code{forge} vous demande de choisir une option dans la section \emph{Safeguards}~:
+
+\begin{itemize}
+  \item \code{none} (par défaut)~: s'appuyer sur les tests fondés sur les propriétés et les contrôles habituels de \code{quench}.
+  \item \code{TLA+/TLC}~: vérifier les transitions d'états bornées et l'absence d'interblocage.
+  \item \code{Lean 4}~: démontrer des invariants algébriques ou financiers sans aucune ligne \code{sorry}.
+  \item \code{Z3/Alloy}~: vérifier des modèles relationnels ou de contraintes bornés.
+\end{itemize}
+
+Le choix est inscrit explicitement sous la forme \code{Formal verification: none} (ou \code{<outil>} avec les invariants ciblés). La vérification formelle ne vous est jamais imposée, mais elle n'est jamais ignorée silencieusement non plus.
+
+\beat{Point 4 sur 6}{Parcours guidé~: \code{001-cart-discount-codes}}
+
+La citation brute de Mara parlait de «~codes en pourcentage comme \code{SPRING20} et de codes fixes comme cinq livres de moins~», avec expiration et usage unique. Le passage au canevas REASONS a transformé cette phrase informelle en contraintes précises~:
+
+\begin{itemize}
+  \item \emph{Requirements~:} exemple concret (sous-total de 50,00\,\pounds{} + \code{SPRING20} $\to$ 10,00\,\pounds{} de remise, total 40,00\,\pounds), exclusions (pas d'interface d'administration CRUD, pas de cumul de codes) et codes d'erreur stables tels que \code{code\_not\_found} et \code{code\_expired}.
+  \item \emph{Entities~:} \code{DiscountCode}, \code{Redemption} (unicité sur \code{code\_id} et \code{customer\_id}) et ajout de \code{discount\_code\_id} à l'entité existante \code{Cart}.
+  \item \emph{Approach~:} calcul pur en nombres entiers exprimés dans la plus petite unité monétaire, borné à \code{[0, subtotal]}~; aucun nombre à virgule flottante.
+  \item \emph{Safeguards~:} \code{INV-001} (remise bornée), \code{INV-002} (utilisation unique) et \code{NFR-2} (aucune route permettant de lister les codes, aucune divulgation des utilisations d'autres clients).
+\end{itemize}
+
+Remarquez qu'une question ouverte --- comment arrondir les remises en pourcentage --- a reçu dans le PRD la réponse «~arrondi au demi supérieur~», qu'\code{anvil} a ensuite perdue en route. Vous verrez \code{temper} rattraper cet oubli au chapitre~\ref{ch:temper}.
+
+\beat{Point 5 sur 6}{Au jalon~: lire «~Votre décision est requise~»}
+
+\begin{gatebox}[Avant de saisir y au jalon forge]
+\begin{itemize}
+  \item Les sept sections REASONS sont-elles remplies, avec au moins une exclusion explicite~?
+  \item Chaque marqueur \code{[ASSUMED]} est-il résolu, ou l'avez-vous approuvé~?
+  \item Les normes renvoient-elles à de vrais outils plutôt qu'à des adjectifs vagues~?
+  \item Chaque invariant \code{INV-NNN} peut-il devenir un test ou une assertion~?
+  \item Si la fonctionnalité implique concurrence, nouvelles tentatives ou calculs monétaires, \code{Formal verification:} est-il renseigné~?
+  \item Le fichier PRD est-il indexé ou validé~?
+\end{itemize}
+\end{gatebox}
+
+\textbf{Signaux d'alerte~:} refusez si l'agent a glissé deux idées distinctes dans un même PRD, rédigé des spécifications \code{FR-001} prématurées ou laissé des mentions «~à vous de décider~» non résolues.
+
+\beat{Point 6 sur 6}{Quand tout ne se passe pas comme prévu}
+
+\begin{itemize}
+  \item \textbf{Prompt trop court~:} l'agent refuse une idée exprimée en un seul mot. Donnez une phrase simple indiquant qui veut quel résultat.
+  \item \textbf{Le périmètre gonfle pendant la discussion~:} reportez l'idée supplémentaire dans un second PRD (\code{002\_...}). Une fonctionnalité, un PRD.
+  \item \textbf{Vous avez répondu «~choisissez pour moi~»~:} l'agent marque sa supposition \code{[ASSUMED]}. \code{anvil} refusera de démarrer tant que vous ne l'aurez pas confirmée ou remplacée.
+\end{itemize}
+
+\begin{summarybox}[L'essentiel en une minute~: forge]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Entrée} & Idée brute en langage simple (plus \file{.damascus/addenda/forge.md} s'il existe) \\
+  \textbf{\sffamily Sortie} & \file{.prd/NNN\_<slug>.md} avec les 7 sections REASONS complètes \\
+  \textbf{\sffamily Règle de jalon} & Zéro section vide, zéro \code{[ASSUMED]} non confirmé, fichier indexé/validé \\
+  \textbf{\sffamily Phase suivante} & \code{anvil} (chapitre~\ref{ch:anvil}) \\
+\end{tabularx}
+\end{summarybox}

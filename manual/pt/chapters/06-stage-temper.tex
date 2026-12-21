@@ -1,0 +1,127 @@
+% =============================================================================
+% Capítulo 6 — Fase 3: temper (Revisão adversarial da especificação)
+% =============================================================================
+\chapter{Fase 3: \chcode{temper} --- detectando bugs na spec antes do código}
+\label{ch:temper}
+
+\begin{whybox}[Por que esta fase importa]
+Corrigir um requisito ambíguo em Markdown custa uma frase. Corrigir essa mesma ambiguidade depois que código, migrações e testes existem custa uma hora de retrabalho. O \code{temper} submete o trio de especificação a três críticos adversariais e impede o início do código até que duas rodadas seguidas terminem sem nenhum defeito bloqueante.
+\end{whybox}
+
+Inicie com \code{/temper} (alias \code{/adversarial-review-loop}) ou aprove o gate do \code{anvil}. O loop roda de forma totalmente local usando os subagentes da sua sessão (\code{temper-critic} e \code{review-judge}). Não exige chave de API nem acesso à rede, embora o Capítulo~\ref{ch:customizing} mostre como rotear críticos para outros modelos locais ou na nuvem se você quiser.
+
+\beat{Passo 1 de 6}{Seu papel x o papel do agente}
+
+\begin{jobsplit}
+  Acompanhar achados rejeitados e itens \code{UNCONFIRMED} em aberto. & Montar um \file{critic-bundle.md} cego, sem números de rodada nem notas anteriores. \\
+  Decidir qualquer opção pendente de verificação formal levantada pelo \code{critic-b}. & Rodar 3 críticos em paralelo (80\% na própria lente + 20\% varredura compartilhada) e 1 juiz cego. \\
+  Decidir como corrigir o problema na origem se o \code{temper} atingir o limite de 5 rodadas. & Aplicar as correções dos achados \code{BLOCKING} que sobreviveram ao juiz, registrá-las no \file{review.md} e repetir até A++. \\
+\end{jobsplit}
+
+\beat{Passo 2 de 6}{Por dentro de uma rodada adversarial}
+
+Cada rodada segue três etapas: \textbf{Heat} (aquecer), \textbf{Adjudicate} (julgar) e \textbf{Cool} (esfriar). Veja por que o Damascus remove o número da rodada e a nota anterior antes de chamar os críticos. Se um crítico lê ``Rodada 3, nota anterior A+'', ele tende a ser condescendente e aprova o documento no automático. Críticos cegos continuam afiados.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=22mm, minimum height=12mm] (bundle) {\textbf{critic-bundle.md}\\{\tiny trio + diff ant.}\\{\tiny (sem rodada/nota)}};
+
+    \node[damBlueBox, right=8mm of bundle, yshift=11mm, minimum width=31mm] (ca) {\textbf{critic-a: Completude}\\{\tiny deriva Entities e Ops}};
+    \node[damBlueBox, right=8mm of bundle, minimum width=31mm] (cb) {\textbf{critic-b: Viabilidade}\\{\tiny rastreia fluxo completo}};
+    \node[damBlueBox, right=8mm of bundle, yshift=-11mm, minimum width=31mm] (cc) {\textbf{critic-c: Testabilidade}\\{\tiny esqueletos + falseador}};
+
+    \node[damAmberBox, right=9mm of cb, minimum width=27mm, minimum height=18mm] (judge) {\textbf{review-judge}\\{\tiny (novo, cego)}\\{\tiny deduplica · corta teatro}\\{\tiny checa sobreposição}\\{\tiny dá a nota}};
+
+    \node[damBox, right=8mm of judge, minimum width=24mm, minimum height=12mm] (cool) {\textbf{Cool}\\{\tiny aplica BLOCKING}\\{\tiny registra \file{review.md}}};
+
+    \node[damGreenBox, below=9mm of cool, minimum width=29mm] (pass) {\textbf{A++ (saída)}\\{\tiny 2 rodadas seguidas}\\{\tiny com 0 BLOCKING}};
+
+    \draw[damArr] (bundle.east) |- (ca.west);
+    \draw[damArr] (bundle.east) -- (cb.west);
+    \draw[damArr] (bundle.east) |- (cc.west);
+    \draw[damArr] (ca.east) -| (judge.north);
+    \draw[damArr] (cb.east) -- (judge.west);
+    \draw[damArr] (cc.east) -| (judge.south);
+    \draw[damArr] (judge.east) -- (cool.west);
+    \draw[damGreenArr] (cool.south) -- node[right, font=\sffamily\tiny\color{damGreen}] {limpa $\times 2$} (pass.north);
+    \draw[damAmberArr, rounded corners=4pt] (cool.north) -- ++(0,9mm) -| node[pos=0.25, above, font=\sffamily\tiny\color{damAmber}] {sem A++ e rodadas $< 5$: próxima rodada (rotação nova de A+$\to$A++)} (bundle.north);
+  \end{tikzpicture}%
+  }
+  \caption{Uma rodada adversarial no \code{temper}. Os críticos precisam refutar o trio e anexar artefatos de prova. Opiniões sem artefato são descartadas pelo juiz.}
+  \label{fig:adversarial-round}
+  \end{fullwidthblock}
+\end{figure}
+
+Cada crítico divide seu esforço: 80\% na própria lente e 20\% em uma varredura compartilhada (mapeamento FR-para-tarefa e contradições de alto nível). Essa sobreposição de 20\% calibra uma válvula de segurança estatística:
+
+\begin{itemize}
+  \item \textbf{Artefatos obrigatórios:} todo crítico precisa anexar evidência concreta. O \code{critic-a} refaz do zero a derivação de \textbf{Entities} e \textbf{Operations}. O \code{critic-b} rastreia um fluxo completo de dados. O \code{critic-c} escreve esqueletos de teste e um falseador para cada SC. Sem artefato, o juiz descarta o achado.
+  \item \textbf{BLOCKING x NIT x UNCONFIRMED:} um achado \code{BLOCKING} cita a pergunta exata que o implementador teria de fazer ao autor. Um \code{NIT} é cosmético. Um item \code{UNCONFIRMED} é uma suspeita ainda não verificável; o juiz resolve, descarta, transfere para a próxima rodada ou deixa registrado em aberto para você.
+  \item \textbf{Teto de sobreposição:} seja $D_B$ o número de achados \code{BLOCKING} distintos após deduplicação e $m_B$ os encontrados por dois ou mais críticos. Se $D_B \geq 4$ e $m_B / D_B < 25\%$, os críticos estão encontrando defeitos desconexos --- sinal de que há mais defeitos escondidos na especificação. O juiz limita essa rodada a \textbf{B+}. Quando $D_B = 0$, nits disjuntos nunca acionam o teto.
+\end{itemize}
+
+\mgnote{Na rodada de confirmação após um \textbf{A+}, o Damascus troca o modelo de um dos críticos ou acrescenta uma instrução de \emph{red team} (``parta do princípio de que o trio esconde um defeito'') sem revelar nenhuma nota anterior.}
+
+\beat{Passo 3 de 6}{A escala de notas e por que A++ exige duas rodadas}
+
+Uma rodada limpa rende no máximo \textbf{A+}. Por que não parar aí? Porque uma única rodada sem achados pode ser sorte. Alcançar \textbf{A++} exige duas rodadas consecutivas sem nenhum achado \code{BLOCKING}, sem verificações \code{UNCONFIRMED} pendentes e sem acionar o teto de sobreposição.
+
+\begin{table}[H]
+  \centering
+  \caption{A escala de notas do \code{temper}.}
+  \label{tab:temper-ladder}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Nota} & \textbf{\sffamily\small Significado} \\
+    \midrule
+    \textbf{F / D} & Incoerente, contraditória ou omissa em parte essencial da intenção. \\
+    \textbf{C / B} & Vaga ou não testável; o implementador ainda precisaria adivinhar. \\
+    \textbf{B+} & Sólida no geral, ou limitada pelo sinal de sobreposição ($D_B \geq 4$, $m_B/D_B < 25\%$). \\
+    \textbf{A} & Clara e mapeada, com poucas lacunas ou pontos bloqueantes restantes. \\
+    \textbf{A+} & Rodada limpa 1 de 2: nenhum achado \code{BLOCKING}, SCs não vazios. \\
+    \textbf{A++} & Rodada limpa 2 de 2: gate de saída liberado. Pronta para o \code{quench}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\beat{Passo 4 de 6}{Exemplo prático: \code{001-cart-discount-codes}}
+
+Veja o que \file{review.md} registrou de fato nas três rodadas da funcionalidade de Mara:
+
+\begin{itemize}
+  \item \textbf{Rodada 1 (A):} três achados \code{BLOCKING} revelaram lacunas reais. \code{FR-002} havia perdido a regra de arredondamento \emph{half-up} do PRD (\code{151,5} $\to$ \code{152}). \code{FR-003} não definia se \code{expires\_at == now} conta como expirado ou válido (corrigido para \code{expires\_at <= now}). \code{T006} omitia o caminho do arquivo de checkout e o gate contra resgate duplo. Um achado --- adicionar cache em Redis --- foi \emph{rejeitado} por YAGNI e registrado com justificativa para que a rodada 2 não o repetisse.
+  \item \textbf{Rodada 2 (A+):} nenhum achado \code{BLOCKING}. Dois nits (um FR de limitação de taxa e uma renomeação de teste) foram descartados pelo juiz como fora de escopo ou cosméticos. Rodada limpa 1 de 2.
+  \item \textbf{Rodada 3 (A++):} nenhum achado \code{BLOCKING} e nenhum nit. Os críticos testaram quatro ângulos de ataque (carrinhos de visitantes, subtotais alterados, cupons removidos, valor percentual 0) e não conseguiram quebrar a especificação. Saída liberada para o \code{quench}.
+\end{itemize}
+
+\beat{Passo 5 de 6}{No gate: lendo ``Precisa da sua decisão''}
+
+\begin{gatebox}[Antes de digitar y no gate do temper]
+\begin{itemize}
+  \item O arquivo \file{review.md} termina em \textbf{A++} (duas rodadas seguidas com 0 BLOCKING)?
+  \item Leia cada \textbf{achado rejeitado}. Você concorda com o motivo da recusa?
+  \item Confira qualquer item \code{UNCONFIRMED} registrado em \textbf{aberto}. Você consegue verificá-lo diretamente?
+  \item Se a especificação envolve concorrência ou protocolos sem uma opção em \code{Formal verification:}, decida agora.
+  \item Se o \code{assay} opcional estiver configurado, dê uma olhada na estimativa P50 de prazo e custo anexada ao resumo.
+\end{itemize}
+\end{gatebox}
+
+\beat{Passo 6 de 6}{Quando algo sai dos trilhos}
+
+\begin{warnbox}[Não insista além da rodada 5]
+O \code{temper} para na \textbf{rodada 5}. Se não chegou a A++ até lá, o problema quase nunca são os críticos --- é um PRD confuso ou uma especificação grande demais. Volte ao \code{anvil} ou ao \code{forge}, simplifique o design central e reinicie o \code{temper}.
+\end{warnbox}
+
+Se você vir \code{> rule-auditor fallback} na saída de um crítico, pare. Isso significa que \code{damascus agent-run --backend auto} não encontrou nenhum modelo ativo e rodou apenas verificações simples por regex. Redirecione para um subagente ou modelo real antes de contar a rodada.
+
+\begin{summarybox}[Resumo de um minuto: temper]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily Entrada} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} (em stage/commit) \\
+  \textbf{\sffamily Saída} & \file{review.md} incremental terminando em \textbf{A++} (máx.\ 5 rodadas) \\
+  \textbf{\sffamily Regra do gate} & Duas rodadas seguidas com 0 BLOCKING, nenhum \code{UNCONFIRMED} pendente, sem teto B+ \\
+  \textbf{\sffamily Próxima fase} & \code{quench} (Capítulo~\ref{ch:quench}) \\
+\end{tabularx}
+\end{summarybox}

@@ -1,0 +1,110 @@
+% =============================================================================
+% Capítulo 9 — Trabalhando com o smithy no dia a dia
+% =============================================================================
+\chapter{Trabalhando com o \chcode{smithy} no dia a dia}
+\label{ch:smithy}
+
+O \code{smithy} (alias \code{/spdd-pipeline}) é o orquestrador sem estado do pipeline. Ele não guarda nenhuma memória entre sessões. Toda vez que você o executa, ele lê \file{.prd/} e \file{specs/NNN-<slug>/}, descobre qual fase vem a seguir, executa essa fase e para no gate.
+
+\section{A máquina de estados guiada pelo disco}
+
+A Figura~\ref{fig:smithy-state} mostra como o \code{smithy} decide o que rodar olhando apenas os arquivos em disco. Isso permite editar um artefato manualmente, fechar o terminal ou trocar de máquina, e ainda assim \code{smithy --resume} volta ao ponto exato.
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=6mm and 5.5mm]
+    % Linha 1: Cinco fases com gates
+    \node[damBox, minimum width=22mm, minimum height=10mm] (s0) {Sem PRD\\{\tiny \file{.prd/NNN\_*.md}}};
+    \node[damBlueBox, right=5.5mm of s0, minimum width=21mm, minimum height=10mm] (s1) {\textbf{forge}\\{\tiny 7 seções?}};
+    \node[damBlueBox, right=5.5mm of s1, minimum width=21mm, minimum height=10mm] (s2) {\textbf{anvil}\\{\tiny trio?}};
+    \node[damAmberBox, right=5.5mm of s2, minimum width=22mm, minimum height=10mm] (s3) {\textbf{temper}\\{\tiny A++?}};
+    \node[damAmberBox, right=5.5mm of s3, minimum width=23mm, minimum height=10mm] (s4) {\textbf{quench}\\{\tiny tudo verde?}};
+    \node[damGreenBox, right=5.5mm of s4, minimum width=22mm, minimum height=10mm] (s5) {\textbf{hone}\\{\tiny A++?}};
+
+    % Linha 2: Finish pós-A++ e entrega de PR (folga vertical ampla)
+    \node[damGreenBox, below=8mm of s5, minimum width=22mm, minimum height=9.5mm] (fin) {\textbf{Finish}\\{\tiny linha \code{FINISH:}}};
+    \node[damStage, left=10mm of fin, fill=damTableAlt, draw=damSteel, minimum width=29mm, minimum height=9.5mm] (pr) {Entrega de PR\\{\tiny finishing-a-branch}};
+
+    \draw[damArr] (s0) -- (s1);
+    \draw[damArr] (s1) -- node[above=1pt, font=\sffamily\tiny] {gate} (s2);
+    \draw[damArr] (s2) -- node[above=1pt, font=\sffamily\tiny] {gate} (s3);
+    \draw[damArr] (s3) -- node[above=1pt, font=\sffamily\tiny] {gate} (s4);
+    \draw[damArr] (s4) -- node[above=1pt, font=\sffamily\tiny] {gate*} (s5);
+    \draw[damArr] (s5) -- node[right=2pt, font=\sffamily\tiny] {gate} (fin);
+    \draw[damGreenArr] (fin) -- (pr);
+
+    % Linha 3: Faixa das seis paradas obrigatórias abaixo da Linha 2
+    \coordinate (haltsMid) at ($(s0.west |- pr.south)!0.5!(s5.east |- pr.south) + (0,-7mm)$);
+    \node[damBox, anchor=north, text width=154mm, align=left, inner sep=4.5pt,
+      font=\sffamily\scriptsize, fill=damAmberBg, draw=damAmber] (halts) at (haltsMid)
+      {\textbf{\color{damAmber}Seis paradas obrigatórias:} (1) saída de fase (*exceto \code{--auto-after-temper} após \code{quench} limpo) \enspace\textbullet\enspace (2) limite de rodadas (5 no \code{temper}, 3 no \code{hone}) \enspace\textbullet\enspace (3) mudança de escopo no meio da execução \enspace\textbullet\enspace (4) ambiguidade na spec \enspace\textbullet\enspace (5) detector de deriva acionado \enspace\textbullet\enspace (6) disjuntor \code{STALL:} após 3 falhas};
+  \end{tikzpicture}%
+  }
+  \caption{Grafo de decisão sem estado do \code{smithy}. Toda transição lê apenas artefatos em disco. \code{STALL:} interrompe loops descontrolados após três falhas idênticas.}
+  \label{fig:smithy-state}
+  \end{fullwidthblock}
+\end{figure}
+
+Um detalhe importante: para considerar o \code{quench} concluído, o \code{smithy} confere se todas as caixas de seleção em \file{tasks.md} estão marcadas e se \file{quench-log.md} contém uma entrada verde para cada tarefa. E ele só considera a etapa Finish concluída quando \file{smithy-log.md} termina com uma linha \code{FINISH:}.
+
+\section{As seis paradas obrigatórias}
+
+Entre os gates, o \code{smithy} segue em frente. Ele só para nestes seis momentos:
+
+\begin{enumerate}
+  \item \textbf{Saída de fase:} pergunta antes de iniciar a próxima fase (a menos que \code{--auto-after-temper} esteja ativo entre \code{quench} limpo e \code{hone}).
+  \item \textbf{Limite de rodadas atingido:} para após 5 rodadas no \code{temper} ou 3 no \code{hone}. Nunca tenta de novo sozinho.
+  \item \textbf{Mudança de escopo no meio da implementação:} para quando você diz ``vamos adicionar X também'' durante o \code{quench}.
+  \item \textbf{Ambiguidade na especificação:} interrompe a execução para editar \file{spec.md}/\file{tasks.md} antes de mexer em testes ou código.
+  \item \textbf{Detector de deriva acionado:} para se um hook de pré-commit alertar que \file{src/**} mudou sem que \file{specs/**} mudasse.
+  \item \textbf{Disjuntor de travamento (3 falhas):} para após três tentativas idênticas que falham em sequência, registra \code{STALL: <stage> <reason>} e pede sua ajuda.
+\end{enumerate}
+
+\section{Flags e saídas de emergência}
+
+O \code{smithy} trabalha em uma funcionalidade (\code{NNN}) por vez. Use estas flags quando precisar retomar, pular ou auditar:
+
+\begin{table}[H]
+  \centering
+  \caption{Flags do \code{smithy} e o que fica registrado em \file{smithy-log.md}.}
+  \label{tab:smithy-flags}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{38mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Flag} & \textbf{\sffamily\small O que faz} & \textbf{\sffamily\small Registro no log} \\
+    \midrule
+    \code{--resume} & Lê o disco e continua na fase atual. & \code{RESUME: detected stage=<x>} \\
+    \code{--start-from <stage>} & Começa nessa fase, tratando as anteriores como concluídas. & \code{OVERRIDE: started from <stage>} \\
+    \code{--skip <stage>} & Pula uma fase e registra a lacuna de QA de forma explícita. & \code{BYPASS: <stage> skipped ...} \\
+    \code{--auto-after-temper} & Após aprovar A++ no \code{temper}, roda \code{quench} $\to$ \code{hone} sem pausa. & \code{AUTO: auto-after-temper enabled ...} \\
+    \code{--dry-run} & Mostra o plano sem alterar nenhum arquivo. & \emph{(nenhum)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{warnbox}[Use \code{--auto-after-temper} apenas depois de garantir o A++]
+\code{--auto-after-temper} pula apenas a pausa entre um \code{quench} limpo e o \code{hone}. Ele nunca pula \code{forge}, \code{anvil} nem a aprovação A++ do \code{temper}. Todas as paradas de segurança (paradas 2--6, incluindo \code{STALL:}) continuam ativas.
+\end{warnbox}
+
+\section{Mudanças durante a execução: SCR-NNN e M0 Micro-Temper}
+
+O trabalho real sempre revela pequenas surpresas durante o \code{quench} ou o \code{hone}. Em vez de reiniciar um ciclo completo de 3 rodadas do \code{temper} por um ajuste mínimo, o Damascus oferece um atalho controlado chamado \textbf{M0 Micro-Temper}:
+
+\begin{enumerate}
+  \item Adicione um \textbf{Registro de Mudança de Spec (\code{SCR-NNN})} ao final de \file{spec.md}. Liste \code{Trigger}, \code{Changed FR/SC/Task} e \code{Blast Radius}.
+  \item Execute uma rodada direcionada de \code{temper} cobrindo apenas \code{SCR-NNN} e os FRs/tarefas afetados.
+  \item Se nenhum dos três críticos apontar achados \code{BLOCKING}, ratifique o \code{SCR-NNN} e retome.
+  \item Se algum crítico levantar um achado \code{BLOCKING} (ou se a arquitetura central mudar), rode um ciclo completo de \code{temper}.
+\end{enumerate}
+
+\mgnote{\code{smithy-log.md} só aceita acréscimos (\emph{append-only}). Todo \code{BYPASS:}, \code{OVERRIDE:} ou \code{STALL:} fica visível na trilha para que a equipe veja exatamente onde houve atalhos.}
+
+\begin{summarybox}[Resumo do Capítulo 9]
+\begin{itemize}
+  \item O \code{smithy} lê apenas o estado em disco; \code{smithy --resume} sobrevive a quedas e reinícios.
+  \item Ele para em seis pontos bem definidos, incluindo o disjuntor \code{STALL:} após 3 falhas.
+  \item Prefira \code{--skip} a atalhos silenciosos, para que \file{smithy-log.md} registre o desvio.
+  \item Trate pequenos ajustes de especificação durante a execução com \code{SCR-NNN} e 1 rodada de M0 Micro-Temper.
+\end{itemize}
+\end{summarybox}

@@ -1,0 +1,127 @@
+% =============================================================================
+% अध्याय 6 — चरण 3: temper (प्रतिकूल स्पेक समीक्षा)
+% =============================================================================
+\chapter{चरण 3: \chcode{temper} --- कोड बनने से पहले स्पेक के बग पकड़ना}
+\label{ch:temper}
+
+\begin{whybox}[यह चरण क्यों ज़रूरी है]
+Markdown में किसी अस्पष्ट आवश्यकता को ठीक करने में एक वाक्य लगता है। वही अस्पष्टता जब कोड, माइग्रेशन और टेस्ट बन जाने के बाद ठीक करनी पड़े, तो एक घंटे का रीवर्क खा जाती है। \code{temper} आपकी स्पेक त्रयी पर तीन समीक्षकों का पैनल बैठाता है और तब तक कोडिंग शुरू नहीं होने देता जब तक लगातार दो राउंड में एक भी अवरोधक (\code{BLOCKING}) दोष न मिले।
+\end{whybox}
+
+इसे \code{/temper} (उपनाम \code{/adversarial-review-loop}) से शुरू करें या \code{anvil} गेट को मंज़ूर करें। यह लूप पूरी तरह लोकल रूप से आपके सेशन के सबएजेंटों (\code{temper-critic} और \code{review-judge}) के साथ चलता है। इसके लिए किसी API कुंजी या नेटवर्क की ज़रूरत नहीं होती, हालाँकि अध्याय~\ref{ch:customizing} बताता है कि चाहें तो समीक्षकों को अन्य लोकल या क्लाउड मॉडलों पर कैसे रूट करें।
+
+\beat{कदम 1 / 6}{आपका काम बनाम एजेंट का काम}
+
+\begin{jobsplit}
+  खारिज किए गए निष्कर्षों और खुले \code{UNCONFIRMED} बिंदुओं पर नज़र रखें। & बिना राउंड संख्या या पिछली रेटिंग के एक ब्लाइंड \file{critic-bundle.md} बनाए। \\
+  \code{critic-b} द्वारा उठाए गए किसी अनिर्णीत औपचारिक-सत्यापन विकल्प पर निर्णय लें। & 3 समानांतर समीक्षक (80\% मुख्य दृष्टिकोण + 20\% साझा जाँच) और 1 ब्लाइंड निर्णायक चलाए। \\
+  यदि \code{temper} 5-राउंड की सीमा छू ले, तो मूल कारण का सुधार तय करें। & मान्य \code{BLOCKING} सुधार लागू करे, \file{review.md} में जोड़े और A++ तक दोहराए। \\
+\end{jobsplit}
+
+\beat{कदम 2 / 6}{एक प्रतिकूल राउंड के भीतर}
+
+हर राउंड तीन हिस्सों में चलता है: \textbf{गर्म करना (Heat)}, \textbf{निर्णय करना (Adjudicate)} और \textbf{ठंडा करना (Cool)}। ध्यान दें कि Damascus समीक्षकों को बुलाने से पहले राउंड संख्या और पिछली रेटिंग हटा देता है। यदि किसी समीक्षक को ``राउंड 3, पिछली रेटिंग A+'' दिख जाए, तो वह नरम पड़कर दस्तावेज़ को गहराई से देखे बिना उस पर मुहर लगा देता है। ब्लाइंड समीक्षकों की नज़र पैनी बनी रहती है।
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 5mm]
+    \node[damBox, minimum width=22mm, minimum height=12mm] (bundle) {\textbf{critic-bundle.md}\\{\tiny त्रयी + पिछला डिफ़}\\{\tiny (कोई राउंड/रेटिंग नहीं)}};
+
+    \node[damBlueBox, right=8mm of bundle, yshift=11mm, minimum width=30mm] (ca) {\textbf{critic-a: पूर्णता}\\{\tiny Entities व Ops पुनः निकालें}};
+    \node[damBlueBox, right=8mm of bundle, minimum width=30mm] (cb) {\textbf{critic-b: व्यावहारिकता}\\{\tiny पूरा डेटा फ़्लो ट्रेस करें}};
+    \node[damBlueBox, right=8mm of bundle, yshift=-11mm, minimum width=30mm] (cc) {\textbf{critic-c: परीक्षण-योग्यता}\\{\tiny टेस्ट खाका + खंडन तरीका}};
+
+    \node[damAmberBox, right=9mm of cb, minimum width=26mm, minimum height=18mm] (judge) {\textbf{review-judge}\\{\tiny (नया, ब्लाइंड)}\\{\tiny दोहराव हटाना · दिखावा रद्द}\\{\tiny ओवरलैप जाँच}\\{\tiny राउंड रेटिंग}};
+
+    \node[damBox, right=8mm of judge, minimum width=24mm, minimum height=12mm] (cool) {\textbf{Cool}\\{\tiny BLOCKING सुधार}\\{\tiny \file{review.md} में लॉग}};
+
+    \node[damGreenBox, below=9mm of cool, minimum width=28mm] (pass) {\textbf{A++ (बाहर निकलें)}\\{\tiny लगातार 2 राउंड}\\{\tiny कोई BLOCKING नहीं}};
+
+    \draw[damArr] (bundle.east) |- (ca.west);
+    \draw[damArr] (bundle.east) -- (cb.west);
+    \draw[damArr] (bundle.east) |- (cc.west);
+    \draw[damArr] (ca.east) -| (judge.north);
+    \draw[damArr] (cb.east) -- (judge.west);
+    \draw[damArr] (cc.east) -| (judge.south);
+    \draw[damArr] (judge.east) -- (cool.west);
+    \draw[damGreenArr] (cool.south) -- node[right, font=\sffamily\tiny\color{damGreen}] {स्वच्छ $\times 2$} (pass.north);
+    \draw[damAmberArr, rounded corners=4pt] (cool.north) -- ++(0,9mm) -| node[pos=0.25, above, font=\sffamily\tiny\color{damAmber}] {A++ नहीं और राउंड $< 5$: तुरंत अगला राउंड (A+$\to$A++ पर नया रोटेशन)} (bundle.north);
+  \end{tikzpicture}%
+  }
+  \caption{\code{temper} का एक प्रतिकूल राउंड। समीक्षकों को त्रयी का खंडन करते समय प्रमाण भी संलग्न करना पड़ता है। बिना प्रमाण वाली राय निर्णायक द्वारा रद्द कर दी जाती है।}
+  \label{fig:adversarial-round}
+  \end{fullwidthblock}
+\end{figure}
+
+हर समीक्षक अपना प्रयास दो हिस्सों में बाँटता है: 80\% अपने मुख्य दृष्टिकोण पर और 20\% साझा जाँच (FR-से-टास्क मैपिंग और सबसे बड़े विरोधाभास) पर। यही 20\% साझा ओवरलैप एक सांख्यिकीय सुरक्षा वाल्व का आधार बनता है:
+
+\begin{itemize}
+  \item \textbf{अनिवार्य प्रमाण:} हर समीक्षक को अपने काम का ठोस प्रमाण संलग्न करना होता है। \code{critic-a} Entities और Operations को खुद दोबारा निकालता है। \code{critic-b} एक पूरा डेटा फ़्लो ट्रेस करता है। \code{critic-c} हर SC के लिए टेस्ट का खाका और खंडन का तरीका लिखता है। प्रमाण न होने पर निर्णायक उस निष्कर्ष को छोड़ देता है।
+  \item \textbf{BLOCKING बनाम NIT बनाम UNCONFIRMED:} \code{BLOCKING} निष्कर्ष ठीक वह सवाल उद्धृत करता है जो कार्यान्वयन-एजेंट को लेखक से पूछना पड़ता। \code{NIT} केवल सतही या शैली से जुड़ा सुझाव है। \code{UNCONFIRMED} वह शंका है जिसे समीक्षक अभी जाँच नहीं पाया; निर्णायक उसे हल करता है, रद्द करता है, आगे बढ़ाता है या आपके लिए खुले बिंदु के रूप में दर्ज कर देता है।
+  \item \textbf{ओवरलैप सीमा:} मान लें, दोहराव हटाने के बाद बचे अलग-अलग \code{BLOCKING} निष्कर्षों की संख्या $D_B$ है और उनमें से $m_B$ ऐसे निष्कर्ष हैं जो दो या अधिक समीक्षकों को मिले। यदि $D_B \geq 4$ और $m_B / D_B < 25\%$, तो समीक्षक बिल्कुल अलग-अलग दोष पकड़ रहे हैं---जिसका अर्थ है कि स्पेक में शायद अभी और दोष छिपे हैं। निर्णायक उस राउंड को \textbf{B+} पर सीमित कर देता है। जब $D_B = 0$ हो, तो अलग-अलग NIT कभी राउंड को सीमित नहीं करते।
+\end{itemize}
+
+\mgnote{\textbf{A+} के बाद वाले पुष्टिकरण राउंड में Damascus किसी समीक्षक मॉडल को बदलता है या पिछली रेटिंग बताए बिना रेड-टीम दृष्टिकोण (``मान लें त्रयी में कोई दोष छिपा है'') जोड़ता है।}
+
+\beat{कदम 3 / 6}{रेटिंग सीढ़ी और A++ के लिए दो राउंड क्यों चाहिए}
+
+एक स्वच्छ राउंड ज़्यादा से ज़्यादा \textbf{A+} देता है। वहीं क्यों न रुकें? क्योंकि एक शांत राउंड महज़ संयोग भी हो सकता है। \textbf{A++} के लिए लगातार दो ऐसे राउंड चाहिए जिनमें एक भी \code{BLOCKING} निष्कर्ष न हो, कोई \code{UNCONFIRMED} जाँच लंबित न हो और कोई ओवरलैप सीमा न लगी हो।
+
+\begin{table}[H]
+  \centering
+  \caption{\code{temper} रेटिंग सीढ़ी।}
+  \label{tab:temper-ladder}
+  \begin{tabularx}{\linewidth}{@{}L{16mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small रेटिंग} & \textbf{\sffamily\small अर्थ} \\
+    \midrule
+    \textbf{F / D} & असंगत, खुद से विरोधाभासी या मुख्य इरादे से रहित। \\
+    \textbf{C / B} & अस्पष्ट या परीक्षण-योग्यता में कमज़ोर; कार्यान्वयन-एजेंट को अभी भी अंदाज़ा लगाना पड़ेगा। \\
+    \textbf{B+} & कुल मिलाकर ठीक, या \code{BLOCKING} ओवरलैप संकेत ($D_B \geq 4$, $m_B/D_B < 25\%$) के कारण सीमित। \\
+    \textbf{A} & स्पष्ट और मैप किया हुआ, कुछ छिटपुट कमियों या \code{BLOCKING} निष्कर्षों सहित। \\
+    \textbf{A+} & स्वच्छ राउंड 1 / 2: कोई \code{BLOCKING} निष्कर्ष नहीं, सार्थक SC। \\
+    \textbf{A++} & स्वच्छ राउंड 2 / 2: निकास गेट खुला। \code{quench} के लिए तैयार। \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\beat{कदम 4 / 6}{उदाहरण: \code{001-cart-discount-codes}}
+
+मारा के फ़ीचर पर तीनों राउंड में \file{review.md} ने वास्तव में यही दर्ज किया:
+
+\begin{itemize}
+  \item \textbf{राउंड 1 (A):} तीन \code{BLOCKING} निष्कर्षों ने असली खामियाँ पकड़ीं। \code{FR-002} ने PRD का हाफ़-अप राउंडिंग नियम (\code{151.5 -> 152}) छोड़ दिया था। \code{FR-003} ने यह नहीं बताया था कि \code{expires\_at == now} एक्सपायर्ड है या वैध (तय हुआ: \code{expires\_at <= now} होने पर कोड एक्सपायर्ड माना जाएगा)। \code{T006} में चेकआउट फ़ाइल पथ और दोहरे रिडेम्पशन का गेट छूट गए थे। Redis कैश जोड़ने वाले निष्कर्ष को YAGNI मानकर \emph{खारिज} किया गया और कारण दर्ज किया गया ताकि राउंड 2 उसे न दोहराए।
+  \item \textbf{राउंड 2 (A+):} कोई \code{BLOCKING} निष्कर्ष नहीं। दो NIT (रेट-लिमिट FR जोड़ना और एक टेस्ट का नाम बदलना) निर्णायक द्वारा दायरे से बाहर या सजावटी मानकर रद्द कर दिए गए। स्वच्छ राउंड 1 / 2।
+  \item \textbf{राउंड 3 (A++):} कोई \code{BLOCKING} निष्कर्ष नहीं, कोई NIT नहीं। समीक्षकों ने हमले के चार कोण (गेस्ट कार्ट, बदलता उप-योग, डिलीट हुए कोड, प्रतिशत मान 0) आज़माए पर स्पेक को तोड़ नहीं सके। \code{quench} में प्रवेश।
+\end{itemize}
+
+\beat{कदम 5 / 6}{गेट पर: ``आपका निर्णय चाहिए'' पढ़ना}
+
+\begin{gatebox}[temper गेट पर y टाइप करने से पहले]
+\begin{itemize}
+  \item क्या \file{review.md} \textbf{A++} (लगातार दो 0-BLOCKING राउंड) पर समाप्त होती है?
+  \item क्या आपने हर \textbf{खारिज किए गए निष्कर्ष} और उसके कारण की समीक्षा कर ली है?
+  \item क्या आपने किसी भी \textbf{खुले} \code{UNCONFIRMED} बिंदु को स्वयं जाँच लिया है?
+  \item यदि स्पेक में समवर्तिता या प्रोटोकॉल हैं, तो क्या \code{Formal verification:} चुना गया है?
+  \item यदि वैकल्पिक \code{assay} कॉन्फ़िगर है, तो क्या आपने हैंडऑफ़ के साथ जुड़े P50 समय और लागत अनुमान पर नज़र डाल ली है?
+\end{itemize}
+\end{gatebox}
+
+\beat{कदम 6 / 6}{जब काम पटरी से उतर जाए}
+
+\begin{warnbox}[राउंड 5 से आगे ज़बरदस्ती न खींचें]
+\code{temper} की सीमा \textbf{5 राउंड} है। यदि राउंड 5 तक A++ न मिले, तो समस्या लगभग कभी समीक्षकों की नहीं होती---बल्कि अस्पष्ट PRD या बहुत बड़े स्पेक की होती है। \code{anvil} या \code{forge} पर लौटें, मुख्य डिज़ाइन सरल करें और \code{temper} दोबारा शुरू करें।
+\end{warnbox}
+
+यदि समीक्षक आउटपुट में कभी \code{> rule-auditor fallback} दिखे, तो रुकें। इसका अर्थ है कि \code{damascus agent-run --backend auto} को कोई सक्रिय मॉडल नहीं मिला और उसने केवल बुनियादी रेगेक्स जाँच चलाई है। उस राउंड को गिनने से पहले उसे असली सबएजेंट या मॉडल पर दोबारा चलाएँ।
+
+\begin{summarybox}[एक मिनट का सारांश: temper]
+\begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+  \textbf{\sffamily इनपुट} & \file{specs/NNN-<slug>/\{spec,plan,tasks\}.md} (स्टेज/कमिट) \\
+  \textbf{\sffamily आउटपुट} & append-only (केवल नई प्रविष्टियाँ जोड़ी जा सकने वाली) \file{review.md}, जो \textbf{A++} पर समाप्त हो (अधिकतम 5 राउंड) \\
+  \textbf{\sffamily गेट नियम} & लगातार दो 0-BLOCKING राउंड, कोई लंबित \code{UNCONFIRMED} नहीं, कोई B+ ओवरलैप सीमा नहीं \\
+  \textbf{\sffamily अगला चरण} & \code{quench} (अध्याय~\ref{ch:quench}) \\
+\end{tabularx}
+\end{summarybox}

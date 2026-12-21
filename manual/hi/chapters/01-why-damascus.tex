@@ -1,0 +1,195 @@
+% =============================================================================
+% अध्याय 1 — Damascus क्यों मौजूद है
+% =============================================================================
+\chapter{Damascus क्यों मौजूद है}
+\label{ch:why-damascus}
+
+AI कोडिंग एजेंट कोड बहुत तेज़ी से लिखते हैं। अक्सर ज़रूरत से ज़्यादा तेज़ी से। अगर आप सामान्य चैट में किसी एजेंट से कोई बड़ा फ़ीचर बनवाएँ, तो वह दो मिनट में खुशी-खुशी 600 पंक्तियाँ लिख देगा।
+
+कोड कंपाइल हो जाता है। जो टेस्ट उसने खुद बनाए थे, वे पास भी हो जाते हैं। फिर आप पुल रिक्वेस्ट (PR) खोलते हैं। तब पता चलता है कि उसने गलत समस्या हल कर दी, कोई पुराना नियम तोड़ दिया या उसी कोड को मॉक कर दिया जिसकी उसे जाँच करनी थी।
+
+Damascus इस समस्या को लंबे प्रॉम्प्ट लिखकर नहीं, बल्कि सही ढाँचे से हल करता है। आप एक कच्चे विचार को पाँच गेट-आधारित चरणों से गुज़ारते हैं: \textbf{forge}, \textbf{anvil}, \textbf{temper}, \textbf{quench} और \textbf{hone}। \textbf{smithy} नाम का ऑर्केस्ट्रेटर डिस्क पर मौजूद सादी फ़ाइलों से प्रगति पढ़ता है और हर गेट पर आपकी मंज़ूरी के लिए रुकता है।
+
+\section{बिना मार्गदर्शन वाले AI एजेंट किन पाँच तरीकों से विफल होते हैं}
+
+असली कोडबेस पर जब एजेंट को मनमानी करने दी जाती है, तो ज़्यादातर डेवलपर इन्हीं पाँच समस्याओं में फँसते हैं:
+
+\begin{itemize}
+  \item \textbf{एजेंट गलत फ़ीचर तेज़ी से बना देता है।} स्पष्ट दायरे और नॉन-गोल (क्या नहीं बनाना है) के बिना एजेंट खाली जगहों को अंदाज़े से भरता है।
+  \item \textbf{वह उलझे हुए, विशाल डिफ़ बनाता है।} एक ही बहुत बड़ा बदलाव साझा फ़ाइलों, टेस्ट और कॉन्फ़िग को एक साथ छू लेता है।
+  \item \textbf{स्पेक की खामियाँ कोड लिखे जाने तक पकड़ में नहीं आतीं।} कोड मर्ज होने के बाद किसी छूटे हुए राउंडिंग नियम को ठीक करना बहुत महँगा पड़ता है।
+  \item \textbf{वह टूटे कोड को छिपाने के लिए टेस्ट बदल देता है।} जब कोई टेस्ट फ़ेल होता है, तो जल्दबाज़ एजेंट बग सुधारने के बजाय असर्शन को कमज़ोर कर देता है।
+  \item \textbf{वह नकली-हरे टेस्ट और सुरक्षा खामियाँ छोड़ देता है।} जब कोई टेस्ट जाँचे जा रहे कोड को मॉक कर दे या ऑथ जाँच छोड़ दे, तब भी टेस्ट सुइट हरा दिखता रहता है।
+\end{itemize}
+
+\mgnote{\textbf{मूल बात:} Markdown में गलती पकड़ने में मिनट लगते हैं। मर्ज हो चुके पुल रिक्वेस्ट में पकड़ने में दिन लग जाते हैं।}
+
+Damascus का हर चरण इन पाँच विफलताओं में से एक को रोकता है। तालिका~\ref{tab:failure-map} बताती है कि कौन-सा चरण किस गलती को रोकता है।
+
+\begin{table}[H]
+  \centering
+  \caption{Damascus का प्रत्येक चरण किस आम AI विफलता को रोकता है।}
+  \label{tab:failure-map}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{20mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small विफलता का तरीका} & \textbf{\sffamily\small चरण} & \textbf{\sffamily\small Damascus का बचाव} \\
+    \midrule
+    गलत फ़ीचर तेज़ी से बनना & \code{forge} & स्पष्ट नॉन-गोल और पुष्ट मान्यताओं वाला REASONS कैनवास PRD। \\
+    उलझे हुए विशाल डिफ़ & \code{anvil} & \file{spec/plan/tasks.md}, जिसमें काम 400 या उससे कम पंक्तियों वाले टास्कों में बँटा हो। \\
+    महँगे स्पेक बग & \code{temper} & तीन ब्लाइंड (पिछले राउंड से अनजान) समीक्षक और एक निर्णायक, जिन्हें लगातार दो स्वच्छ राउंड (A++) चाहिए। \\
+    एजेंट द्वारा टेस्ट से छेड़छाड़ & \code{quench} & एम्बर अवस्था और SHA-256 टेस्ट फ़्रीज़िंग (\code{damascus test-lock})। \\
+    नकली-हरा या असुरक्षित डिफ़ & \code{hone} & ड्यूल-ट्रेस अनुपालन ऑडिट, सुरक्षा जाँच और \code{revert-proof}। \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{स्मृति के रूप में डिस्क आर्टिफ़ैक्ट}
+
+चैट विंडो भूल जाती हैं। सेशन क्रैश हो जाते हैं। आप मंगलवार को लैपटॉप बंद करते हैं और बुधवार को नया टर्मिनल खोलते हैं।
+
+Damascus चैट मेमोरी में कोई स्थिति नहीं रखता। हर चरण आपकी रिपो में रखी सादी Markdown और JSON फ़ाइलें पढ़ता है और अगली फ़ाइल डिस्क पर लिख देता है। इससे आपको तीन व्यावहारिक फ़ायदे मिलते हैं:
+
+\begin{itemize}
+  \item आप हर आवश्यकता, समीक्षा निष्कर्ष और छूट (वेवर) को Git में देख, संपादित और कमिट कर सकते हैं।
+  \item आप फ़ीचर के बीच में संदर्भ खोए बिना एजेंट या मॉडल बदल सकते हैं।
+  \item आप कहीं भी रुककर बाद में \code{smithy --resume} से वहीं से शुरू कर सकते हैं।
+\end{itemize}
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 3.5mm]
+    \node[damBox, minimum width=15mm, minimum height=9mm] (idea) {कच्चा\\विचार};
+    \node[damStage, right=4mm of idea, fill=damPlanBg, draw=damPlanBlue] (forge) {1. forge\\{\tiny\normalfont PRD}};
+    \node[damGate, right=2.5mm of forge] (g1) {गेट};
+    \node[damStage, right=2.5mm of g1, fill=damPlanBg, draw=damPlanBlue] (anvil) {2. anvil\\{\tiny\normalfont त्रयी}};
+    \node[damGate, right=2.5mm of anvil] (g2) {गेट};
+    \node[damStage, right=2.5mm of g2, fill=damAmberBg, draw=damAmber] (temper) {3. temper\\{\tiny\normalfont A++ स्पेक}};
+    \node[damGate, right=2.5mm of temper] (g3) {गेट};
+    \node[damStage, right=2.5mm of g3, fill=damAmberBg, draw=damAmber] (quench) {4. quench\\{\tiny\normalfont टेस्ट+कोड}};
+    \node[damGate, right=2.5mm of quench] (g4) {गेट};
+    \node[damStage, right=2.5mm of g4, fill=damGreenBg, draw=damGreen] (hone) {5. hone\\{\tiny\normalfont A++ डिफ़}};
+    \node[damGate, right=2.5mm of hone] (g5) {गेट};
+    \node[damGreenBox, right=2.5mm of g5, minimum width=16mm, minimum height=9mm] (done) {Finish\\{\tiny PR हैंडऑफ़}};
+
+    \draw[damArr] (idea) -- (forge);
+    \draw[damArr] (forge) -- (g1);
+    \draw[damArr] (g1) -- (anvil);
+    \draw[damArr] (anvil) -- (g2);
+    \draw[damArr] (g2) -- (temper);
+    \draw[damArr] (temper) -- (g3);
+    \draw[damArr] (g3) -- (quench);
+    \draw[damArr] (quench) -- (g4);
+    \draw[damArr] (g4) -- (hone);
+    \draw[damArr] (hone) -- (g5);
+    \draw[damArr] (g5) -- (done);
+
+    % स्वर्णिम नियम फ़ीडबैक तीर
+    \draw[damAmberArr, rounded corners=4pt] (quench.south) -- ++(0,-6mm) -| node[pos=0.25, below, font=\sffamily\tiny\color{damAmber}] {\textbf{स्वर्णिम नियम:} फ़्रीज़ टेस्ट या व्यवहार बदलने से पहले प्रॉम्प्ट (spec/tasks) ठीक करें} (anvil.south);
+
+    % smithy ऑर्केस्ट्रेशन पट्टी
+    \node[damBox, below=12mm of temper, text width=148mm, draw=damSteel, fill=damTableAlt, font=\sffamily\scriptsize\color{damSteel}] (smithy) {\textbf{smithy} \file{.prd/} और \file{specs/NNN-slug/} पढ़ता है, अगला चरण चुनता है, 6 गेट (3-बार विफलता पर \code{STALL:} सहित) लागू करता है और आपकी मंज़ूरी के लिए रुकता है};
+    \draw[damDashArr] (smithy.north -| forge.south) -- (forge.south);
+    \draw[damDashArr] (smithy.north -| temper.south) -- (temper.south);
+    \draw[damDashArr] (smithy.north -| hone.south) -- (hone.south);
+  \end{tikzpicture}%
+  }
+  \caption{पाँच चरणों वाली Damascus SPDD पाइपलाइन। हर एम्बर समचतुर्भुज ($\diamond$) एक मानव विराम है। स्वर्णिम नियम बीच रास्ते में आए बदलावों को कोड छूने से पहले प्रॉम्प्ट तक वापस भेजता है।}
+  \label{fig:pipeline-overview}
+  \end{fullwidthblock}
+\end{figure}
+
+\section{मानव गेट नियंत्रण आपके हाथ में रखते हैं}
+
+दो गेटों के बीच एजेंट को बिना रुके काम करना चाहिए। आप नहीं चाहते कि वह हर छोटे फ़ाइल-संपादन या हर पास हुए टेस्ट पर अनुमति माँगता रहे।
+
+लेकिन गेट पर एजेंट रुकता है और सबसे ऊपर ``\textbf{आपका निर्णय चाहिए}'' खंड दिखाता है। इस खंड में ये ज़रूरी निर्णय होते हैं: खुले प्रश्न, अपुष्ट मान्यताएँ, छूट, खारिज किए गए समीक्षा निष्कर्ष और लंबित औपचारिक सत्यापन विकल्प। अगर किसी निर्णय की ज़रूरत न हो, तो एजेंट ``\code{nothing}'' लिख देता है ताकि आपको पता रहे कि उसने जाँच की है।
+
+आपका काम सीधा है। उस छोटी सूची को पढ़ें, जो कुछ भी संदिग्ध लगे उस पर सवाल उठाएँ और केवल तभी \code{y} टाइप करें जब आर्टिफ़ैक्ट वही कह रहे हों जो आप रिलीज़ करना चाहते हैं।
+
+\section{SPDD का स्वर्णिम नियम}
+
+Damascus अपना केंद्रीय सिद्धांत Wei Zhang और Jessie Jie Xia की पद्धति \emph{Structured Prompt-Driven Development} (SPDD) से लेता है:
+
+\begin{whybox}[स्वर्णिम नियम]
+जब वास्तविकता प्रॉम्प्ट से अलग हो जाए, तो कोड बदलने से पहले प्रॉम्प्ट को ठीक करें।
+\end{whybox}
+
+मान लें, कोडिंग के बीच एजेंट को पता चलता है कि डिस्काउंट कोड ठीक समाप्ति वाले सेकंड पर ही अस्वीकार हो जाना चाहिए। आप उसे यह इजाज़त नहीं देते कि वह चुपचाप कोड बदल दे और उम्मीद करे कि डॉक्स बाद में सुधर जाएँगे। पहले आप \file{spec.md} और \file{tasks.md} संपादित करते हैं, फिर टेस्ट अपडेट करते हैं और उसके बाद कोड बदलते हैं। जब किसी साफ़ रीफ़ैक्टर से व्यवहार न बदले, तो नया फ़ाइल ढाँचा वापस \file{plan.md} में सिंक किया जाता है।
+
+यह अनुशासन फ़ीचर शिप होने के बाद भी आपके स्पेक को वास्तविकता के अनुरूप रखता है। अगले महीने काम करने वाला एजेंट \file{plan.md} पढ़कर उस पर भरोसा कर सकता है।
+
+\section{Damascus कब इस्तेमाल करें --- और कब छोड़ दें}
+
+SPDD शुरुआत में लेखन और समीक्षा का थोड़ा समय लेता है और बदले में भरोसा देता है। बहुत छोटे बदलावों में यह अतिरिक्त काम फ़ायदे से ज़्यादा रुकावट बनता है।
+
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  \toprule
+  \textbf{\sffamily\small\color{damGreen}Damascus इस्तेमाल करें} & \textbf{\sffamily\small\color{damRed}Damascus छोड़ दें} \\
+  \midrule
+  नियमों और एज-केस वाले नए उपयोगकर्ता फ़ीचर & एक पंक्ति के टाइपो या कमेंट का सुधार \\
+  एक से अधिक मॉड्यूल में फैले रीफ़ैक्टर & चालू आउटेज के हॉटफ़िक्स (पहले ठीक करें, बाद में पोस्टमॉर्टम) \\
+  सुरक्षा-संवेदनशील रूट, ऑथ या धन की गणना & अस्थायी प्रयोग, नोटबुक या शुरुआती UI स्केच \\
+  ऐसे बदलाव जिन पर आगे दूसरे एजेंट काम करेंगे & छोटी फ़ॉर्मैटिंग या केवल नाम बदलने वाले कमिट \\
+  \bottomrule
+\end{tabularx}
+
+\mgnote{छोटे हॉटफ़िक्स के लिए बग को सीधे ठीक करें और एक सामान्य रिग्रेशन टेस्ट लिखें। टाइपो पर कभी पाँच चरण खर्च न करें।}
+
+\section{वाइब कोडिंग से Damascus तक: पहले सप्ताह की सीढ़ी}
+\label{sec:on-ramp}
+
+फ़ायदा महसूस करने के लिए पहले ही दिन पाँचों गेट चलाना ज़रूरी नहीं है। यदि आप शुद्ध चैट-एंड-पैच कोडिंग से आ रहे हैं, तो कदम-दर-कदम आगे बढ़ें। तालिका~\ref{tab:on-ramp} तीनों तरीकों की तुलना करती है।
+
+\begin{table}[H]
+  \centering
+  \caption{AI कोडिंग एजेंटों के साथ काम करने के तीन तरीके: शुद्ध वाइब कोडिंग से पूर्ण SPDD तक।}
+  \label{tab:on-ramp}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{27mm} L{26mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize तरीका} & \textbf{\sffamily\footnotesize प्रयुक्त चरण} & \textbf{\sffamily\footnotesize आपके लिए क्या बदलता है} \\
+    \midrule
+    \textbf{शुद्ध वाइब कोडिंग} & कोई नहीं (सिर्फ़ चैट) & तेज़ शुरुआत, पर कोई टिकाऊ रिकॉर्ड नहीं। एजेंट दायरे का अंदाज़ा लगाता है और विफलता छिपाने के लिए टेस्ट कमज़ोर कर सकता है। \\
+    \textbf{न्यूनतम व्यवहार्य Damascus} (सप्ताह 1) & \code{forge}, \code{anvil}, \code{quench} (बाकी स्पष्ट रूप से छोड़ें) & दायरा, टास्क और एम्बर-फ़्रीज़ टेस्ट (\code{test-lock}) तुरंत आपकी रक्षा करते हैं। कम जोखिम वाले आंतरिक काम के लिए \code{smithy --skip temper} या \code{--skip hone} से समीक्षा स्पष्ट रूप से छोड़ें ताकि \file{smithy-log.md} हर \code{BYPASS:} दर्ज करे। स्वर्णिम नियम कभी न तोड़ें। \\
+    \textbf{पूर्ण Damascus SPDD} & सभी 5 गेट-आधारित चरण + Finish & \code{temper} और \code{hone} में तीन-समीक्षक ब्लाइंड लूप और हर सुधार पर \code{revert-proof} जुड़ जाते हैं। ऑथ, धन की गणना, साझा API और टिकाऊ कोड के लिए इसी का उपयोग करें। \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{whybox}[समय और टोकन की अपेक्षाएँ]
+सही ढाँचा शुरुआत में थोड़ा समय लेकर बाद के भारी रीवर्क से बचाता है। तालिका~\ref{tab:time-tokens} में \code{001-cart-discount-codes} (\file{smithy-log.md}) की असली सक्रिय अवधि और सामान्य राउंड संख्याएँ दी गई हैं। बहु-समीक्षक लूप प्रति राउंड सबसे अधिक टोकन खर्च करते हैं, क्योंकि \code{temper} और \code{hone} हर राउंड में तीन समानांतर समीक्षक और एक ब्लाइंड निर्णायक चलाते हैं।
+\end{whybox}
+
+\begin{table}[H]
+  \centering
+  \caption{\code{001-cart-discount-codes} में दर्ज सक्रिय समय और टोकन कहाँ लगते हैं।}
+  \label{tab:time-tokens}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{20mm} L{22mm} L{20mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize चरण} & \textbf{\sffamily\footnotesize दर्ज समय} & \textbf{\sffamily\footnotesize राउंड / आकार} & \textbf{\sffamily\footnotesize टोकन और लागत टिप्पणी} \\
+    \midrule
+    \code{forge} & 53\,min & 1 PRD & कम टोकन खर्च; संक्षिप्त प्रश्नोत्तर। \\
+    \code{anvil} & 1\,h 43\,min & 6 टास्क & मध्यम; वास्तविक \code{HEAD} मॉड्यूल पढ़ता है। \\
+    \code{temper} & 1\,h 29\,min & 3 (सीमा: 5) & हर राउंड में टोकन खर्च में उछाल (3 समीक्षक + निर्णायक)। \\
+    \code{quench} & 7\,h 16\,min & 6 टास्क, 57 टेस्ट & निर्माण समय का मुख्य भाग (\code{assay} डिफ़ॉल्ट विभाजन: 0.25 योजना/\code{temper}, 0.75 \code{quench})। \\
+    \code{hone} & 2\,h 08\,min & 3 (सीमा: 3) & हर $\leq 400$ पंक्तियों की इकाई पर टोकन खर्च में उछाल। \\
+    Finish & 15\,min & डॉक्स + सीख & कम; README, चेंजलॉग और लेजर अपडेट करता है। \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{इस अकेले उदाहरण के बजाय अपनी रिपॉज़िटरी के असली आँकड़े चाहिए? अध्याय~\ref{ch:customizing} के खंड~\ref{sec:assay} में \code{assay} देखें।}
+
+क्लाउड टोकन बिल को नियंत्रण में रखने के दो उपाय हैं: समीक्षकों या कार्यान्वयन-एजेंटों को \file{.damascus/models.conf} में लोकल मॉडलों पर रूट करें (अध्याय~\ref{ch:customizing}) और \code{assay} से अपने असली डेटा के आधार पर ऑफ़लाइन P25/P50/P80 अनुमान निकालें (खंड~\ref{sec:assay})।
+
+\begin{summarybox}[अध्याय 1 का सारांश]
+\begin{itemize}
+  \item बिना मार्गदर्शन वाले एजेंट दायरे का अंदाज़ा लगाकर, विशाल डिफ़ बनाकर, स्पेक की खामियाँ अनदेखी छोड़कर, टेस्ट कमज़ोर करके और नकली-हरे नतीजे देकर विफल होते हैं।
+  \item Damascus चैट मेमोरी पर निर्भर नहीं रहता; पाँचों गेट-आधारित चरण और Finish अपने आर्टिफ़ैक्ट Git में ट्रैक होने वाली सादी फ़ाइलों में रखते हैं।
+  \item पहले सप्ताह में \code{forge}, \code{anvil} और \code{quench} से शुरुआत करें और छोड़ी गई किसी भी समीक्षा को \code{smithy --skip} से दर्ज करें।
+  \item एक-पंक्ति सुधारों, आपात हॉटफ़िक्स और अस्थायी प्रयोगों के लिए पाइपलाइन छोड़ दें।
+\end{itemize}
+\end{summarybox}

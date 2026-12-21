@@ -1,0 +1,85 @@
+% =============================================================================
+% Annexe C — Fiche imprimable d'approbation de jalon (STRICTEMENT 1 PAGE)
+% =============================================================================
+\clearpage
+\newgeometry{top=11mm, bottom=11mm, left=13mm, right=13mm}
+\chapter*{Fiche d'approbation de jalon (1 page)}
+\addcontentsline{toc}{chapter}{Annexe C~: Fiche d'approbation de jalon (1 page)}
+\markboth{Fiche d'approbation}{Fiche d'approbation}
+\thispagestyle{plain}
+
+\vspace{-5mm}
+{\sffamily\footnotesize\color{damSlateMuted}Gardez cette fiche sous les yeux lorsque vous répondez \code{y/N} à un jalon de Damascus. Toutes les décisions figurent en tête du message, sous la rubrique «~Votre décision est requise~».\par}
+\vspace{1.5mm}
+
+\begin{tcolorbox}[damboxbase, colback=damPlanBg, colframe=damPlanBlue, coltitle=damPlanBlue,
+  title={Règle d'or de SPDD}, before skip=1pt, after skip=3pt, top=1.4mm, bottom=1.4mm, fontupper=\footnotesize]
+\textbf{Lorsque la réalité diverge du prompt, corrigez le prompt avant le code.}
+Modifiez \file{spec.md} et \file{tasks.md} avant de toucher aux tests gelés ou au comportement. Reportez dans \file{plan.md} les refactorisations sans effet sur le comportement.
+\end{tcolorbox}
+
+\newcommand{\chk}{{\color{damSteel}\tiny\faSquare[regular]}\hspace{1pt}}
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}L{18mm} L{29mm} Y@{}}
+  \toprule
+  \textbf{\sffamily Phase} & \textbf{\sffamily Artefact} & \textbf{\sffamily À vérifier avant de saisir \code{y}} \\
+  \midrule
+  \textbf{1. \code{forge}} & \file{.prd/NNN\_slug.md} &
+  \chk Idée brute telle quelle \enspace \chk 7 sections REASONS remplies \enspace \chk Exclusions explicites \enspace \chk Normes liées à de vrais outils \enspace \chk Chaque \code{INV-NNN} testable \enspace \chk \code{Formal verification:} renseigné en cas de concurrence ou de calculs monétaires \enspace \chk Zéro \code{[ASSUMED]} non confirmé \enspace \chk Indexé/validé \\
+  \midrule
+  \textbf{2. \code{anvil}} & \file{spec.md}, \file{plan.md}, \file{tasks.md} &
+  \chk \code{Recon \& Baseline} vérifié sur \code{HEAD} \enspace \chk Chaque FR étiquetée \tagDELTA{}/\tagINV{} \enspace \chk Chaque SC a un réfutateur \enspace \chk Chaque FR et chaque INV reliés à $\geq 1$ tâche \enspace \chk Tâches $\leq 400$ lignes \enspace \chk Tâches \tagP{} disjointes, aucun pivot partagé \enspace \chk Étiquettes \tagLIVE{}/\tagUX{}/\tagHARD{} apposées \enspace \chk Indexés/validés \\
+  \midrule
+  \textbf{3. \code{temper}} & \file{review.md} &
+  \chk Se termine par \textbf{A++} (deux tours consécutifs à 0 BLOCKING) \enspace \chk Pas de plafond B+ \enspace \chk Critiques tenus dans l'ignorance du tour et de la note \enspace \chk Aucun \code{rule-auditor fallback} compté \enspace \chk Constats rejetés relus \enspace \chk \code{UNCONFIRMED} ouverts vérifiés \enspace \chk Choix formel manquant tranché \\
+  \midrule
+  \textbf{4. \code{quench}} & \file{quench-log.md},\newline tests + code &
+  \chk Chaque tâche cochée avec journal rouge/ambre/vert \enspace \chk \code{bdd-check} propre \enspace \chk \code{test-lock verify} propre \enspace \chk 3$\times$ vert stable \enspace \chk Analyse statique et mutation ciblée réussies ou couvertes par une dérogation \enspace \chk 0 FR/INV \code{UNTESTED} \enspace \chk \code{live-qa:} \code{ok} ou \code{skipped} \enspace \chk Dérogations et notes \code{formal:} relues \\
+  \midrule
+  \textbf{5. \code{hone}} & \file{code-review.md},\newline\file{revert-proof.json} &
+  \chk Chaque unité $\leq 400$ lignes en \textbf{A++} \enspace \chk Correctifs du tour $N$ relus au tour $N+1$ \enspace \chk Double trace (\code{prod+test}) jointe \enspace \chk Aucun test faussement vert \enspace \chk \code{revert-proof} RED et \code{proof-coverage} 100\,\% \enspace \chk Seuils remesurés dans les deux sens \enspace \chk Aucune modification non demandée d'\file{AGENTS.md} ou de \file{.damascus/} \\
+  \midrule
+  \textbf{Finish} & \file{smithy-log.md},\newline\file{experience.md} &
+  \chk \code{plan.md} synchronisé \enspace \chk \file{README.md} et \file{CHANGELOG.md} à jour \enspace \chk \code{atlas} exécuté ou ignoré \enspace \chk Nouvelle entrée \file{experience.md} relue (si présente) \enspace \chk Ligne \code{FINISH:} consignée \enspace \chk Relais passé au flux de PR \\
+  \bottomrule
+\end{tabularx}
+\endgroup
+
+\vspace{2.5mm}
+\begin{tcolorbox}[damboxbase, colback=damAmberBg, colframe=damAmber, coltitle=damAmber,
+  title={Six moments où smithy doit s'arrêter}, before skip=1pt, after skip=2.5pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize]
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  1. Sortie de phase (\code{--auto-after-temper} ne saute que la pause entre \code{quench} et \code{hone}) &
+  4. Ambiguïté de spécification apparue en plein \code{quench} \\
+  2. Plafond de tours (5 dans \code{temper}, 3 dans \code{hone}) &
+  5. Dérive détectée (\file{src/**} sans \file{specs/**}) \\
+  3. Changement de périmètre («~ajoutons aussi X~») &
+  6. Disjoncteur \code{STALL:} (3 échecs identiques) \\
+\end{tabularx}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damRedBg, colframe=damRed, coltitle=damRed,
+  title={Quatre interdits à retenir}, before skip=1pt, after skip=2.5pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize]
+\begin{itemize}[leftmargin=4mm, itemsep=0.5pt, topsep=0.5pt]
+  \item \textbf{Ne fusionnez jamais avec une note A ou A+.} Attendez A++ (deux tours propres consécutifs).
+  \item \textbf{Ne modifiez jamais un test gelé en phase ambre pour le faire passer.} Corrigez le code, ou mettez d'abord \file{spec.md}/\file{tasks.md} à jour puis lancez \code{test-lock unlock}.
+  \item \textbf{Ne relancez pas un test intermittent jusqu'à ce qu'il passe.} Un test intermittent révèle un bug (rappelez-vous \code{T006}).
+  \item \textbf{Ne modifiez jamais \file{vendor/damascus/}.} Placez vos règles de projet dans \file{.damascus/addenda/<stage>.md}.
+\end{itemize}
+\end{tcolorbox}
+
+\begin{tcolorbox}[damboxbase, colback=damCodeBg, colframe=damSteel, coltitle=damSteel,
+  title={Commandes essentielles (depuis la racine du dépôt consommateur)}, before skip=1pt, after skip=0pt, top=1.3mm, bottom=1.3mm, fontupper=\scriptsize\ttfamily]
+./vendor/damascus/install.sh --verify\hfill \# intégrité des liens\\
+./vendor/damascus/install.sh test-lock verify\hfill \# tests gelés en phase ambre\\
+./vendor/damascus/install.sh bdd-check\hfill \# liaisons .feature\\
+./vendor/damascus/install.sh revert-proof --cases specs/NNN/cases.json --report-out specs/NNN/rp.json\\
+./vendor/damascus/install.sh proof-coverage --base-ref <SHA> --fix-ref HEAD --report specs/NNN/rp.json\\
+./vendor/damascus/install.sh agent-run --probe\hfill \# modèles accessibles
+\end{tcolorbox}
+
+\restoregeometry

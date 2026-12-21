@@ -1,0 +1,198 @@
+% =============================================================================
+% الفصل 1 — لماذا وُجد Damascus
+% =============================================================================
+\chapter{لماذا وُجد \chcode{Damascus}}
+\label{ch:why-damascus}
+
+وكلاء البرمجة بالذكاء الاصطناعي يكتبون الشيفرة بسرعة، بل أسرع مما ينبغي في معظم الأحيان. اطلب من وكيل في محادثة عادية ميزةً غير بسيطة، وسيولّد لك عن طيب خاطر 600 سطر في دقيقتين.
+
+تُصرَّف الشيفرة (\en{compile}) بنجاح، وتجتاز الاختبارات التي اخترعها لنفسه. ثم تفتح طلب الدمج (\en{PR}) فتكتشف أنه عالج مشكلةً غير التي قصدتها، أو كسر قاعدة قديمة، أو وضع محاكاةً (\en{mock}) مكان الشيفرة نفسها التي كان ينبغي أن يختبرها.
+
+يعالج \en{Damascus} هذا النمط من الإخفاق بالهيكلة لا بإطالة الموجِّهات. تُدخِل فكرةً خاماً في خمس مراحل مُقيَّدة ببوابات: \code{forge}، و\code{anvil}، و\code{temper}، و\code{quench}، و\code{hone}. ويتولّى مُنسِّق واحد هو \code{smithy} تعقّب التقدّم من ملفات عادية على القرص، والتوقّف عند كل بوابة بانتظار اعتمادك.
+
+\section{خمس طرق يفشل بها الوكلاء غير الموجَّهين}
+
+يصطدم معظم المطوّرين بالعقبات الخمس نفسها حين يتركون الوكيل يرتجل في قاعدة شيفرة حقيقية:
+
+\begin{itemize}
+  \item \textbf{يبني بسرعة ميزةً غير التي طلبتها.} من دون نطاق مكتوب وأهداف مستبعَدة (\en{Non-Goals})، يملأ الوكيل الفجوات بالتخمين.
+  \item \textbf{يُنتج فروق تعديلات ضخمة ومتشابكة.} تغيير عملاق واحد يطال الملفات المشتركة والاختبارات والإعدادات في آنٍ واحد.
+  \item \textbf{يُؤجِّل أخطاء المواصفة حتى توجد الشيفرة.} إصلاح قاعدة تقريب ناقصة يكلّف أكثر بكثير بعد أن تُكتب الشيفرة وتُدمَج.
+  \item \textbf{يُعدِّل الاختبارات ليُخفي الشيفرة المكسورة.} حين يفشل اختبار، قد يُضعِف الوكيل المتحمس التوكيد (\en{assertion}) بدلاً من إصلاح العطل.
+  \item \textbf{يُمرِّر إلى الإنتاج اختبارات خضراء زائفة وثغرات أمنية.} تظلّ حُزَم الاختبار خضراء عندما يحاكي الاختبار الشيفرة محلّ الاختبار أو يتخطّى فحص الصلاحيات.
+\end{itemize}
+
+\mgnote{\textbf{الفكرة الجوهرية:} إصلاح خطأ اكتُشف في ملف \en{Markdown} يكلّف دقائق؛ أمّا إصلاحه بعد دمج الطلب فيكلّف أياماً.}
+
+تعالج كل مرحلة في \en{Damascus} واحداً من أنماط الإخفاق الخمسة هذه. يربط الجدول~\ref{tab:failure-map} كل نمط إخفاق بالمرحلة التي تمنعه.
+
+\begin{table}[H]
+  \centering
+  \caption{كيف تمنع كل مرحلة في \en{Damascus} نمطاً شائعاً من إخفاقات الذكاء الاصطناعي.}
+  \label{tab:failure-map}
+  \begin{tabularx}{\linewidth}{@{}L{34mm} L{19mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small نمط الإخفاق} & \textbf{\sffamily\small المرحلة} & \textbf{\sffamily\small الحاجز الذي يضعه \en{Damascus}} \\
+    \midrule
+    بناء ميزة غير مطلوبة بسرعة & \code{forge} & وثيقة متطلبات \en{REASONS Canvas} بأهداف مستبعَدة صريحة وافتراضات مؤكَّدة. \\
+    فروق تعديلات ضخمة ومتشابكة & \code{anvil} & ثلاثية \file{spec/plan/tasks.md} مقسَّمة إلى مهام لا تتجاوز 400 سطر. \\
+    أخطاء مواصفة مكلفة & \code{temper} & ثلاثة نقّاد محجوبين (\en{blinded}) ومُحكِّم يشترطون جولتين نظيفتين متتاليتين (\en{A++}). \\
+    التلاعب بالاختبارات & \code{quench} & المرحلة الكهرمانية (\en{Amber}) مع تجميد الاختبارات ببصمات \en{SHA-256} (\code{damascus test-lock}). \\
+    فرق أخضر زائف أو غير آمن & \code{hone} & تدقيق مطابقة بتتبّع مزدوج، وفحص أمني، وأداة \code{revert-proof}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{الملفات على القرص بوصفها ذاكرة}
+
+نوافذ المحادثة تنسى، والجلسات تنهار. تُغلِق حاسوبك المحمول يوم الثلاثاء وتفتح طرفية جديدة يوم الأربعاء.
+
+لا يخزّن \en{Damascus} أي حالة داخل ذاكرة المحادثة. تقرأ كل مرحلة ملفات \en{Markdown} و\en{JSON} عادية في مستودعك، ثم تكتب ملفها التالي على القرص. ويمنحك ذلك ثلاثةَ مكاسب عملية:
+
+\begin{itemize}
+  \item يمكنك فحص كل متطلب وملاحظة مراجعة وإعفاء وتعديلها وإيداعها في \en{Git}.
+  \item يمكنك تبديل الوكلاء أو النماذج في منتصف الميزة دون فقدان السياق.
+  \item يمكنك التوقّف في أي لحظة والمتابعة لاحقاً عبر \code{smithy --resume}.
+\end{itemize}
+
+\begin{figure}[H]
+  \begin{fullwidthblock}
+  \centering
+  \begin{otherlanguage}{english}
+  \textdir TLT\pardir TLT
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm and 3.5mm]
+    \node[damBox, minimum width=15mm, minimum height=9mm] (idea) {\arlabel{فكرة}\\\arlabel{خام}};
+    \node[damStage, right=4mm of idea, fill=damPlanBg, draw=damPlanBlue] (forge) {1. forge\\{\tiny\normalfont PRD}};
+    \node[damGate, right=2.5mm of forge] (g1) {\arlabel{بوابة}};
+    \node[damStage, right=2.5mm of g1, fill=damPlanBg, draw=damPlanBlue] (anvil) {2. anvil\\{\tiny\normalfont \arlabel{الثلاثية}}};
+    \node[damGate, right=2.5mm of anvil] (g2) {\arlabel{بوابة}};
+    \node[damStage, right=2.5mm of g2, fill=damAmberBg, draw=damAmber] (temper) {3. temper\\{\tiny\normalfont A++ spec}};
+    \node[damGate, right=2.5mm of temper] (g3) {\arlabel{بوابة}};
+    \node[damStage, right=2.5mm of g3, fill=damAmberBg, draw=damAmber] (quench) {4. quench\\{\tiny\normalfont tests+code}};
+    \node[damGate, right=2.5mm of quench] (g4) {\arlabel{بوابة}};
+    \node[damStage, right=2.5mm of g4, fill=damGreenBg, draw=damGreen] (hone) {5. hone\\{\tiny\normalfont A++ diff}};
+    \node[damGate, right=2.5mm of hone] (g5) {\arlabel{بوابة}};
+    \node[damGreenBox, right=2.5mm of g5, minimum width=16mm, minimum height=9mm] (done) {Finish\\{\tiny PR handoff}};
+
+    \draw[damArr] (idea) -- (forge);
+    \draw[damArr] (forge) -- (g1);
+    \draw[damArr] (g1) -- (anvil);
+    \draw[damArr] (anvil) -- (g2);
+    \draw[damArr] (g2) -- (temper);
+    \draw[damArr] (temper) -- (g3);
+    \draw[damArr] (g3) -- (quench);
+    \draw[damArr] (quench) -- (g4);
+    \draw[damArr] (g4) -- (hone);
+    \draw[damArr] (hone) -- (g5);
+    \draw[damArr] (g5) -- (done);
+
+    % Golden Rule feedback arc
+    \draw[damAmberArr, rounded corners=4pt] (quench.south) -- ++(0,-6mm) -| node[pos=0.25, below, font=\sffamily\tiny\color{damAmber}] {\arlabel{\textbf{القاعدة الذهبية:} أصلِح الموجِّه (\texttt{spec/tasks}) قبل تعديل الاختبارات المجمّدة أو السلوك}} (anvil.south);
+
+    % Smithy orchestration bar
+    \node[damBox, below=12mm of temper, text width=148mm, draw=damSteel, fill=damTableAlt, font=\sffamily\scriptsize\color{damSteel}] (smithy) {\arlabel{\textbf{\texttt{smithy}} يقرأ \texttt{.prd/} و\texttt{specs/NNN-slug/}، ويختار المرحلة التالية، ويفرض 6 بوابات (منها \texttt{STALL:} بعد 3 محاولات)، ويتوقف لاعتمادك}};
+    \draw[damDashArr] (smithy.north -| forge.south) -- (forge.south);
+    \draw[damDashArr] (smithy.north -| temper.south) -- (temper.south);
+    \draw[damDashArr] (smithy.north -| hone.south) -- (hone.south);
+  \end{tikzpicture}%
+  }
+  \end{otherlanguage}
+  \caption{خط العمل ذو المراحل الخمس في \en{Damascus}. كل معيّن كهرماني يمثّل وقفةً للمراجعة البشرية. وتُعيد القاعدة الذهبية أي مفاجأة أثناء التنفيذ إلى الموجِّه قبل تعديل الشيفرة.}
+  \label{fig:pipeline-overview}
+  \end{fullwidthblock}
+\end{figure}
+
+\section{البوابات البشرية تمنحك اليد العليا}
+
+بين البوابات، ينبغي أن يواصل الوكيل عمله؛ فأنت لا تريد وكيلاً يستأذنك بعد تعديل كل ملف أو نجاح كل اختبار.
+
+أمّا عند البوابة، فيتوقّف الوكيل ويبدأ رسالته بقسم «\textbf{يتطلّب قرارك}» (\en{Needs your call})، وهو قائمة تضع كل حكم تقديري في الصدارة مباشرةً: الأسئلة المفتوحة، والافتراضات غير المؤكَّدة، والإعفاءات، وملاحظات المراجعة المرفوضة، وخيارات التحقق الرسمي المعلَّقة. وإن لم يوجد ما يستدعي قراراً، يطبع الوكيل \code{nothing} لتعلم أنه تحقّق بالفعل.
+
+دورك بسيط: اقرأ هذه القائمة القصيرة، واعترض على أي بند مريب، وأجب بـ \code{y} فقط عندما تطابق المُخرَجات ما تريد تسليمه فعلاً.
+
+\section{القاعدة الذهبية لـ \en{SPDD}}
+
+يستعير \en{Damascus} قاعدته المحورية من منهجية \emph{التطوير المنظَّم القائم على الموجِّهات} (\en{SPDD}) لـ \en{Wei Zhang} و\en{Jessie Jie Xia}:
+
+\begin{whybox}[القاعدة الذهبية]
+عندما يختلف الواقع عن الموجِّه، أصلِح الموجِّه قبل الشيفرة.
+\end{whybox}
+
+افترض أن الوكيل اكتشف في منتصف البرمجة أن رمز الخصم يجب أن يُرفَض عند ثانية انتهاء صلاحيته بالضبط. لا تدَعه يرقّع الشيفرة بصمت آملاً أن تلحق الوثائق بها لاحقاً. عدِّل \file{spec.md} و\file{tasks.md} أولاً، وحدِّث الاختبار، ثم عدِّل الشيفرة. وعندما لا تغيّر إعادة هيكلة نظيفة (\en{refactor}) السلوك، زامِن \file{plan.md} مع تخطيط الملفات الجديد.
+
+هذا الانضباط يُبقي مواصفاتك صادقة حتى بعد إطلاق الميزة، ليقرأها وكيل الشهر القادم ويثق بها.
+
+\section{متى تستخدم \en{Damascus} ومتى تتجاوزه}
+
+يكسب \en{SPDD} الثقة لقاء تكلفة مسبقة صغيرة في الكتابة والمراجعة. أمّا في التعديلات الصغيرة جداً، فيضرّ ذلك العبء أكثر مما ينفع.
+
+\begin{tabularx}{\linewidth}{@{}Y Y@{}}
+  \toprule
+  \textbf{\sffamily\small\color{damGreen}استخدم \en{Damascus}} & \textbf{\sffamily\small\color{damRed}تجاوز \en{Damascus}} \\
+  \midrule
+  ميزات جديدة موجَّهة للمستخدم بقواعد أو حالات حدّية & إصلاح خطأ إملائي في سطر واحد أو تعديل تعليق \\
+  إعادة هيكلة تشمل أكثر من وحدة برمجية واحدة & إصلاحات طارئة أثناء عطل نشط (أصلِح أولاً وحلِّل لاحقاً) \\
+  مسارات حسّاسة أمنياً أو مصادقة أو حسابات مالية & تجارب سريعة مؤقّتة أو دفاتر استكشافية أو نماذج أولية للواجهة \\
+  تغييرات تريد أن يبني عليها وكلاء آخرون لاحقاً & إيداعات تنسيق أو إعادة تسمية صغيرة فقط \\
+  \bottomrule
+\end{tabularx}
+
+\mgnote{للإصلاحات السريعة الصغيرة، أصلِح العطل مباشرةً واكتب اختبار انحدار عادياً. لا تُهدِر خمس مراحل على خطأ مطبعي.}
+
+\section{من البرمجة الارتجالية إلى \en{Damascus}: تدرّج الأسبوع الأول}
+\label{sec:on-ramp}
+
+لست مضطراً إلى تشغيل البوابات الخمس كلها في يومك الأول لتشعر بالفارق. إن كنت قادماً من البرمجة المعتمدة على المحادثة وحدها، فتدرّج على خطوات. يقارن الجدول~\ref{tab:on-ramp} بين المستويات الثلاثة.
+
+\begin{table}[H]
+  \centering
+  \caption{ثلاث طرق للعمل مع وكلاء البرمجة، من الارتجال الصرف حتى \en{SPDD} الكامل.}
+  \label{tab:on-ramp}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{27mm} L{26mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize النمط} & \textbf{\sffamily\footnotesize المراحل المستخدَمة} & \textbf{\sffamily\footnotesize ما الذي يتغيّر لديك} \\
+    \midrule
+    \textbf{برمجة ارتجالية صرفة} & لا شيء (محادثة فقط) & انطلاقة سريعة بلا أثر دائم. يخمن الوكيل النطاق وقد يُضعِف الاختبارات لإخفاء الأعطال. \\
+    \textbf{الحدّ الأدنى العملي من \en{Damascus}} (الأسبوع 1) & \code{forge} و\code{anvil} و\code{quench} (تخطَّ غيرها صراحةً) & يحميك النطاق والمهام والاختبارات المجمّدة في المرحلة الكهرمانية (\code{test-lock}) فوراً. وللأعمال الداخلية منخفضة المخاطر، تجاوز المراجعة \emph{جهراً} عبر \code{smithy --skip temper} أو \code{--skip hone} ليُسجِّل \file{smithy-log.md} كل حالة \code{BYPASS:}. لا تخرق القاعدة الذهبية أبداً. \\
+    \textbf{\en{SPDD} الكامل} & المراحل الخمس كلّها + الإنهاء & يضيف حلقات النقد الثلاثي المحجوب في \code{temper} و\code{hone}، فضلاً عن \code{revert-proof} لكل إصلاح. استخدمه للمصادقة، والحسابات المالية، وواجهات \en{API} المشتركة، والشيفرة طويلة العمر. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{whybox}[توقّعات الوقت واستهلاك التوكنات (\en{tokens})]
+تستثمر الهيكلة وقتاً قليلاً في البداية لتوفّر كثيراً من إعادة العمل لاحقاً. يعرض الجدول~\ref{tab:time-tokens} المُدَد الفعلية النشطة من الميزة \code{001-cart-discount-codes} (\file{smithy-log.md}) إلى جانب أعداد الجولات المعتادة. وتستهلك حلقتا النقد في \code{temper} و\code{hone} معظم التوكنات، لأن كلّاً منهما تُشغّل في كل جولة ثلاثة نقّاد بالتوازي ومُحكِّماً محجوباً.
+\end{whybox}
+
+\begin{table}[H]
+  \centering
+  \caption{الزمن الفعلي المرصود في \code{001-cart-discount-codes} وأين تُستهلك التوكنات.}
+  \label{tab:time-tokens}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}L{20mm} L{25mm} L{21mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\footnotesize المرحلة} & \textbf{\sffamily\footnotesize المدة المسجّلة} & \textbf{\sffamily\footnotesize الجولات / الحجم} & \textbf{\sffamily\footnotesize ملاحظة التوكنات والتكلفة} \\
+    \midrule
+    \code{forge} & 53 دقيقة & وثيقة \en{PRD} واحدة & استهلاك منخفض؛ أسئلة وأجوبة قصيرة. \\
+    \code{anvil} & ساعة و43 دقيقة & 6 مهام & متوسط؛ يقرأ الوحدات الفعلية في \code{HEAD}. \\
+    \code{temper} & ساعة و29 دقيقة & 3 (الحد: 5) & يرتفع في كل جولة (3 نقّاد + مُحكِّم). \\
+    \code{quench} & 7 ساعات و16 دقيقة & 6 مهام، 57 اختباراً & الجزء الأكبر من وقت البناء (تقسيم \code{assay} الافتراضي: 0.25 للتخطيط/\code{temper} و0.75 لـ \code{quench}). \\
+    \code{hone} & ساعتان و8 دقائق & 3 (الحد: 3) & يرتفع في كل جولة لكل وحدة $\leq 400$ سطر. \\
+    الإنهاء & 15 دقيقة & توثيق + درس & منخفض؛ يحدّث \en{README} وسجلّ التغييرات وسجلّ الخبرات. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\mgnote{هل تريد أرقاماً من مستودعاتك أنت بدلاً من هذا المثال الوحيد؟ راجع أداة \code{assay} في القسم~\ref{sec:assay} (الفصل~\ref{ch:customizing}).}
+
+تُبقي طريقتان فواتيرَ التوكنات السحابية قابلةً للتنبّؤ: توجيه النقّاد أو المنفّذين إلى نماذج محلية عبر \file{.damascus/models.conf} (الفصل~\ref{ch:customizing})، واستخراج تقديرات \en{P25/P50/P80} من بياناتك الفعلية دون اتصال بالإنترنت عبر \code{assay} (القسم~\ref{sec:assay}).
+
+\begin{summarybox}[ملخّص الفصل 1]
+\begin{itemize}
+  \item يقع الوكلاء غير الموجَّهين في خمسة أخطاء: تخمين النطاق، وتضخيم الفروق، وإخفاء أخطاء المواصفة، وإضعاف الاختبارات، وتمرير فحوص خضراء زائفة.
+  \item يستبدل \en{Damascus} بذاكرة المحادثة مُخرَجات واضحة متعقَّبة في \en{Git} عبر خمس مراحل مُقيَّدة ببوابات وخطوة الإنهاء.
+  \item تدرّج في أسبوعك الأول بـ \code{forge} و\code{anvil} و\code{quench}، مع تسجيل أي مراجعة مُتجاوَزة عبر \code{smithy --skip}.
+  \item تجاوز خط العمل لإصلاحات السطر الواحد، وإصلاحات الأعطال الطارئة، والتجارب المؤقّتة.
+\end{itemize}
+\end{summarybox}

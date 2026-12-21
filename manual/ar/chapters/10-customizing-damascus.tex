@@ -1,0 +1,172 @@
+% =============================================================================
+% الفصل 10 — تخصيص Damascus لفريقك وعتادك
+% =============================================================================
+\chapter{تخصيص \chcode{Damascus} لفريقك}
+\label{ch:customizing}
+
+لا تشتقّ نسخة (\en{fork}) من \file{vendor/damascus/} ولا تعدّله أبداً. تقع كل نقطة توسيع داخل مستودعك الخاص ضمن \file{.damascus/} (أو داخل مجلدات إعدادات \en{XDG} الشخصية لأداة \code{assay}).
+
+\section{ملحقات المراحل: قواعد تسري على كل الميزات}
+
+ضع قواعد المشروع داخل \file{.damascus/addenda/<stage>.md}. أبقِ كل ملف قصيراً حتى يتّسع له سياقُ النماذج المحلية؛ إذ تقرأ كل مرحلة ملفّها قبل أن تبدأ.
+
+\begin{table}[H]
+  \centering
+  \caption{ملحقات المراحل المدعومة تحت \file{.damascus/addenda/}.}
+  \label{tab:addenda}
+  \begin{tabularx}{\linewidth}{@{}L{28mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small الملف} & \textbf{\sffamily\small أمثلة على قواعد خاصة بالمشروع} \\
+    \midrule
+    \file{forge.md} & أسئلة مجال إضافية تُضاف إلى \en{REASONS Canvas}. \\
+    \file{anvil.md} & قواعد تقسيم (مثلاً: كل تغيير في مخطّط قاعدة البيانات يذكر آلية التراجع عنه). \\
+    \file{temper.md} & فحوص نقد إضافية، أو حدود تحقق رسمي، أو عدسة رابعة \code{critic-d}. \\
+    \file{quench.md} & أوامر اختبار أو بناء أو تحقق رسمي إضافية مطلوبة في المرحلة الخضراء. \\
+    \file{hone.md} & فحوص أمان وامتثال إضافية، أو عدسة رابعة \code{critic-d}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+الملحقات مجرّد ملفات \en{Markdown} عادية؛ حافظ على إيجازها لتبقى ضمن ميزانية السياق للنماذج المحلية.
+
+\section{سجلّ الخبرات: دروس تُستدعى بمؤشّر (\en{Cue})}
+
+تنطبق الملحقات على \emph{كل} ميزة. أمّا \file{.damascus/experience.md} فيحفظ الدروس التي تنطبق فقط حين تشبه ميزة مستقبلية ميزةً سابقة. وخلال خطوة الإنهاء، يضيف \code{smithy} بنداً واحداً على الأكثر --- وفي الغالب لا يضيف شيئاً.
+
+\begin{terminal}[title={صيغة البند في .damascus/experience.md}]
+## 001-cart-discount-codes -- Gate every owner-only route with a foreign-session test
+- Stage: anvil
+- Cue: plan.md has a Safeguard that limits a route or a resource to its owner
+- Lesson: give every task that adds such a route a gate clause that sends another customer's session and expects the refusal the Safeguard names
+- Evidence: code-review.md round 1, security#1 (DELETE shipped without require_cart_owner)
+- Confidence: medium
+\end{terminal}
+
+تحافظ ثلاث قواعد على نظافة هذا السجلّ:
+\begin{itemize}
+  \item يجب أن يحتوي كل بند على مؤشّر (\en{Cue})، ودرس (\en{Lesson})، ودليل (\en{Evidence}) يشير إلى أثر تلك الميزة.
+  \item أبقِ التقييمات ونتائج الجولات خارج \en{Cue} و\en{Lesson}؛ إذ يجب أن يبقى النقّاد محجوبين عن الجولات السابقة، في حين يُستبعَد حقل \en{Evidence} تلقائياً من حزم النقد.
+  \item احذف البنود القديمة أو ادمجها حين يتجاوز الملف نحو 25 بنداً.
+\end{itemize}
+
+\section{توجيه النقّاد والنماذج (\code{agent-run} + \code{models.conf})}
+
+افتراضياً، تعمل \code{temper} و\code{hone} داخل وكلاء جلستك الفرعيين. وعندما تريد تنوّعاً في النماذج --- أو تشغيل نماذج محلية مفتوحة الأوزان لتحمّل العبء الأكبر من المراجعة --- استخدم \code{damascus agent-run} و\file{.damascus/models.conf}.
+
+أولاً، استكشف ما يستطيع جهازك الوصول إليه:
+
+\begin{terminal}[title={فحص الخوادم المحلية ونماذج Ollama وواجهات CLI المتاحة}]
+./vendor/damascus/install.sh agent-run --probe
+\end{terminal}
+
+ثم وجِّه الأدوار في \file{.damascus/models.conf}. وتتجاوز متغيّرات البيئة مثل\newline \code{DAMASCUS\_JUDGE\_MODEL} إعدادات الملف:
+
+\begin{terminal}[title={مثال \code{.damascus/models.conf}}]
+DEFAULT_BACKEND=local-openai
+DEFAULT_MODEL=<your-local-model>
+JUDGE_BACKEND=claude
+CRITIC_C_BACKEND=ollama
+CRITIC_C_MODEL=<an-ollama-model>
+\end{terminal}
+
+الواجهات الخلفية المدعومة هي \code{local-openai} (\en{llama.cpp} و\en{vLLM} و\en{SGLang} و\en{LM Studio} و\en{LocalAI})، و\code{ollama}، و\code{claude}، و\code{gemini}، و\code{codex}، و\code{opencode}، و\code{llm}، و\code{custom}، و\code{rule-auditor}. وافتراضياً، تُجرّد \code{agent-run} ردودَ النقّاد من أسماء النماذج والمزوّدين كي يقيّم المُحكِّم الملاحظات بموضوعية كاملة.
+
+\begin{warnbox}[ضوابط الأمان على \code{models.conf}]
+بما أن \file{.damascus/models.conf} يوجد داخل المستودع، يُقصَر \code{LOCAL\_OPENAI\_URL} على العناوين المحلية (\code{127.0.0.1} و\code{localhost} و\code{::1}) ما لم تمرّر \code{--allow-remote}، ولا تُقرأ منه أبداً قيمتا \code{OPENAI\_API\_KEY} أو \code{DAMASCUS\_API\_KEY}. استخدم متغيّرات البيئة لنقاط النهاية البعيدة، ومرِّر \code{--no-fallback} إذا كنت تفضّل الخروج بالرمز \code{3} بدلاً من العودة إلى \code{rule-auditor}.
+\end{warnbox}
+
+\section{حواجز حتمية (\code{hook-guard})}
+
+قواعد المهارات مجرّد نصّ، لذا قد يفلت منها وكيل أحياناً. اربط \code{damascus hook-guard} بوصفه خطّاف \code{PreToolUse} داخل \file{.claude/settings.json} لفرض حظر صارم؛ إذ يخرج بالرمز \code{2} عند أي محاولة تعديل على \file{vendor/damascus/} أو \file{.damascus/locks/} أو أي ملف اختبار مجمّد.
+
+\begin{terminal}[title={مقتطف اختياري في .claude/settings.json للحماية الحتمية}]
+{
+  "hooks": {
+    "PreToolUse": [{
+      "matcher": "Edit|Write",
+      "hooks": [{
+        "type": "command",
+        "command": "./vendor/damascus/install.sh hook-guard",
+        "onFailure": "block"
+      }]
+    }]
+  },
+  "permissions": {
+    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./secrets/**)"]
+  }
+}
+\end{terminal}
+
+\section{تتبّع اختياري للتكلفة والجهد (\chcode{assay})}
+\label{sec:assay}
+
+\code{assay} (الاسم البديل \code{prd-cost-estimate}) أداة اختيارية على مستوى المستخدم. تقرأ سجلّ طلبات الدمج السابقة وسجلّات الوكيل المحلية، ثم تطبع تقديرات الوقت \en{P25/P50/P80} وجدول تكلفة من ثلاثة منظورات (استهلاك \en{API}، والاشتراكات، والعتاد المحلي).
+
+تبقى بياناتك الخاصة خارج \en{Git} في\newline \file{\textasciitilde/.config/damascus/pricing.json} و\file{\textasciitilde/.cache/damascus/costing.db} (بصلاحية \code{0600}). وإذا لم تنشئ هذين الملفين، تبقى الخطّافات صامتة ولا تكتب شيئاً.
+
+\begin{terminal}[title={تهيئة assay وتشغيلها دون اتصال}]
+# 1. Create your editable local rate card (0600)
+python3 .claude/skills/assay/scripts/assay_cli.py pricing init
+
+# 2. Sync historical PR timelines + local harness logs
+python3 .claude/skills/assay/scripts/assay_cli.py sync --org <your-org> --months 18 --logs
+
+# 3. Estimate any PRD or A++ spec triplet offline
+python3 .claude/skills/assay/scripts/assay_cli.py estimate specs/001-my-feature/ --write-report
+
+# 4. Inspect empirical rework vs. clean rounds and stage token splits
+python3 .claude/skills/assay/scripts/assay_cli.py churn --repo-dir . --format markdown
+\end{terminal}
+
+فيما يلي مخرجات حقيقية من \code{assay\_cli.py} وفق مخطّط بياناتها (\en{schema}) على \file{001-cart-discount-codes/}. وعند غياب سجلّ مُزامَن، تطبع \code{assay} الحالة \code{uncalibrated} بدلاً من اختراع أرقام.
+
+\begin{terminal}[title={مخرجات assay churn الفعلية على 001-cart-discount-codes (قسم الأثر)}]
+# Verification vs. Rework Churn Telemetry -- `examples/cart-discounts/specs/001-cart-discount-codes`
+
+- **Status:** `uncalibrated`
+- **Specs Scanned:** `1`
+
+## Trail Verification & Rework Churn
+- **Temper:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Hone:** `3` rounds (`2` clean / `1` rework; `0` first-pass specs, `1` rework specs)
+- **Rework-Round Share:** `2/6` (`33.33%`)
+- **Quench:** `6` tasks, `1` back-to-red retries, `1` waivers, `1` freeze exceptions
+- **Smithy:** `0` `STALL:` events, `0` `BYPASS:` events, `0` `SCR-NNN` micro-tempers
+
+| Spec | Temper (clean/rework) | Hone (clean/rework) | Tasks | Retries | Waivers | Freeze Exc | Stalls | SCR | Rework Share |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `001-cart-discount-codes` | 3 (2/1) | 3 (2/1) | 6 | 1 | 1 | 1 | 0 | 0 | 33.3% |
+\end{terminal}
+
+\begin{terminal}[title={مخطّط assay estimate الفعلي على 001-cart-discount-codes (قاعدة بيانات غير مُعايَرة)}]
+# Cost & Timeline Estimate -- `examples/cart-discounts/specs/001-cart-discount-codes/`
+
+- **Status:** `uncalibrated`
+- **Cohort Sizes:** `n_timeline = 0`, `n_tokens = 0`
+- **Display Currency:** `USD`
+
+## Complexity Vector
+- `source_type`: `triplet` | `has_triplet`: `1` | `spec_words`: `2360`
+- `fr_count`: `5` | `nfr_count`: `0` | `entity_count`: `3` | `operation_count`: `7`
+- `task_count`: `6` | `parallel_task_ratio`: `0.16666666666666666` | `ux_task_count`: `0` | `file_touch_count`: `14`
+
+## P25 / P50 / P80 Bands
+- **Wall-Clock (`h`):** N/A
+- **Token Bands:** N/A (uncalibrated / timeline-only)
+
+## 3-Lens Execution Comparison Matrix (Stage Split: 0.25 cloud / 0.75 quench)
+_Matrix unavailable (`uncalibrated`). Run `assay sync` to populate cache._
+\end{terminal}
+
+بعد تشغيل \code{assay sync}، تمتلئ نطاقات \en{P25/P50/P80} بالساعات المقاسة (\code{h}) وأعداد التوكنات (\code{input} و\code{cached\_input} و\code{output} و\code{reasoning}). ثم يمتلئ جدول التكلفة بتكاليف \en{API} والاشتراك والعتاد المحلي (\code{kWh} والعملة).
+
+\mgnote{لا تعوِّض \code{assay} شحّ البيانات بأرقام مختلَقة أبداً؛ فعند وجود أقلّ من 3 طلبات دمج تتضمّن قياسات للتوكنات، تعود بأمانة إلى وضع \code{timeline-only} أو \code{uncalibrated} (\code{N/A}).}
+
+\begin{summarybox}[ملخّص الفصل 10]
+\begin{itemize}
+  \item ضع القواعد الدائمة في \file{.damascus/addenda/<stage>.md}، والدروس التي تُستدعى بمؤشّر (\en{Cue}) في \file{.damascus/experience.md}.
+  \item وجِّه النقّاد والمُحكِّم إلى نماذج محلية أو واجهات بديلة عبر \file{.damascus/models.conf} و\code{agent-run}.
+  \item فعِّل \code{hook-guard} للحظر الحتمي للتعديل على \file{vendor/damascus/} والاختبارات المجمّدة في المرحلة الكهرمانية.
+  \item استخدم \code{assay} محلياً للحصول على بيانات وقت وتكلفة وجهد فعلية دون إيداع ملفات الفوترة الخاصة في \en{Git}.
+\end{itemize}
+\end{summarybox}

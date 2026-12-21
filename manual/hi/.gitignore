@@ -1,0 +1,10 @@
+build/
+output/
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.out
+*.toc
+*.xdv
+*.synctex.gz

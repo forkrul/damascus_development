@@ -1,0 +1,92 @@
+% =============================================================================
+% Глава 11 — Диагностика и обновление
+% =============================================================================
+\chapter{Диагностика и обновление}
+\label{ch:troubleshooting}
+
+Чаще всего остановка означает лишь то, что Damascus делает свою работу. По таблице~\ref{tab:troubleshooting} легко сопоставить симптом с вероятной причиной и способом исправления.
+
+\section{Типичные остановки и решения}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{29mm} L{33mm} L{49mm}@{}}
+  \caption{Справочник «симптом — решение» для прогонов Damascus.}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize Симптом} & \textbf{\sffamily\footnotesize Вероятная причина} & \textbf{\sffamily\footnotesize Что делать} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize Симптом} & \textbf{\sffamily\footnotesize Вероятная причина} & \textbf{\sffamily\footnotesize Что делать} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{STALL:} после 3 попыток & Одна и та же ошибка повторилась трижды без прогресса в диффе. & Прочитайте причину в \file{smithy-log.md}, устраните первопричину (или исправьте спецификацию), затем выполните \code{smithy --resume}. \\
+  \code{revert-proof} пишет \code{INCONCLUSIVE} & Тест упал при импорте, на синтаксической ошибке или при сборе тестов, не дойдя до assert. & Почините окружение теста или \code{test\_cmd}, чтобы проверка доходила до assert, и перезапустите \code{revert-proof}. \\
+  \code{revert-proof} пишет \code{GREEN} & Тест всё ещё проходит даже после отката исправления. & Усильте проверку по Золотому правилу и перезапустите. \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto} не нашёл модель или истекло время ожидания. & Не засчитывайте раунд. Почините сервер/CLI (\code{agent-run --probe}) или передайте \code{--no-fallback}. \\
+  В \code{quench} снят тег \tagP{} & Задачи пересекаются по файлам или задевают общий узел. & Дайте \code{quench} выполнить их по очереди; в следующий раз на этапе \code{anvil} вынесите работу с общим узлом в отдельную задачу. \\
+  Падает \code{test-lock verify} & Замороженный файл тестов изменился во время реализации. & Откатите правку. Затем по Золотому правилу обновите \file{spec.md}/\file{tasks.md}, выполните \code{test-lock unlock} и только потом меняйте тест. \\
+  Падает \code{bdd-check} & В \file{.feature} нет сценариев или привязки к реализации шагов. & Привяжите файл через \code{scenarios("...")}, \code{@scenario(...)}, \code{loadFeature(...)} или \code{defineFeature(...)}. \\
+  \code{hone} не запускается & В рабочем каталоге есть изменения, не добавленные в коммит. & Сначала добавьте в коммит весь код и тесты из \code{quench}; \code{hone} проверяет только коммиты. \\
+  \code{install.sh} завершается с кодом \code{1} & По пути символической ссылки лежит чужой файл или пусты вложенные подмодули. & Запустите \code{install.sh --verify}, чтобы найти конфликт; перенесите файл или инициализируйте подмодули. \\
+\end{longtable}
+\endgroup
+
+\section{Безопасное обновление \file{vendor/damascus}}
+\label{sec:upgrading}
+
+Обновляйтесь осознанно, переводя подмодуль на новый тег. Всегда обновляйте вложенные подмодули \emph{внутри} каталога \file{vendor/damascus}.
+
+\begin{enumerate}
+  \item Получите теги релизов внутри \file{vendor/damascus}.
+  \item Переключитесь на новый тег (например, \code{vX.Y.Z}).
+  \item Обновите вложенные подмодули Damascus внутри \file{vendor/\allowbreak damascus}.
+  \item Повторно запустите \code{install.sh} из корня своего репозитория, чтобы обновить ссылки и удалить устаревшие.
+  \item Проверьте целостность ссылок флагом \code{--verify}.
+  \item Сделайте коммит с обновлённым указателем подмодуля и изменёнными символическими ссылками сред.
+\end{enumerate}
+
+\begin{terminal}[title={Обновление закреплённого подмодуля Damascus}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[Не запускайте \code{git submodule update} из корня репозитория]
+Обычная команда \code{git submodule update} из корневого каталога вернёт \file{vendor/\allowbreak damascus} на старый коммит, записанный в вашем репозитории, и отменит переход на новый тег. Всегда указывайте \code{-C vendor/damascus}.
+\end{warnbox}
+
+Перед обновлением загляните в \file{CHANGELOG.md}. Пока Damascus не достиг версии 1.0, обратно несовместимые изменения повышают минорную версию.
+
+\section{Проверка нескольких целевых репозиториев}
+
+Если вы сопровождаете сразу несколько репозиториев с Damascus, запустите \code{upgrade-consumers}, чтобы проверить или переподключить их за один проход. Команда никогда не меняет закреплённый тег: сначала вручную переведите каждый подмодуль на нужный тег.
+
+\begin{terminal}[title={Аудит и обновление ссылок в целевых репозиториях}]
+# Report harnesses, pinned commit, and writability without changing anything
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Re-link one repository and verify it
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+Рабочие копии только для чтения и репозитории без \file{vendor/damascus} безопасно пропускаются (\code{SKIPPED\_NO\_VENDOR}). Добавьте \code{--dry-run} для предпросмотра или \code{--json} для машиночитаемого вывода.
+
+\begin{summarybox}[Резюме главы 11]
+\begin{itemize}
+  \item Относитесь к \code{STALL:}, \code{INCONCLUSIVE} и сбоям \code{test-lock} как к полезным сигналам, а не к помехе.
+  \item Никогда не засчитывайте раунд состязательного ревью, если в выводе есть \code{> rule-auditor fallback}.
+  \item Всегда обновляйте вложенные подмодули через \code{git -C vendor/damascus submodule update}.
+  \item Используйте \code{upgrade-consumers --check} для аудита парка репозиториев с Damascus.
+\end{itemize}
+\end{summarybox}

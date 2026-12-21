@@ -1,0 +1,92 @@
+% =============================================================================
+% Capítulo 11 — Solução de problemas e atualização
+% =============================================================================
+\chapter{Solução de problemas e atualização}
+\label{ch:troubleshooting}
+
+Na maioria das vezes, quando o Damascus para, ele está apenas cumprindo o seu papel. Use a Tabela~\ref{tab:troubleshooting} para relacionar o sintoma que você vê à causa exata e à correção.
+
+\section{Paradas comuns e correções}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{28mm} L{33mm} L{50mm}@{}}
+  \caption{Tabela de sintomas e correções para execuções do Damascus.}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize Sintoma} & \textbf{\sffamily\footnotesize Causa provável} & \textbf{\sffamily\footnotesize Correção exata} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize Sintoma} & \textbf{\sffamily\footnotesize Causa provável} & \textbf{\sffamily\footnotesize Correção exata} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{STALL:} após 3 tentativas & Falha idêntica repetida três vezes sem avanço no diff. & Leia o motivo em \file{smithy-log.md}, corrija a causa raiz (ou a spec) e rode \code{smithy --resume}. \\
+  \code{revert-proof} imprime \code{INCONCLUSIVE} & O teste falhou na importação, na sintaxe ou na coleta antes de chegar à asserção. & Conserte a preparação (setup) do teste ou o \code{test\_cmd} até que a execução chegue à asserção e rode \code{revert-proof} novamente. \\
+  \code{revert-proof} imprime \code{GREEN} & O teste continua passando com a correção revertida. & Fortaleça a asserção seguindo a Regra de Ouro e rode novamente. \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto} não encontrou nenhum modelo ou excedeu o tempo limite (timeout). & Não conte a rodada. Conserte o servidor/CLI (\code{agent-run --probe}) ou passe \code{--no-fallback}. \\
+  \tagP{} removido no \code{quench} & As tarefas editam os mesmos arquivos ou tocam um hub compartilhado. & Deixe o \code{quench} rodá-las em sequência; na próxima funcionalidade, isole o hub já no \code{anvil}. \\
+  \code{test-lock verify} falha & Um arquivo de teste congelado mudou durante a implementação. & Reverta a edição. Atualize \file{spec.md}/\file{tasks.md} primeiro e rode \code{test-lock unlock}. \\
+  \code{bdd-check} falha & Um arquivo \file{.feature} não tem cenários nem vínculo executável. & Vincule com \code{scenarios("...")}, \code{@scenario(...)}, \code{loadFeature(...)} ou \code{defineFeature(...)}. \\
+  \code{hone} se recusa a iniciar & Árvore de trabalho suja ou diff não commitado. & Faça commit de todo o código e de todos os testes do \code{quench} primeiro; o \code{hone} revisa apenas commits. \\
+  \code{install.sh} sai com código \code{1} & Arquivo não pertencente ao Damascus no caminho de destino ou submódulos aninhados vazios. & Rode \code{install.sh --verify} para achar o conflito; mova o arquivo ou inicialize os submódulos. \\
+\end{longtable}
+\endgroup
+
+\section{Atualizando \file{vendor/damascus} com segurança}
+\label{sec:upgrading}
+
+Atualize de forma deliberada movendo a tag fixada. Sempre execute a atualização de submódulos \emph{dentro} de \file{vendor/damascus}.
+
+\begin{enumerate}
+  \item Busque as tags de release dentro de \file{vendor/damascus}.
+  \item Faça checkout da nova tag (por exemplo, \code{vX.Y.Z}).
+  \item Atualize os submódulos aninhados dentro de \file{vendor/damascus}.
+  \item Rode \code{install.sh} novamente na raiz do repositório para atualizar e limpar os links simbólicos.
+  \item Confirme a integridade dos links com \code{--verify}.
+  \item Faça commit do novo ponteiro do submódulo e dos links atualizados do harness.
+\end{enumerate}
+
+\begin{terminal}[title={Atualizando um submódulo fixado do Damascus}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[Não rode \code{git submodule update} na raiz do repositório]
+Rodar \code{git submodule update} puro no diretório raiz devolve \file{vendor/damascus} ao commit antigo gravado no repositório, desfazendo o checkout da tag. Sempre passe \code{-C vendor/damascus}.
+\end{warnbox}
+
+Leia \file{CHANGELOG.md} antes de atualizar. Enquanto o Damascus não chegar à versão 1.0, mudanças incompatíveis incrementam a versão \emph{minor} (segundo número).
+
+\section{Verificando vários repositórios consumidores}
+
+Se você mantém vários repositórios com o Damascus, rode \code{upgrade-consumers} para auditar ou recriar os links de uma só vez. Ele nunca move a tag fixada de nenhum repositório; atualize cada ponteiro antes.
+
+\begin{terminal}[title={Auditando e recriando links em repositórios consumidores}]
+# Relata harnesses, commit fixado e permissão de escrita sem mudar nada
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Recria os links de um repositório e verifica
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+Checkouts somente leitura e repositórios sem \file{vendor/damascus} são pulados com segurança (\code{SKIPPED\_NO\_VENDOR}). Use \code{--dry-run} para pré-visualizar ou \code{--json} para saída legível por máquina.
+
+\begin{summarybox}[Resumo do Capítulo 11]
+\begin{itemize}
+  \item Trate falhas de \code{STALL:}, \code{INCONCLUSIVE} e \code{test-lock} como sinais reais, não como incômodos.
+  \item Nunca conte uma saída \code{> rule-auditor fallback} como rodada de revisão adversarial.
+  \item Sempre atualize submódulos aninhados com \code{git -C vendor/damascus}.
+  \item Use \code{upgrade-consumers --check} para auditar conjuntos de repositórios que usam o Damascus.
+\end{itemize}
+\end{summarybox}

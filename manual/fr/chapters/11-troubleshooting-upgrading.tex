@@ -1,0 +1,92 @@
+% =============================================================================
+% Chapitre 11 — Dépannage et mise à jour
+% =============================================================================
+\chapter{Dépannage et mise à jour}
+\label{ch:troubleshooting}
+
+Dans la plupart des cas, un arrêt de Damascus signifie simplement que le mécanisme remplit son rôle. Utilisez le tableau~\ref{tab:troubleshooting} pour associer ce que vous observez à sa cause probable et à sa solution.
+
+\section{Arrêts fréquents et correctifs}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{28mm} L{33mm} L{50mm}@{}}
+  \caption{Correspondance entre symptômes et solutions pour les exécutions de Damascus.}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize Symptôme} & \textbf{\sffamily\footnotesize Cause probable} & \textbf{\sffamily\footnotesize Solution} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize Symptôme} & \textbf{\sffamily\footnotesize Cause probable} & \textbf{\sffamily\footnotesize Solution} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{STALL:} après 3 essais & Échec identique répété trois fois sans progrès dans le diff. & Lisez le motif dans \file{smithy-log.md}, corrigez la cause profonde (ou la spécification), puis lancez \code{smithy --resume}. \\
+  \code{revert-proof} affiche \code{INCONCLUSIVE} & Le test a échoué lors de l'import, de l'analyse syntaxique ou de la collecte, et non sur son assertion. & Corrigez la configuration du test ou \code{test\_cmd} afin que l'exécution atteigne l'assertion, puis relancez \code{revert-proof}. \\
+  \code{revert-proof} affiche \code{GREEN} & Le test passe toujours après annulation du correctif. & Resserrez l'assertion selon la règle d'or et relancez. \\
+  \code{> rule-auditor fallback} & \code{agent-run --backend auto} n'a trouvé aucun modèle, ou le délai d'attente a expiré. & Ne comptabilisez pas le tour. Réparez votre serveur ou votre CLI (\code{agent-run --probe}), sinon passez \code{--no-fallback}. \\
+  \tagP{} retiré dans \code{quench} & Les tâches partagent des fichiers ou touchent un pivot partagé. & Laissez \code{quench} les exécuter en série~; la prochaine fois, isolez le câblage du pivot dès \code{anvil}. \\
+  \code{test-lock verify} échoue & Un fichier de test verrouillé a changé pendant l'implémentation. & Annulez la modification. Mettez d'abord à jour \file{spec.md}/\file{tasks.md} et lancez \code{test-lock unlock}. \\
+  \code{bdd-check} échoue & Un fichier \file{.feature} ne contient aucun scénario ou n'est relié à aucune définition d'étapes. & Reliez-le avec \code{scenarios("...")}, \code{@scenario(...)}, \code{loadFeature(...)} ou \code{defineFeature(...)}. \\
+  \code{hone} refuse de démarrer & La copie de travail n'est pas propre ou le diff n'est pas validé. & Validez d'abord tout le code et les tests de \code{quench}~; \code{hone} ne relit que des commits. \\
+  \code{install.sh} renvoie \code{1} & Fichier étranger à Damascus présent à la place d'un lien, ou sous-modules imbriqués vides. & Lancez \code{install.sh --verify} pour localiser le conflit~; déplacez votre fichier ou initialisez les sous-modules imbriqués. \\
+\end{longtable}
+\endgroup
+
+\section{Mettre à jour \file{vendor/damascus} en toute sécurité}
+\label{sec:upgrading}
+
+Procédez en connaissance de cause~: changez explicitement l'étiquette sur laquelle le sous-module est épinglé. Exécutez toujours la mise à jour des sous-modules imbriqués \emph{à l'intérieur} de \file{vendor/damascus}.
+
+\begin{enumerate}
+  \item Récupérez les étiquettes de version dans \file{vendor/damascus}.
+  \item Placez-vous sur la nouvelle étiquette (par exemple \code{vX.Y.Z}).
+  \item Mettez à jour les sous-modules imbriqués dans \file{vendor/damascus}.
+  \item Relancez \code{install.sh} depuis la racine du dépôt pour actualiser les liens et supprimer les liens obsolètes.
+  \item Vérifiez l'intégrité des liens avec \code{--verify}.
+  \item Validez dans Git le nouveau pointeur de sous-module et les liens mis à jour.
+\end{enumerate}
+
+\begin{terminal}[title={Mettre à jour un sous-module Damascus épinglé}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[Ne lancez pas \code{git submodule update} depuis la racine]
+Un simple \code{git submodule update} depuis la racine remet \file{vendor/damascus} sur l'ancien commit enregistré dans votre dépôt, annulant le changement d'étiquette. Passez toujours \code{-C vendor/damascus}.
+\end{warnbox}
+
+Lisez \file{CHANGELOG.md} avant chaque montée de version. Tant que Damascus est en 0.x, les changements incompatibles incrémentent la version mineure.
+
+\section{Vérifier plusieurs dépôts consommateurs}
+
+Si vous maintenez plusieurs dépôts utilisant Damascus, lancez \code{upgrade-consumers} pour les auditer ou recréer leurs liens d'un seul coup. Il ne change jamais l'étiquette sur laquelle un dépôt est épinglé~: faites d'abord cette mise à jour dans chaque dépôt.
+
+\begin{terminal}[title={Auditer les dépôts consommateurs et recréer leurs liens}]
+# Report harnesses, pinned commit, and writability without changing anything
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Re-link one repository and verify it
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+Les dépôts en lecture seule ou sans \file{vendor/damascus} sont ignorés sans erreur (\code{SKIPPED\_NO\_VENDOR}). Ajoutez \code{--dry-run} pour prévisualiser ou \code{--json} pour une sortie exploitable par un script.
+
+\begin{summarybox}[L'essentiel du chapitre 11]
+\begin{itemize}
+  \item Traitez les échecs \code{STALL:}, \code{INCONCLUSIVE} et \code{test-lock} comme de vrais signaux, et non comme des désagréments.
+  \item Ne comptez jamais une sortie \code{> rule-auditor fallback} comme un tour de revue à charge.
+  \item Mettez toujours à jour les sous-modules imbriqués avec \code{git -C vendor/damascus}.
+  \item Utilisez \code{upgrade-consumers --check} pour auditer un parc de dépôts utilisant Damascus.
+\end{itemize}
+\end{summarybox}

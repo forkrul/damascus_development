@@ -1,0 +1,109 @@
+% =============================================================================
+% Chapitre 3 — Votre première fonctionnalité de bout en bout
+% =============================================================================
+\chapter{Votre première fonctionnalité de bout en bout (15 minutes de lecture)}
+\label{ch:first-feature}
+
+Ce chapitre parcourt une véritable exécution du début à la fin afin que vous ayez une vue d'ensemble avant d'entrer dans chaque phase. Damascus livre cet exemple complet dans \file{examples/cart-discounts/}.
+
+Ne confondez pas temps de lecture et temps de développement. Mara a construit la fonctionnalité \code{001-cart-discount-codes} sur trois jours calendaires (du \code{2026-03-09 09:12} au \code{2026-03-11 12:45}), avec six tâches, 57 tests et six tours de revue au total (trois dans \code{temper}, trois dans \code{hone}).
+
+\mgnote{\textbf{Lire ou exécuter~:} prenez 15 minutes pour parcourir la trace maintenant. Une vraie fonctionnalité en six tâches s'étale sur plusieurs sessions, que vous pouvez interrompre sans risque puis reprendre avec \code{smithy --resume}.}
+
+\section{L'idée brute}
+
+Tout commence par les mots de Mara, collés tels quels en tête du PRD~:
+
+\begin{terminal}[title={Idée brute consignée dans .prd/001\_cart-discount-codes.md}]
+"we need discount codes on the cart -- percentage ones like SPRING20 and
+fixed ones like a fiver off. they should expire, and a customer should only
+get to use a code once. and it must never make the cart cheaper than free
+or, god forbid, more expensive."
+\end{terminal}
+
+Ce prompt paraît limpide à un humain, mais il recèle six ambiguïtés concrètes. Comment arrondir les pourcentages~? Un code expire-t-il à l'instant exact de son échéance, ou une seconde plus tard~? Que se passe-t-il pour un client invité~? Deux validations de commande simultanées peuvent-elles utiliser le même code deux fois~? Damascus va faire remonter chacune de ces questions avant la fusion.
+
+\section{Lancer le pipeline avec \code{smithy}}
+
+Dans votre session d'agent, invoquez \code{/smithy} (ou demandez à l'agent d'exécuter la compétence \code{smithy} pour cette fonctionnalité). \code{smithy} analyse \file{.prd/} et \file{specs/}, constate qu'il n'existe encore rien et lance \code{forge}.
+
+Voici le véritable \file{smithy-log.md} issu de l'exécution de Mara. Observez comment le travail s'étale sur trois journées et résiste à une interruption en pleine phase sans perdre le moindre détail~:
+
+\begin{terminal}[title={examples/cart-discounts/specs/001-cart-discount-codes/smithy-log.md}]
+2026-03-09 09:12  START: no .prd/001_*.md -> run forge
+2026-03-09 10:05  GATE: forge complete -- .prd/001_cart-discount-codes.md -- user: y (run anvil)
+2026-03-09 11:48  GATE: anvil complete -- specs/001-cart-discount-codes/{spec,plan,tasks}.md -- user: N (halt; "smithy --resume" to continue)
+2026-03-10 09:02  RESUME: detected stage=temper (triplet present, no review.md)
+2026-03-10 10:31  GATE: temper complete -- review.md A++ in 3 rounds -- user: y (run quench)
+2026-03-10 15:40  HALT: session ended mid-quench -- tasks.md T001-T004 checked, T005-T006 unchecked; resume with "smithy --resume"
+2026-03-11 08:15  RESUME: detected stage=quench (tasks.md has 2 unchecked items)
+2026-03-11 10:22  GATE: quench complete -- quench-log.md (6 tasks green, 57 tests, 0 UNTESTED FRs, CI #412) -- user: y (run hone)
+2026-03-11 12:30  GATE: hone complete -- code-review.md A++ in 3 rounds (1 blocking finding fixed via tasks.md -> test -> code) -- user: y (run finish step)
+2026-03-11 12:45  FINISH: docs updated · atlas skipped (atlas skill not available) · experience Gate every owner-only route with a foreign-session test
+2026-03-11 12:45  HANDOFF: superpowers:finishing-a-development-branch -- PR "feat(cart): discount codes (001)"
+\end{terminal}
+
+\mgnote{Regardez la ligne 6~: la session de Mara s'est arrêtée après \code{T004}. Le lendemain matin, \code{smithy --resume} a lu \file{tasks.md} et repris proprement à \code{T005}.}
+
+\section{Lire le message de jalon}
+
+À la fin de chaque phase, \code{smithy} affiche le même message compact. Les décisions figurent tout en haut afin qu'aucune dérogation ne passe inaperçue au milieu d'un long résumé.
+
+\begin{terminal}[title={Exemple type de message de jalon}]
+[OK] Stage quench complete.
+  Needs your call: 1 mutation waiver (T004 log-string mutant, quench-log.md)
+  Changed: src/shop/discounts/*, alembic/versions/20260310_discount_codes.py, tests/*
+  Found: 6 tasks green, 57 tests passing, 0 UNTESTED FRs, CI #412 green
+  Next stage: hone -- run? (y/N)
+  To resume later: smithy --resume
+  To skip the next stage: smithy --skip hone
+\end{terminal}
+
+Vous pouvez ouvrir \file{quench-log.md}, vérifier si la dérogation portant sur le libellé du message de journal est justifiée, et répondre \code{y} pour lancer \code{hone}. Vous pouvez aussi répondre \code{N} pour en rester là aujourd'hui et reprendre plus tard.
+
+\section{Ce que chaque phase a réellement intercepté}
+
+Voici ce qui serait parti en production si Mara était passée directement du prompt au code~:
+
+\begin{table}[H]
+  \centering
+  \caption{Défauts réels interceptés par Damascus dans \code{001-cart-discount-codes}.}
+  \label{tab:cart-catches}
+  \begin{tabularx}{\linewidth}{@{}L{18mm} L{29mm} Y@{}}
+    \toprule
+    \textbf{\sffamily\small Phase} & \textbf{\sffamily\small Ce qui s'est passé} & \textbf{\sffamily\small Conséquence} \\
+    \midrule
+    \code{forge} & Exclusions et exigences non fonctionnelles (NFR) verrouillées & Interface CRUD d'administration et cumul de codes exclus~; calculs en virgule flottante interdits. \\
+    \code{anvil} & Découpage en 6 tâches & Le plus gros diff se limite à 171 lignes, bien en deçà du budget de revue de 400 lignes. \\
+    \code{temper} & 3 lacunes trouvées au tour 1 & Ajout de l'arrondi au demi supérieur, expiration fixée à \code{expires\_at <= now}, chemin du crochet de validation de commande client (\emph{checkout}) précisé. Cache Redis rejeté (YAGNI). \\
+    \code{quench} & Échantillonnage avec sélection sur \code{T003}, test intermittent sur \code{T006} & Calcul erroné \code{ROUND\_HALF\_EVEN} rejeté sur \code{T003}. Véritable situation de concurrence (\emph{race condition}) détectée sur la transaction quand le test de \code{T006} n'est passé que deux fois sur trois. \\
+    \code{hone} & Revue de sécurité du tour 1 & Route \code{DELETE /cart/\{id\}/discount} sans \code{require\_cart\_owner} repérée. Corrigée avec un test de session tierce~; \code{revert-proof} confirme RED. \\
+    Finish & Une leçon consignée & Leçon sur le test de session tierce ajoutée à \file{.damascus/experience.md} pour les fonctionnalités suivantes. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Les neuf fichiers produits}
+
+Une fonctionnalité terminée laisse une arborescence claire qui fait aussi office de journal d'audit~:
+
+\begin{itemize}
+  \item \file{.prd/001\_cart-discount-codes.md}~: le PRD REASONS approuvé.
+  \item \file{specs/001-cart-discount-codes/spec.md}, \file{plan.md}, \file{tasks.md}~: exigences, plan et liste des tâches.
+  \item \file{review.md}~: trois tours de \code{temper} aboutissant à A++.
+  \item \file{quench-log.md}~: traces rouge, ambre et verte, dérogations et jalons pour \code{T001}–\code{T006}.
+  \item \file{code-review.md}~: trois tours de \code{hone} aboutissant à A++.
+  \item \file{smithy-log.md}~: horodatages, arrêts, reprises et ligne finale \code{FINISH:}.
+  \item \file{.damascus/experience.md}~: une leçon réutilisable tirée de cette exécution.
+\end{itemize}
+
+\mgnote{Tous sont de simples fichiers Markdown. Un collègue relisant votre PR peut vérifier toute la chaîne de preuves en cinq minutes.}
+
+\begin{summarybox}[L'essentiel du chapitre 3]
+\begin{itemize}
+  \item Lancez une fonctionnalité avec \code{/smithy}~; reprenez toute exécution suspendue avec \code{smithy --resume}.
+  \item L'état est conservé sur disque~: interrompre le travail d'une session à l'autre ne coûte rien.
+  \item Les vrais défauts sont interceptés à des moments distincts~: périmètre dans \code{forge}, cas limites dans \code{temper}, accès concurrents dans \code{quench} et failles de contrôle d'accès dans \code{hone}.
+  \item La partie~II détaille chaque phase en reprenant exactement cette fonctionnalité.
+\end{itemize}
+\end{summarybox}

@@ -1,0 +1,54 @@
+% =============================================================================
+% Annexe A — Carte des artefacts (1 page)
+% =============================================================================
+\chapter{Carte des artefacts}
+\label{app:artifacts}
+
+Tout l'état de Damascus réside dans des fichiers ordinaires. Le tableau~\ref{tab:artifact-map} recense chaque chemin que vous rencontrerez dans un dépôt consommateur.
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.01}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{54mm} L{19mm} L{23mm} L{17mm} L{45mm}@{}}
+  \caption{Carte complète des artefacts de Damascus dans un dépôt consommateur.}
+  \label{tab:artifact-map} \\
+  \toprule
+  \textbf{\sffamily\footnotesize Chemin} & \textbf{\sffamily\footnotesize Écrit par} & \textbf{\sffamily\footnotesize Lu par} & \textbf{\sffamily\footnotesize Versionné~?} & \textbf{\sffamily\footnotesize Rôle} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize Chemin} & \textbf{\sffamily\footnotesize Écrit par} & \textbf{\sffamily\footnotesize Lu par} & \textbf{\sffamily\footnotesize Versionné~?} & \textbf{\sffamily\footnotesize Rôle} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \scriptsize\ttfamily .prd/NNN\_<slug>.md & \footnotesize\code{forge} & \footnotesize\code{anvil}, \code{smithy} & \footnotesize Oui & \footnotesize PRD REASONS et idée brute. \\
+  \scriptsize\ttfamily specs/NNN/spec.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{hone} & \footnotesize Oui & \footnotesize Récits, FR, INV, SC, \code{SCR-NNN}. \\
+  \scriptsize\ttfamily specs/NNN/plan.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{hone} & \footnotesize Oui & \footnotesize Canevas REASONS, mesures de référence, phases. \\
+  \scriptsize\ttfamily specs/NNN/tasks.md & \footnotesize\code{anvil} & \footnotesize\code{temper}, \code{quench}, \code{smithy} & \footnotesize Oui & \footnotesize Tâches \code{T001+}, étiquettes, fichiers, jalons. \\
+  \scriptsize\ttfamily specs/NNN/critic-bundle.md & \footnotesize\code{temper} & \footnotesize\code{temper-critic} & \footnotesize Fac. & \footnotesize Dossier de revue en aveugle (sans notes). \\
+  \scriptsize\ttfamily specs/NNN/review.md & \footnotesize\code{temper} & \footnotesize\code{quench}, \code{smithy} & \footnotesize Oui & \footnotesize Trace de la revue de spécification jusqu'à A++. \\
+  \scriptsize\ttfamily specs/NNN/quench-log.md & \footnotesize\code{quench} & \footnotesize\code{hone}, \code{smithy} & \footnotesize Oui & \footnotesize Journal rouge/ambre/vert et dérogations. \\
+  \scriptsize\ttfamily specs/NNN/live-checks.json & \footnotesize\code{quench} & \footnotesize\code{live-check} & \footnotesize Oui & \footnotesize Sondes pos.\ + nég.\ (\tagLIVE{}). \\
+  \scriptsize\ttfamily specs/NNN/live-qa-report.json & \footnotesize\code{live-check} & \footnotesize\code{hone} (\code{critic-a}) & \footnotesize Oui & \footnotesize Rapport de sondes réelles. \\
+  \scriptsize\ttfamily specs/NNN/autoresearch-<T>.tsv & \footnotesize\code{labcoat} & \footnotesize\code{quench}, humain & \footnotesize Oui & \footnotesize Journal des métriques \tagHARD{}. \\
+  \scriptsize\ttfamily specs/NNN/diff-bundle.md & \footnotesize\code{hone} & \footnotesize\code{hone-critic} & \footnotesize Fac. & \footnotesize Dossier de revue en aveugle, par unité. \\
+  \scriptsize\ttfamily specs/NNN/cases.json & \footnotesize\code{hone} & \footnotesize\code{revert-proof} & \footnotesize Oui & \footnotesize Commit correctif et tests garants. \\
+  \scriptsize\ttfamily specs/NNN/revert-proof-report.json & \footnotesize\code{revert-proof} & \footnotesize\code{proof-coverage} & \footnotesize Oui & \footnotesize Résultats RED/GREEN/INCONCLUSIVE. \\
+  \scriptsize\ttfamily specs/NNN/code-review.md & \footnotesize\code{hone} & \footnotesize\code{smithy}, humain & \footnotesize Oui & \footnotesize Trace de la revue du diff jusqu'à A++. \\
+  \scriptsize\ttfamily specs/NNN/smithy-log.md & \footnotesize\code{smithy} & \footnotesize\code{smithy}, humain & \footnotesize Oui & \footnotesize Arrêts, reprises, contournements, \code{FINISH:}. \\
+  \scriptsize\ttfamily specs/NNN/cost-estimate.md & \footnotesize\code{assay} & \footnotesize humain, \code{smithy} & \footnotesize Fac. & \footnotesize Estimation P25/P50/P80 (facultative). \\
+  \scriptsize\ttfamily tests/features/<slug>.feature & \footnotesize\code{quench} & \footnotesize\code{bdd-check}, exécuteur de tests & \footnotesize Oui & \footnotesize Scénarios Gherkin reliés. \\
+  \scriptsize\ttfamily tests/e2e/<slug>.spec.ts & \footnotesize\code{quench} & \footnotesize Playwright & \footnotesize Oui & \footnotesize Tests E2E navigateur (\tagUX{}). \\
+  \scriptsize\ttfamily .damascus/locks/amber-tests.sha256.json & \footnotesize\code{test-lock} & \footnotesize\code{test-lock}, \code{hook-guard} & \footnotesize Non & \footnotesize Manifeste SHA-256 actif des tests gelés en phase ambre. \\
+  \scriptsize\ttfamily .damascus/addenda/<stage>.md & \footnotesize humain & \footnotesize phase associée & \footnotesize Oui & \footnotesize Règles permanentes ou \code{critic-d}. \\
+  \scriptsize\ttfamily .damascus/experience.md & \footnotesize\code{smithy} & \footnotesize toutes les phases & \footnotesize Oui & \footnotesize Leçons contextuelles ($\leq 25$). \\
+  \scriptsize\ttfamily .damascus/models.conf & \footnotesize humain & \footnotesize\code{agent-run} & \footnotesize Oui (part.) & \footnotesize Affectation des rôles, limitée à la boucle locale. \\
+  \scriptsize\ttfamily \textasciitilde/.config/damascus/pricing.json & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize Jamais & \footnotesize Grille tarifaire locale (\code{0600}). \\
+  \scriptsize\ttfamily \textasciitilde/.cache/damascus/costing.db & \footnotesize\code{assay} & \footnotesize\code{assay} & \footnotesize Jamais & \footnotesize Base locale des PR et des jetons (\code{0600}). \\
+\end{longtable}
+\endgroup
+{\sffamily\scriptsize\color{damSlateMuted}Remarque~: \code{NNN} désigne \code{NNN-<slug>} sous \file{specs/}. Fac.\ = facultatif~; Oui (part.) = oui, partagé en équipe.\par}

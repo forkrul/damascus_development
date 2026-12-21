@@ -1,0 +1,92 @@
+% =============================================================================
+% الفصل 11 — استكشاف الأخطاء وإصلاحها والترقية
+% =============================================================================
+\chapter{استكشاف الأخطاء وإصلاحها والترقية}
+\label{ch:troubleshooting}
+
+معظم توقّفات \en{Damascus} مقصودة، وتدلّ على أنّ خط العمل يؤدّي وظيفته كما ينبغي. استعن بالجدول~\ref{tab:troubleshooting} لربط ما تراه بالسبب الدقيق والحلّ المناسب.
+
+\section{التوقّفات الشائعة وحلولها}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
+\begin{longtable}{@{}L{28mm} L{33mm} L{50mm}@{}}
+  \caption{مرجع العَرَض والسبب والحلّ لتشغيلات \en{Damascus}.}
+  \label{tab:troubleshooting} \\
+  \toprule
+  \textbf{\sffamily\footnotesize العَرَض} & \textbf{\sffamily\footnotesize السبب المرجَّح} & \textbf{\sffamily\footnotesize الحلّ الدقيق} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{\sffamily\footnotesize العَرَض} & \textbf{\sffamily\footnotesize السبب المرجَّح} & \textbf{\sffamily\footnotesize الحلّ الدقيق} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{STALL:} بعد 3 محاولات & تكرّر الإخفاق نفسه ثلاث مرّات دون أي تقدّم في التعديلات. & اقرأ السبب في \file{smithy-log.md}، وأصلِح السبب الجذري (أو المواصفة)، ثم شغّل \code{smithy --resume}. \\
+  \code{revert-proof} تطبع \code{INCONCLUSIVE} & تعثّر الاختبار بخطأ استيراد أو خطأ نحوي (\en{syntax}) أو خطأ في الجمع (\en{collection}) قبل الوصول إلى التوكيد. & أصلِح إعداد الاختبار أو \code{test\_cmd} ليصل الاختبار إلى توكيده، ثم أعد تشغيل \code{revert-proof}. \\
+  \code{revert-proof} تطبع \code{GREEN} & ما يزال الاختبار ينجح حتى مع التراجع عن الإصلاح. & شدِّد التوكيد عبر مسار القاعدة الذهبية وأعد التشغيل. \\
+  \code{> rule-auditor fallback} & لم تجد \code{agent-run --backend auto} نموذجاً أو انتهت مهلتُها. & لا تحتسب الجولة. أصلِح الخادم أو \en{CLI} (\code{agent-run --probe}) أو مرِّر \code{--no-fallback}. \\
+  نزع الوسم \tagP{} في \code{quench} & تتداخل المهام في ملفاتها أو تمسّ محوراً مشتركاً. & دع \code{quench} تنفّذها تسلسلياً، وافصل ربط المحور في المرة القادمة داخل \code{anvil}. \\
+  فشل \code{test-lock verify} & تغيّر ملف اختبار مجمّد أثناء التنفيذ. & تراجع عن التعديل. حدّث \file{spec.md}/\file{tasks.md} أولاً ثم شغّل \code{test-lock unlock}. \\
+  فشل \code{bdd-check} & ملف \file{.feature} ينقصه سيناريو أو ربط بمشغِّل تنفيذي. & اربطه بـ \code{scenarios("...")} أو \code{@scenario(...)} أو \code{loadFeature(...)} أو \code{defineFeature(...)}. \\
+  رفضت \code{hone} البدء & شجرة العمل غير نظيفة أو الفرق غير مُودَع. & أودِع شيفرة \code{quench} واختباراتها كلّها أولاً؛ فـ \code{hone} لا تُراجِع إلّا الإيداعات. \\
+  خروج \code{install.sh} بالرمز \code{1} & ملف لا يملكه \en{Damascus} عند مسار رابط رمزي، أو وحدات فرعية متداخلة فارغة. & شغّل \code{install.sh --verify} لتحديد التعارض؛ انقل ملفّك أو هيّئ الوحدات المتداخلة. \\
+\end{longtable}
+\endgroup
+
+\section{ترقية \file{vendor/damascus} بأمان}
+\label{sec:upgrading}
+
+أجرِ الترقية عن قصد بنقل الوحدة إلى وسم إصدار جديد، ونفّذ دائماً تحديث الوحدات الفرعية \emph{داخل} \file{vendor/damascus}.
+
+\begin{enumerate}
+  \item اجلب وسوم الإصدارات داخل \file{vendor/damascus}.
+  \item انتقل إلى وسم الإصدار الجديد (مثل \code{vX.Y.Z}).
+  \item حدِّث الوحدات الفرعية المتداخلة لـ \en{Damascus} داخل \file{vendor/damascus}.
+  \item أعد تشغيل \code{install.sh} من جذر مستودعك لتحديث الروابط الرمزية وتنظيفها.
+  \item تحقّق من سلامة الروابط عبر \code{--verify}.
+  \item أودِع مؤشّر الوحدة الفرعية المحدَّث وأي روابط منصّات محدَّثة في \en{Git}.
+\end{enumerate}
+
+\begin{terminal}[title={ترقية وحدة Damascus الفرعية المُقيَّدة}]
+git -C vendor/damascus fetch --tags
+git -C vendor/damascus checkout vX.Y.Z
+git -C vendor/damascus submodule update --init --recursive
+./vendor/damascus/install.sh
+./vendor/damascus/install.sh --verify
+git add vendor/damascus && git commit -m "chore: bump damascus to vX.Y.Z"
+\end{terminal}
+
+\begin{warnbox}[لا تشغّل \code{git submodule update} من جذر المستودع]
+تشغيل \code{git submodule update} العادي من مجلد الجذر يُرجع \file{vendor/damascus} إلى الإيداع القديم المسجَّل في مستودعك، فيلغي الانتقال إلى الوسم الجديد. مرِّر \code{-C vendor/damascus} دائماً.
+\end{warnbox}
+
+اقرأ \file{CHANGELOG.md} قبل الترقية؛ فما دام \en{Damascus} دون الإصدار \en{1.0}، ترفع التغييرات غير المتوافقة مع الإصدارات السابقة (\en{breaking changes}) رقم الإصدار الثانوي.
+
+\section{فحص عدّة مستودعات مستهلِكة}
+
+إذا كنت تدير عدّة مستودعات تستخدم \en{Damascus}، فشغّل \code{upgrade-consumers} لتدقيقها أو إعادة ربطها دفعةً واحدة. لا تنقل الأداة أيَّ مستودع إلى وسم جديد؛ بل انقل مؤشّر كل مستودع بنفسك أولاً.
+
+\begin{terminal}[title={تدقيق المستودعات المستهلكة وإعادة ربطها}]
+# Report harnesses, pinned commit, and writability without changing anything
+./vendor/damascus/install.sh upgrade-consumers --scan-dir ~/src --check
+
+# Re-link one repository and verify it
+./vendor/damascus/install.sh upgrade-consumers --repo ../shop-api
+\end{terminal}
+
+تُتخطَّى النسخ المخصّصة للقراءة فقط والمستودعات التي لا تضمّ \file{vendor/damascus} بأمان\newline (\code{SKIPPED\_NO\_VENDOR}). أضف \code{--dry-run} للمعاينة أو \code{--json} للحصول على مخرجات قابلة للمعالجة آلياً.
+
+\begin{summarybox}[ملخّص الفصل 11]
+\begin{itemize}
+  \item تعامل مع إخفاقات \code{STALL:} و\code{INCONCLUSIVE} و\code{test-lock} بوصفها إشارات حقيقية لا مضايقات.
+  \item لا تحتسب أبداً مخرجات \code{> rule-auditor fallback} بوصفها جولة مراجعة تنافسية.
+  \item حدِّث الوحدات المتداخلة دائماً باستخدام \code{git -C vendor/damascus}.
+  \item استخدم \code{upgrade-consumers --check} لتدقيق جميع المستودعات المستهلِكة لـ \en{Damascus}.
+\end{itemize}
+\end{summarybox}
