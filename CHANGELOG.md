@@ -4,7 +4,7 @@
 
 ### Added
 
-- Publish *The Damascus User Manual* `v0.0.1` PDF editions across five languages (`docs/assets/damascus-user-manual-v0.0.1.pdf` EN, `docs/assets/damascus-user-manual-v0.0.1-de.pdf` DE, `docs/assets/damascus-user-manual-v0.0.1-ja.pdf` JA, `docs/assets/damascus-user-manual-v0.0.1-es.pdf` ES, and `docs/assets/damascus-user-manual-v0.0.1-zh.pdf` ZH) and link them under the project title in `README.md`.
+- Publish *The Damascus User Manual* `v0.0.1` PDF editions across five languages (`docs/assets/damascus-user-manual-v0.0.1-en.pdf` EN, `docs/assets/damascus-user-manual-v0.0.1-de.pdf` DE, `docs/assets/damascus-user-manual-v0.0.1-ja.pdf` JA, `docs/assets/damascus-user-manual-v0.0.1-es.pdf` ES, and `docs/assets/damascus-user-manual-v0.0.1-zh.pdf` ZH) and link them under the project title in `README.md`.
 
 ## [0.2.0] - 2026-12-11
 
