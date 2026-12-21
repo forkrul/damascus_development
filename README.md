@@ -1,6 +1,6 @@
 # Damascus
 
-**Damascus User Manual (v0.0.1 PDF):** [English](docs/assets/damascus-user-manual-v0.0.1-en.pdf) · [Deutsch](docs/assets/damascus-user-manual-v0.0.1-de.pdf) · [日本語](docs/assets/damascus-user-manual-v0.0.1-ja.pdf) · [Español](docs/assets/damascus-user-manual-v0.0.1-es.pdf) · [中文](docs/assets/damascus-user-manual-v0.0.1-zh.pdf)
+**Damascus User Manual (v0.0.1 PDF):** [English](docs/assets/damascus-user-manual-v0.0.1-en.pdf) · [Deutsch](docs/assets/damascus-user-manual-v0.0.1-de.pdf) · [日本語](docs/assets/damascus-user-manual-v0.0.1-ja.pdf) · [Español](docs/assets/damascus-user-manual-v0.0.1-es.pdf) · [中文](docs/assets/damascus-user-manual-v0.0.1-zh.pdf) · [Français](docs/assets/damascus-user-manual-v0.0.1-fr.pdf) · [Português (BR)](docs/assets/damascus-user-manual-v0.0.1-pt.pdf) · [Русский](docs/assets/damascus-user-manual-v0.0.1-ru.pdf) · [हिन्दी](docs/assets/damascus-user-manual-v0.0.1-hi.pdf) · [العربية](docs/assets/damascus-user-manual-v0.0.1-ar.pdf)
 
 **Structured Prompt-Driven Development, or BDD/TDD carnival, or Spec-it-to-death.** A raw idea enters; folded, hardened, tested steel leaves.
 
