@@ -54,9 +54,11 @@ if [[ "$compile_rc" -ne 0 ]]; then
 fi
 
 echo "==> Copying PDF back from container"
-if ! docker cp "$cid":/work/build/main.pdf "$CP_STAGE/main.pdf"; then
-  echo "BLOCKED: compile succeeded in-container, but docker cp failed (exit 3)." >&2
-  exit 3
+if ! docker cp "$cid":/work/build/main.pdf "$CP_STAGE/main.pdf" 2>/dev/null; then
+  if ! docker exec "$cid" cat /work/build/main.pdf >"$CP_STAGE/main.pdf"; then
+    echo "BLOCKED: compile succeeded in-container, but PDF extraction failed (exit 3)." >&2
+    exit 3
+  fi
 fi
 cp "$CP_STAGE/main.pdf" "$BUILD_DIR/main.pdf"
 

@@ -2,6 +2,7 @@
 % Damascus 用户手册（简体中文版）— main.tex
 % 构建命令：bash manual/zh/build_pdf.sh（使用 tex_docker:local）
 % =============================================================================
+\directlua{pdf.setminorversion(4) pdf.setobjcompresslevel(0)}
 \documentclass[
   a4paper,
   10.5pt,
