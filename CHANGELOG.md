@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Publish *The Damascus User Manual* PDF (`v0.0.1`, `docs/assets/damascus-user-manual-v0.0.1.pdf`) and link it under the project title in `README.md`.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

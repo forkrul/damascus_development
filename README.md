@@ -1,5 +1,7 @@
 # Damascus
 
+**[Damascus User Manual (v0.0.1 PDF)](docs/assets/damascus-user-manual-v0.0.1.pdf)** — practical guide for developers managing AI coding agents through the five SPDD stages.
+
 **Structured Prompt-Driven Development, or BDD/TDD carnival, or Spec-it-to-death.** A raw idea enters; folded, hardened, tested steel leaves.
 
 ![The Damascus 5-stage SPDD pipeline blueprint: forge, anvil, temper, quench, and hone orchestrated by smithy](docs/assets/pipeline-map.png)
